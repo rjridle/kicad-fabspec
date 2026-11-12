@@ -1,10 +1,10 @@
 """preview.py -- plot a board's fab drawing sheet to SVG, as the dialog's settings would draw it
 
-The Fab spec dialog shows what the drawing sheets will look like before anything is written.
+The FabSpec window shows what the drawing sheets will look like before anything is written.
 This takes the board as last saved and the drawing file's text, puts the dialog's current
 (unsaved) `[spec]` table in place of the saved one, writes the drawing into a COPY of the board
 (`drawing.edit_text`), and plots that copy with the same kicad-cli arguments, layers, per-sheet
-drawing-sheet copy (page counters filled in), colour theme and mirror that `plot.py` uses for
+drawing-sheet copy (page counters filled in), color theme and mirror that `plot.py` uses for
 the PDF, but to SVG.  The SVG has no background: the viewer paints the paper behind it.
 
 The copy lives in a scratch folder `.fabtools-preview-XXXX.tmp` next to the board (kicad-cli
@@ -23,7 +23,7 @@ Usage:
 Outputs:
   The returned SVG file in the system temporary folder; the caller deletes it.  Raises FabError
   for no drawing file, an unreadable toml or board, a failed drawing check, a sheet the drawing
-  does not have, a missing kicad-cli, or a kicad-cli failure.  Copies the colour theme into
+  does not have, a missing kicad-cli, or a kicad-cli failure.  Copies the color theme into
   KiCad's settings folder (colors/) like the PDF plot.
 
 Library: imported by gui.py

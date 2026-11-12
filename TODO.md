@@ -46,38 +46,20 @@ Planned work, not started. Each item says why it is needed and where it lands.
      So a metal-core board is locked to type 3 or 4.
    - **Fix:** let the user override a board-stated `ipc_type`, with a recorded reason.
 
-4. **`mask_product` and `finish_spec` run into the text around them** in the board-summary
-   note (`{v:finish}{v:finish_spec}`, `({v:mask_product}MEETING`).
-   - **Fix:** split the note so that a typed product prints with its own separator. This
-     changes no current output.
-
-5. **`profile_tol_half` is typed separately from `profile_tol`.**
-   - **Fix:** derive it as half of `profile_tol`. Until then, the help text and the paired
-     suggestions keep the two consistent.
+15. **The board thickness prints as `0.062" ±0.007"`,** not in the units format the other
+    notes use (`.062 ±.007 [1.57 ±0.18]`), because it is a number field printed with its unit.
+    - **Fix:** a `spec.py` formatter for the thickness and its plus/minus. Until then it is
+      listed as an exception in `LIBRARY.md`.
 
 ## Found before the first review (small, fix next)
 
-7. **The draft writes literal note numbers.** `draft.py`'s `note()` returns `NOTE 13.1`, so a
-   drafted stack-up label such as "VIAS, NOTE 13.1" doesn't follow renumbering, and the draft's
-   own output gets the literal-note warning. Write `{note['<id>']}` instead.
-8. **The old name "Fab spec"** is left in `draft.py`'s messages ("switch them back on in Fab
-   spec"), `preview.py`'s docstring, and the "Fab specification" title of `gui.edit_spec`.
-9. **Dead code after the one-window change:** `gui.edit_spec`, `gui.choose_outputs` and
-   `OutputsDialog`. Only `tests/gui_smoke.py`'s older checks still use them.
-10. **A test that no longer tests much:** `test_e_conflicts`'s
-    `test_the_note_hook_does_not_change_the_board` compares a board's output with itself when the
-    toml cites notes by id. Compare it with the same toml with the literal numbers put back.
-11. **The enlarged preview** leaves a grey band at the bottom when zoomed in.
 12. **Not yet checked in a running KiCad:** `board.save()` and `board.revert()` from Generate's
     worker thread; the board facts read through kipy (`get_stackup()`); whether `revert()` asks
     the user anything.
 13. **A native crash in KiCad's wx** at a screenshot taken on a page's first show, in one smoke
-    run only; not root-caused (the screenshot was dropped).
-14. **Two tests reach outside the tree.** `test_e_conflicts`'s
-    `test_the_cli_refuses_a_contradicting_spec` and `test_the_note_hook_does_not_change_the_board`
-    run `../bin/fab-drawing-edit.py`, so they fail in the tree on its own (at the split, or a
-    `git archive` of `kicad/fabtools-plugin`). Run the CLI from inside the tree, or skip when it
-    isn't there, as `test_a_templates` does for `gen_wks.py`.
+    run only; not root-caused (the screenshot was dropped). Seen again once in round 8
+    (2026-11-12): a dark-theme `gui_smoke --real` run died with exit 116 and an empty log; the
+    rerun passed.
 
 ## At the split into its own repo
 

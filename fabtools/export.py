@@ -1,6 +1,6 @@
-"""export.py -- export the Gerbers, drill files and schematic PDF of a board with kicad-cli
+"""export.py -- export the Gerbers, drill files, IPC-D-356 netlist and schematic PDF of a board with kicad-cli
 
-Runs the three exports of the fabrication recipe into a temporary directory, compares the
+Runs the exports of the fabrication recipe into a temporary directory, compares the
 result with fabrication/gerbers/ ignoring the date lines KiCad writes, reports which files
 changed beyond their dates (and warns if copper, solder mask or the outline did), then
 installs the WHOLE set, every run.  The schematic PDF goes to fabrication/<name>.pdf.
@@ -11,7 +11,10 @@ Defaults (the [export] table of fab_drawing.toml overrides them, see FORMAT.md):
             --map-format gerberx2 [--drill-origin plot] -o fabrication/gerbers/ BOARD
   kicad-cli pcb export drill --format gerber --excellon-separate-th
             [--drill-origin plot] -o fabrication/gerbers/ BOARD
-`--drill-origin plot` is used exactly when the board has (useauxorigin yes).
+  kicad-cli pcb export ipcd356 -o fabrication/gerbers/<name>.d356 BOARD
+`--drill-origin plot` is used exactly when the board has (useauxorigin yes).  The IPC-D-356
+netlist (the bare-board electrical test reference, IPC-9252) goes with the Gerbers, unless
+[export] netlist = false.
 
 Usage:
   from fabtools import export
@@ -20,7 +23,7 @@ Usage:
                                                           export into tmp without installing
 
 Outputs:
-  fabrication/gerbers/ (Gerbers, drill files and maps, the whole set every run) and
+  fabrication/gerbers/ (Gerbers, drill files and maps, <name>.d356, the whole set every run) and
   fabrication/<name>.pdf (the schematic) next to the board. Returns warnings (a list of
   str, including a changed copper, solder mask or outline); progress goes to report(str);
   FabError when kicad-cli fails.
@@ -94,6 +97,9 @@ def stage_data(cli, pcb, cfg, tmp, report, gerbers=True, schematic=True):
             report("exporting drill files")
             extra = [] if "--drill-origin" in flags else origin
             cli.run(["pcb", "export", "drill", *flags, *extra, *out], bdir)
+        if cfg.get("netlist", True):
+            report("exporting the IPC-D-356 netlist")
+            cli.run(["pcb", "export", "ipcd356", "-o", _rel(gdir, bdir) + f"/{name}.d356", pcb.name], bdir)
         staged = sorted(p for p in gdir.iterdir() if p.is_file())
         if not staged:
             raise FabError("kicad-cli wrote no Gerber files")
@@ -117,7 +123,7 @@ def stage_data(cli, pcb, cfg, tmp, report, gerbers=True, schematic=True):
                 st.warnings.append(f"{n} changed beyond its date line: the committed fabrication data differs from the board")
         if gone:
             report(f"left in place, not in the new set: {', '.join(gone)}")
-        report(f"{len(staged)} Gerber and drill files exported; {len(changed)} changed beyond dates")
+        report(f"{len(staged)} Gerber, drill and netlist files exported; {len(changed)} changed beyond dates")
     if schematic:
         sch = pcb.with_suffix(".kicad_sch")
         if sch.is_file():

@@ -51,7 +51,8 @@ OPTION_TYPES = ("choice", "bool", "number", "text")
 NOTE_KINDS = ("note", "sub", "item")
 COPPER_OZ_MM = 0.0348                       # 1 oz/ft^2 copper
 OUTPUT_FORCED = {"zip": ("fab_pdf", "gerbers", "schematic")}      # an output that needs others made too
-UNSET = ("", "none", "not specified")       # board values that mean "the board does not say"
+UNSET = ("", "none", "not specified", "user defined")   # board values that mean "the board does not say"
+                                            # ("User defined": KiCad's free-text finish; [spec.values] gives it)
 _STACKUP = "Board Setup > Board Stackup > Physical Stackup"
 _FINISH = "Board Setup > Board Stackup > Board Finish"
 _SAVED = "; save the board after changing it"
@@ -571,6 +572,12 @@ def resolve(lib, spec_table, facts, strict=True, groups=None):
             if opt.get("from_board") == "thickness_in" and src[opt["id"]] == "board" \
                     and facts.get("thickness") is not None:
                 values[opt["id"]] = round(float(facts["thickness"]), 3)
+    half = _half_tol(values.get("profile_tol"))    # plugin TODO 5: the half value follows the total
+    if half and src.get("profile_tol_half") in ("default", "sets"):
+        values["profile_tol_half"], src["profile_tol_half"] = half, "sets"
+    elif half and str(values.get("profile_tol_half", "")).strip().upper() not in ("", "TBD", half):
+        w.append(f"{lib.option('profile_tol_half')['label']}: {values['profile_tol_half']!r} is not half "
+                 f"of the total {values['profile_tol']!r} (half is {half})")
     s.values, s.source, s.custom = values, src, custom
     s.locked = {k for k in locks if k in lib._opt and src[k] != "board"}
     for k in ucustom:
@@ -592,6 +599,25 @@ def resolve(lib, spec_table, facts, strict=True, groups=None):
         raise FabError("the spec contradicts itself:\n" +
                        "\n".join(f"  - {c.message}. {c.fix}." for c in s.conflicts))
     return s
+
+
+def _half_tol(total):
+    """'.010 [0.25]' -> '.005 [0.13]': half a total tolerance written inch [mm], or None if `total`
+    is not written that way (TBD, blank).  The inch value keeps its decimals, gaining one when
+    halving needs it; mm is the half inch value x 25.4, rounded half-up to the total's mm decimals
+    (one more if the inch value gained one)."""
+    from decimal import Decimal, ROUND_HALF_UP
+    m = re.fullmatch(r"\s*(\d*\.\d+|\d+)\s*\[\s*(\d*\.\d+|\d+)\s*\]\s*", str(total or ""))
+    if not m:
+        return None
+    inch, mm = Decimal(m.group(1)), m.group(2)
+    di = len(m.group(1).partition(".")[2])
+    dm = len(mm.partition(".")[2])
+    h = inch / 2
+    dh = max(di, -h.normalize().as_tuple().exponent)
+    hm = (h * Decimal("25.4")).quantize(Decimal(1).scaleb(-(dm + (dh > di))), ROUND_HALF_UP)
+    hi = f"{h:.{dh}f}"
+    return f"{hi[1:] if hi.startswith('0.') else hi} [{hm}]"
 
 
 def _names(opt, want):

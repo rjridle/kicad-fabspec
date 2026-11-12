@@ -82,6 +82,24 @@ class TestGolden(Scratch):
             self.assertEqual(new.count("\n"), new.count("\r\n") if "\r\n" in raw else new.count("\n"))
 
 
+class TestStackupLegendPrimary(Scratch):
+    def edited(self, **extra):
+        data = drawing.load_data(FX / "drawing_a.toml")
+        for it in data["sheet1"]:
+            if it.get("type") == "stackup":
+                it.update(extra)
+        raw = (FX / "board_crlf.kicad_pcb").read_bytes().decode("utf-8")
+        return drawing.edit_text(data, raw)[0]
+
+    def test_legend_primary_adds_its_labels(self):
+        plain = self.edited()
+        up = self.edited(legend_primary={"labels": ["PRIMARY INK", "WHITE"]})
+        self.assertNotIn("PRIMARY INK", plain)
+        self.assertIn("PRIMARY INK", up)
+        self.assertIn("WHITE", up)
+        self.assertIn("LEGEND INK", up)                  # the secondary legend is still drawn
+
+
 class TestFailures(Scratch):
     def run_expecting_error(self, toml_text, board="board_lf"):
         toml = self.tmp / "bad.toml"

@@ -23,7 +23,7 @@ Re-running it is safe: the output depends only on DATA and the board, and the
 uuids are uuid5 of a fixed namespace and the item's sequence number.
 
 By default sheet 2 is plotted mirrored (kicad-cli --mirror flips the page
-about its centre, x -> PAGE_W - x), so it shows the secondary side as seen
+about its center, x -> PAGE_W - x), so it shows the secondary side as seen
 from there. Sheet-2 items are given in the reading frame of the plotted sheet;
 the drawing code writes them at the mirrored x with (justify ... mirror), and native
 dimension objects (whose text would read backwards) are never used: every
@@ -74,13 +74,15 @@ fields are Python f-strings ("Ø{inch(2 * R)}", "{D:.2f}"; {{ for a brace):
   tag      text, at: a lettered circle (hole tags)
   fcf      at (top left), symbol ("position" | "profile"), tol, datums,
            dia (default true): a feature control frame
-  datum    letter, box (centre), tip, base ("h" | "v"): datum feature symbol
+  datum    letter, box (center), tip, base ("h" | "v"): datum feature symbol
   vdim     x_feat, y0, y1, x_line, label, ext_from (optional)
   hdim     x0, x1, y_feat, y_line, label
   table    at, title, cols ([[header, width], ...]), rows, footer
   stackup  at, title, width, layers ([{h, fill = "solid" | "cross_hatch" |
-           "hatch", labels}]), legend {labels}, thickness {label, from, to}
-           and datum {letter, at, label}: `from`, `to`, `at` are layer
+           "hatch", labels}]), legend {labels} (the legend ink under
+           the last layer), legend_primary {labels} (the same above the
+           first layer, for ink on the primary side), thickness {label, from,
+           to} and datum {letter, at, label}: `from`, `to`, `at` are layer
            indices whose top edge is meant (len(layers) = bottom edge)
   notes    the notes column of this sheet ([notes] above)
 
@@ -142,6 +144,10 @@ defined in the library, described in [LIBRARY.md](LIBRARY.md).
 4. a `sets` of another chosen choice;
 5. the field's `default`.
 
+A board finish of KiCad's "User defined" states nothing, so `finish` comes from step 2 on. The
+half profile tolerance `profile_tol_half` is worked out from `profile_tol` unless it is in
+`[spec.values]`.
+
 **Which notes are shown:** a note is on when its `when` is true and it isn't `default = false`.
 Then the chosen choices' `notes_on`/`notes_off` apply, then the preset's, then
 `[spec.notes] on`/`off`. A note whose drawing elements aren't drawn is switched off, and a
@@ -167,6 +173,7 @@ drills = [["--format","excellon","--excellon-separate-th","--generate-map","--ma
           ["--format","gerber","--excellon-separate-th"]]
 drill_origin = "plot"                  # "plot" | "absolute"; default from useauxorigin
 schematic = true                       # also export the schematic PDF (default true)
+netlist = true                         # also export the IPC-D-356 netlist (default true)
 zip = "{name}_fab_{date}.zip"          # {name} board name, {date} YYYY-MM-DD
 ```
 
@@ -174,6 +181,10 @@ zip = "{name}_fab_{date}.zip"          # {name} board name, {date} YYYY-MM-DD
 the board); `drills` is a list of argument lists, one `kicad-cli pcb export drill` call each
 (the output dir, `--drill-origin` and the board are added). The whole Gerber set is rewritten
 on every run.
+
+`netlist` adds `kicad-cli pcb export ipcd356`, which writes `fabrication/gerbers/<name>.d356`:
+the IPC-D-356 netlist a fabricator tests a Class 3 board against (the 100% bare-board
+electrical test of IPC-9252). `netlist = false` leaves it out.
 
 ## `[assembly]`
 
@@ -183,6 +194,6 @@ Optional; passed as is to `fabtools/assembly.py`, which documents its keys.
 
 `package` zips the files listed in `fabrication/README.txt`'s FILES section: the lines
 indented two spaces whose first token starts with the board name and ends in `.gbr`, `.drl`,
-`.gbrjob` or `.pdf`, up to the first blank line. Each is looked up in `fabrication/gerbers/`,
+`.gbrjob`, `.d356` or `.pdf`, up to the first blank line. Each is looked up in `fabrication/gerbers/`,
 then `fabrication/`; `README.txt` goes last. Without a `README.txt` the Design Data Table's
 file cells are used and a message says so.

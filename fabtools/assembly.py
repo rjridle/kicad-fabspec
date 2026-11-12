@@ -152,7 +152,7 @@ def footprints(pcb_text):
 
 def plot_copy(pcb_text, installed, paper, min_ref_mm):
     """Board text for plotting: `paper` paper, no aux origin, and board-level graphics
-    on unplotted layers removed (kicad-cli centres the plot on the bounding box
+    on unplotted layers removed (kicad-cli centers the plot on the bounding box
     of *all* items, so off-board notes would push the board off the sheet), and
     Fab-layer reference text enlarged to min_ref_mm so small parts stay legible.
     The DNP flag is cleared on `installed` refs (overrides) and on DNP frames that

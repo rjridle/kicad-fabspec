@@ -129,7 +129,7 @@ class Drafts(unittest.TestCase):
                     self.assertTrue(set(lib._note[nid].get("elements", [])) - s.drawn, nid)
                     self.assertFalse(s.note_on[nid], nid)
                 self.assertIn("# switched off until the datum symbols and frames are drawn; "
-                              "switch them back on in Fab spec\n[spec.notes]", text)
+                              "switch them back on in FabSpec\n[spec.notes]", text)
                 line = next(ln for ln in lines if ln.startswith("draft: notes switched off"))
                 for nid in off:
                     self.assertIn(spec.note_title(lib, nid), line)

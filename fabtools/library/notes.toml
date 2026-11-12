@@ -16,7 +16,7 @@ kind = "note"
 order = 10
 group = "standards"
 when = "qual_class not in ('3A', 'none')"
-text = "FABRICATED PRINTED WIRING BOARD IN ACCORDANCE WITH IPC-6012{v:qual_rev}, CLASS {v:qual_class}, TYPE {v:ipc_type}."
+text = "FABRICATED PRINTED WIRING BOARD IAW IPC-6012{v:qual_rev}, CLASS {v:qual_class}, TYPE {v:ipc_type}."
 cite = "IPC-6012F 1.3.1 (class), 1.3.2 (type)"
 
 [[note]]
@@ -26,7 +26,7 @@ kind = "note"
 order = 10
 group = "standards"
 when = "qual_class == '3A'"
-text = "FABRICATED PRINTED WIRING BOARD IN ACCORDANCE WITH IPC-6012{v:qual_rev}, CLASS {v:qual_class}, TYPE {v:ipc_type}, WITH IPC-6012{v:qual_rev}S SPACE AND MILITARY AVIONICS APPLICATIONS ADDENDUM."
+text = "FABRICATED PRINTED WIRING BOARD IAW IPC-6012{v:qual_rev}, CLASS {v:qual_class}, TYPE {v:ipc_type}, WITH IPC-6012{v:qual_rev}S SPACE AND MILITARY AVIONICS APPLICATIONS ADDENDUM."
 cite = "IPC-6012F 1.3.1.2, 1.3.2; IPC-6012FS; GSFC-STD-8001 6.3.3"
 
 [[note]]
@@ -100,7 +100,7 @@ title = "Finished board thickness"
 kind = "note"
 order = 30
 group = "materials"
-when = "thickness_tol == 0"
+when = "thickness_tol == 0 and thickness_tol_abs == 0"
 text = "FINISHED BOARD THICKNESS SHALL BE {v:thickness}{v:thickness_unit}."
 cite = "IPC-2221B (board thickness on the drawing); IPC-6012F 3.4"
 
@@ -110,8 +110,18 @@ title = "Finished board thickness, toleranced"
 kind = "note"
 order = 30
 group = "materials"
-when = "thickness_tol != 0"
+when = "thickness_tol != 0 and thickness_tol_abs == 0"
 text = "FINISHED BOARD THICKNESS SHALL BE {v:thickness}{v:thickness_unit} ±{v:thickness_tol}%."
+cite = "IPC-2221B (board thickness on the drawing); IPC-6012F 3.4"
+
+[[note]]
+id = "thickness_plusminus"
+title = "Finished board thickness, plus/minus"
+kind = "note"
+order = 30
+group = "materials"
+when = "thickness_tol_abs != 0"
+text = "FINISHED BOARD THICKNESS SHALL BE {v:thickness}{v:thickness_unit} ±{v:thickness_tol_abs}{v:thickness_unit}."
 cite = "IPC-2221B (board thickness on the drawing); IPC-6012F 3.4"
 
 # -------------------------------------------------------------- 4. hole plating
@@ -142,8 +152,20 @@ title = "Solder mask"
 kind = "note"
 order = 50
 group = "materials"
+inline_when = "mask_product != 'none'"
 text = "APPLY {v:mask_class} TO {v:mask_sides}."
 cite = "IPC-6012F 3.2.8, 3.7; IPC-SM-840E"
+
+[[note]]
+id = "mask_product_note"
+title = "Solder mask product"
+parent = "solder_mask"
+kind = "sub"
+order = 1
+group = "materials"
+when = "mask_product != 'none'"
+text = "SOLDER MASK PRODUCT: {v:mask_product}."
+cite = "GSFC heritage drawing note (product named with an approved-equivalent clause)"
 
 [[note]]
 id = "legend"
@@ -152,7 +174,7 @@ kind = "note"
 order = 60
 group = "materials"
 when = "legend_colour != 'none'"
-text = "SILKSCREEN USING NON-CONDUCTIVE {v:legend_colour} EPOXY INK."
+text = "LEGEND: NON-CONDUCTIVE {v:legend_colour} EPOXY MARKING INK."
 cite = "IPC-6012F 3.2.10, 3.3.5.2; GSFC-STD-8001 6.3.4.1"
 
 [[note]]
@@ -161,7 +183,7 @@ title = "No mask or legend on lands"
 kind = "note"
 order = 70
 group = "materials"
-text = "SOLDER MASK OR SILKSCREEN SHOULD NOT BE APPLIED TO ANY LAND AREAS."
+text = "SOLDER MASK AND LEGEND INK SHALL NOT BE APPLIED TO ANY LAND."
 cite = "IPC-6012F 3.7.1 (solder mask coverage)"
 
 [[note]]
@@ -170,7 +192,19 @@ title = "Surface finish"
 kind = "note"
 order = 80
 group = "materials"
-text = "ALL EXPOSED COPPER SHALL BE {v:finish}{v:finish_spec}."
+inline_when = "finish_spec != 'none'"
+text = "ALL EXPOSED COPPER SHALL BE {v:finish}."
+cite = "IPC-6012F 3.2.7, Table 3-3"
+
+[[note]]
+id = "finish_standard"
+title = "Finish specification"
+parent = "finish"
+kind = "sub"
+order = 1
+group = "materials"
+when = "finish_spec != 'none'"
+text = "THE FINISH SHALL MEET {v:finish_spec}."
 cite = "IPC-6012F 3.2.7, Table 3-3"
 
 # -------------------------------------------------------------- 9. outgassing
@@ -223,7 +257,7 @@ kind = "note"
 order = 110
 group = "materials"
 when = "layers > 2 and copper_inner_oz == copper_outer_oz"
-text = "FABRICATE THE BOARD SPECIFIED AS: {v:layers} LAYERS, {v:copper_outer_oz} OZ INNER/OUTER COPPER WEIGHT, {v:mask_colour} SOLDER MASK ({v:mask_product}MEETING NOTE {note:solder_mask}). BASE MATERIAL PER NOTE {note:material}, FINISH PER NOTE {note:finish}."
+text = "FABRICATE THE BOARD SPECIFIED AS: {v:layers} LAYERS, {v:copper_outer_oz} OZ STARTING COPPER FOIL ON INNER AND OUTER LAYERS, {v:mask_colour} SOLDER MASK PER NOTE {note:solder_mask}, BASE MATERIAL PER NOTE {note:material}, FINISH PER NOTE {note:finish}."
 cite = "IPC-6012F 1.3.3 (selection for procurement)"
 
 [[note]]
@@ -233,7 +267,7 @@ kind = "note"
 order = 110
 group = "materials"
 when = "layers > 2 and copper_inner_oz != copper_outer_oz"
-text = "FABRICATE THE BOARD SPECIFIED AS: {v:layers} LAYERS, {v:copper_outer_oz} OZ OUTER AND {v:copper_inner_oz} OZ INNER COPPER WEIGHT, {v:mask_colour} SOLDER MASK ({v:mask_product}MEETING NOTE {note:solder_mask}). BASE MATERIAL PER NOTE {note:material}, FINISH PER NOTE {note:finish}."
+text = "FABRICATE THE BOARD SPECIFIED AS: {v:layers} LAYERS, {v:copper_outer_oz} OZ STARTING COPPER FOIL ON OUTER AND {v:copper_inner_oz} OZ ON INNER LAYERS, {v:mask_colour} SOLDER MASK PER NOTE {note:solder_mask}, BASE MATERIAL PER NOTE {note:material}, FINISH PER NOTE {note:finish}."
 cite = "IPC-6012F 1.3.3 (selection for procurement)"
 
 [[note]]
@@ -243,7 +277,7 @@ kind = "note"
 order = 110
 group = "materials"
 when = "layers <= 2"
-text = "FABRICATE THE BOARD SPECIFIED AS: {v:layers} LAYERS, {v:copper_outer_oz} OZ COPPER WEIGHT, {v:mask_colour} SOLDER MASK ({v:mask_product}MEETING NOTE {note:solder_mask}). BASE MATERIAL PER NOTE {note:material}, FINISH PER NOTE {note:finish}."
+text = "FABRICATE THE BOARD SPECIFIED AS: {v:layers} LAYERS, {v:copper_outer_oz} OZ STARTING COPPER FOIL, {v:mask_colour} SOLDER MASK PER NOTE {note:solder_mask}, BASE MATERIAL PER NOTE {note:material}, FINISH PER NOTE {note:finish}."
 cite = "IPC-6012F 1.3.3 (selection for procurement)"
 
 # -------------------------------------------------------------- 12. drilling and vias
@@ -341,8 +375,8 @@ kind = "note"
 order = 130
 group = "standards"
 elements = ["ddt"]
-text = "THIS PRINTED WIRING BOARD SHALL BE CREATED FROM THE DATA DERIVED FROM {v:data_sources} LISTED IN THE DESIGN DATA TABLE (SHEET {v:data_table_sheet}). ALL LAYERS ARE VIEWED FROM THE PRIMARY SIDE. ALL DIMENSIONS ARE BASIC.{v:dim_units}"
-cite = "GSFC-STD-8001 5.3.1; ASME Y14.5 (basic dimensions)"
+text = "THIS PRINTED WIRING BOARD SHALL BE CREATED FROM THE DATA DERIVED FROM {v:data_sources} LISTED IN THE DESIGN DATA TABLE (SHEET {v:data_table_sheet}). ALL LAYERS ARE VIEWED FROM THE PRIMARY SIDE.{v:dim_units}"
+cite = "GSFC-STD-8001 5.3.1"
 
 [[note]]
 id = "precedence_files"
@@ -353,7 +387,7 @@ order = 1
 group = "standards"
 when = "data_precedence == 'data_files'"
 elements = ["ddt"]
-text = "DATA PRECEDENCE: THE GERBER AND EXCELLON FILES IN THE DESIGN DATA TABLE (SHEET {v:data_table_sheet}) DEFINE THE CONDUCTOR PATTERNS, SOLDER MASK, LEGEND, BOARD OUTLINE AND HOLE SIZES AND LOCATIONS. WHERE THIS DRAWING DISAGREES WITH THEM ON THESE FEATURES, THE DATA FILES GOVERN; REPORT ANY DISAGREEMENT TO THE PROCURING AGENT. THE NOTES GOVERN MATERIALS, FINISHES, TOLERANCES AND PROCESSES."
+text = "DATA PRECEDENCE: THE GERBER AND EXCELLON FILES IN THE DESIGN DATA TABLE (SHEET {v:data_table_sheet}) DEFINE THE CONDUCTOR PATTERNS, SOLDER MASK, LEGEND, BOARD OUTLINE AND HOLE SIZES AND LOCATIONS. WHERE THIS DRAWING DISAGREES WITH THEM ON THESE FEATURES, THE DATA FILES GOVERN; REPORT ANY DISAGREEMENT TO THE PROCURING ACTIVITY. THE NOTES GOVERN MATERIALS, FINISHES, TOLERANCES AND PROCESSES."
 cite = "GSFC-STD-8001 6.3.2, 2.4"
 
 [[note]]
@@ -365,7 +399,7 @@ order = 1
 group = "standards"
 when = "data_precedence == 'ask'"
 elements = ["ddt"]
-text = "DATA PRECEDENCE: WHERE THIS DRAWING AND THE DATA FILES IN THE DESIGN DATA TABLE (SHEET {v:data_table_sheet}) DISAGREE, THE VENDOR SHALL OBTAIN VERIFICATION FROM THE PROCURING AGENT BEFORE FABRICATION."
+text = "DATA PRECEDENCE: WHERE THIS DRAWING AND THE DATA FILES IN THE DESIGN DATA TABLE (SHEET {v:data_table_sheet}) DISAGREE, THE VENDOR SHALL OBTAIN VERIFICATION FROM THE PROCURING ACTIVITY BEFORE FABRICATION."
 cite = "GSFC-STD-8001 6.3.2"
 
 # -------------------------------------------------------------- 14. thickness measurement
@@ -415,7 +449,7 @@ parent = "allowances"
 kind = "sub"
 order = 3
 group = "holes"
-text = "THE MINIMUM LAND/HOLE FABRICATION ALLOWANCE IS {v:land_hole_allowance}."
+text = "THE MINIMUM FABRICATION ALLOWANCE USED IN THE DESIGN (LAND DIAMETER MINUS MAXIMUM FINISHED HOLE DIAMETER MINUS TWICE THE MINIMUM ANNULAR RING) IS {v:land_hole_allowance}."
 cite = "IPC-2221B (land size formula, fabrication allowance); MIL-STD-275E 4.3.2; IPC-6012F 3.4.2"
 
 [[note]]
@@ -425,7 +459,9 @@ parent = "allowances"
 kind = "sub"
 order = 4
 group = "holes"
-text = "FINAL DIELECTRIC LAYER THICKNESS TOLERANCE: ±{v:dielectric_tol}%."
+default = false
+elements = ["stackup"]
+text = "FINISHED DIELECTRIC LAYER THICKNESSES: ±{v:dielectric_tol}% OF THE NOMINAL THICKNESSES STATED IN THE STACK-UP (SHEET 1)."
 cite = "IPC-6012F 3.6.2.18"
 
 # -------------------------------------------------------------- 16. foils and ink
@@ -489,7 +525,7 @@ order = 2
 group = "datums"
 when = "basic_tol_notes == 'all'"
 elements = ["datums", "fcf"]
-text = "UNTOLERANCED DIMENSIONS THAT LOCATE HOLES AND CONDUCTOR FEATURES OR DEFINE THE BOARD PROFILE ARE BASIC; THEIR TOLERANCES ARE THE FEATURE CONTROL FRAMES AND NOTES {note:datum_profile} TO {note:datum_position}. DIMENSIONS IN ( ) ARE REFERENCE. THE TITLE-BLOCK TOLERANCES DO NOT APPLY."
+text = "UNTOLERANCED DIMENSIONS THAT LOCATE HOLES AND CONDUCTOR FEATURES OR DEFINE THE BOARD PROFILE ARE BASIC; THEIR TOLERANCES ARE THE FEATURE CONTROL FRAMES AND NOTES {note:datum_profile} TO {note:datum_position}. TRUE POSITIONS NOT DIMENSIONED ON THIS DRAWING ARE DEFINED BY THE DRILL DATA FILES. DIMENSIONS IN ( ) ARE REFERENCE. THE TITLE-BLOCK TOLERANCES DO NOT APPLY."
 cite = "ASME Y14.5 (basic and reference dimensions)"
 
 [[note]]
@@ -501,7 +537,7 @@ order = 2
 group = "datums"
 when = "basic_tol_notes == 'position'"
 elements = ["datums", "fcf"]
-text = "UNTOLERANCED DIMENSIONS THAT LOCATE HOLES AND CONDUCTOR FEATURES OR DEFINE THE BOARD PROFILE ARE BASIC; THEIR TOLERANCES ARE THE FEATURE CONTROL FRAMES AND NOTE {note:datum_position}. DIMENSIONS IN ( ) ARE REFERENCE. THE TITLE-BLOCK TOLERANCES DO NOT APPLY."
+text = "UNTOLERANCED DIMENSIONS THAT LOCATE HOLES AND CONDUCTOR FEATURES OR DEFINE THE BOARD PROFILE ARE BASIC; THEIR TOLERANCES ARE THE FEATURE CONTROL FRAMES AND NOTE {note:datum_position}. TRUE POSITIONS NOT DIMENSIONED ON THIS DRAWING ARE DEFINED BY THE DRILL DATA FILES. DIMENSIONS IN ( ) ARE REFERENCE. THE TITLE-BLOCK TOLERANCES DO NOT APPLY."
 cite = "ASME Y14.5 (basic and reference dimensions)"
 
 [[note]]
@@ -524,7 +560,7 @@ order = 4
 group = "datums"
 when = "hole_tol_style == 'table'"
 elements = ["drill_table"]
-text = "HOLE SIZES: FINISHED SIZES AND TOLERANCES PER THE DRILL TABLE (SHEET 1). VIAS ({v:via_tags}) ARE SPECIFIED BY DRILL SIZE ONLY, NOT CONTROLLED."
+text = "HOLE SIZES: FINISHED SIZES (AFTER PLATING AND THE NOTE {note:finish} FINISH) AND TOLERANCES PER THE DRILL TABLE (SHEET 1). VIAS ({v:via_tags}) ARE SPECIFIED BY DRILL SIZE ONLY, NOT CONTROLLED."
 cite = "IPC-6012F 3.4.1"
 
 [[note]]
@@ -536,7 +572,7 @@ order = 4
 group = "datums"
 when = "hole_tol_style == 'note'"
 elements = ["drill_table"]
-text = "HOLE SIZES: PER THE DRILL TABLE (SHEET 1). FINISHED HOLE SIZE TOLERANCE: PLATED ±{v:pth_tol}; NON-PLATED ±{v:npth_tol}; VIAS ({v:via_tags}) NOT CONTROLLED, DRILL SIZE ONLY."
+text = "HOLE SIZES: FINISHED SIZES (AFTER PLATING AND THE NOTE {note:finish} FINISH) PER THE DRILL TABLE (SHEET 1). FINISHED HOLE SIZE TOLERANCE: PLATED ±{v:pth_tol}; NON-PLATED ±{v:npth_tol}; VIAS ({v:via_tags}) NOT CONTROLLED, DRILL SIZE ONLY."
 cite = "IPC-6012F 3.4.1"
 
 [[note]]
@@ -547,8 +583,8 @@ kind = "sub"
 order = 5
 group = "datums"
 elements = ["datums"]
-text = "POSITION: EVERY HOLE AND THE CONDUCTOR PATTERN LIE WITHIN Ø{v:position_tol} OF TRUE POSITION RELATIVE TO DATUMS A, B, C."
-cite = "ASME Y14.5 (position); IPC-6012F 3.4.1 (hole pattern accuracy)"
+text = "POSITION: EVERY HOLE LIES WITHIN Ø{v:position_tol} OF TRUE POSITION RELATIVE TO DATUMS A, B, C. THE CONDUCTOR PATTERN LIES WITHIN A PROFILE TOLERANCE ZONE {v:position_tol} WIDE RELATIVE TO DATUMS A, B, C."
+cite = "ASME Y14.5 (position for features of size, profile for the conductor pattern); IPC-6012F 3.4.1 (hole pattern accuracy)"
 
 # -------------------------------------------------------------- 18. edges
 [[note]]
@@ -559,6 +595,27 @@ order = 180
 group = "other"
 text = "BOARD EDGES: {v:routed_features} SHALL BE ROUTED (CNC PROFILED). V-SCORING, JUMP SCORING AND PERFORATED (MOUSE-BITE) BREAKAWAY TABS ARE NOT PERMITTED. IF A PANEL IS USED, HOLD THE BOARDS WITH ROUTED TABS AND REMOVE ALL TAB RESIDUE FLUSH WITH THE OUTLINE, WITHIN ITS TOLERANCE. EDGES SHALL BE SMOOTH AND FREE OF BURRS, NICKS, DELAMINATION AND HALOING."
 cite = "IPC-6012F 3.3.1 (edges)"
+
+[[note]]
+id = "electrical_test"
+title = "Bare-board electrical test (IPC-9252)"
+kind = "note"
+order = 185
+group = "other"
+default = false
+elements = ["ddt"]
+text = "ELECTRICAL TEST: EVERY BOARD SHALL PASS A 100% BARE-BOARD CONTINUITY AND ISOLATION TEST IAW IPC-9252 AGAINST THE IPC-D-356 NETLIST LISTED IN THE DESIGN DATA TABLE (SHEET {v:data_table_sheet})."
+cite = "IPC-6012F 3.8.2; IPC-9252; GSFC-STD-8001 6.3.4.7 (isolation testing in the drawing notes)"
+
+[[note]]
+id = "packaging"
+title = "Handling, packaging and storage (IPC-1601)"
+kind = "note"
+order = 186
+group = "other"
+default = false
+text = "PACKAGING: HANDLE, PACKAGE AND STORE THE BOARDS IAW IPC-1601. SHIP THEM VACUUM-SEALED IN MOISTURE BARRIER BAGS WITH DESICCANT AND A HUMIDITY INDICATOR CARD."
+cite = "GSFC-STD-8001 6.7.2.a; IPC-1601A (dry packing: barrier bag, desiccant, humidity indicator card)"
 
 # -------------------------------------------------------------- after 18: optional
 [[note]]
@@ -588,8 +645,8 @@ kind = "note"
 order = 200
 group = "other"
 when = "coupons == 'gsfc'"
-text = "COUPONS: THE VENDOR SHALL ADD COUPONS IAW IPC-2221 AND PROVIDE, PER PANEL (MULTILAYER) OR PER LOT DATE CODE (DOUBLE-SIDED), AT LEAST ONE A AND ONE B COUPON, TWO A/B COUPONS OR TWO AB/R COUPONS, PLUS ONE B OR A/B COUPON FOR EACH BLIND, BURIED OR MICROVIA STRUCTURE, FOR UNSTRESSED AND THERMALLY STRESSED EVALUATION BY GSFC OR A GSFC-APPROVED LABORATORY. COUPON TRACEABILITY MARKINGS SHALL INCLUDE THE PART NUMBER, REVISION LEVEL AND SERIAL NUMBER, THE VENDOR'S CAGE CODE AND THE DATE OF MANUFACTURE."
-cite = "GSFC-STD-8001 5.1.2, 6.2.3; IPC-2221B (coupons)"
+text = "COUPONS: THE VENDOR SHALL ADD COUPONS IAW IPC-2221 AND PROVIDE, PER PANEL (MULTILAYER) OR PER LOT DATE CODE (DOUBLE-SIDED), AT LEAST ONE A AND ONE B COUPON, TWO A/B COUPONS OR TWO AB/R COUPONS, PLUS ONE B OR A/B COUPON FOR EACH BLIND, BURIED OR MICROVIA STRUCTURE, FOR UNSTRESSED AND THERMALLY STRESSED EVALUATION BY GSFC OR A GSFC-ASSESSED LABORATORY. SHIP THE COUPONS WITH GSFC FORM 23-16, AND DELIVER THE COUPONS AND THE LOT DATA BEFORE THE BOARDS. SHIP NO COUPONS OR BOARDS FROM A LOT THAT FAILS THE VENDOR'S ACCEPTANCE TESTS. COUPON TRACEABILITY MARKINGS SHALL INCLUDE THE PART NUMBER, REVISION LEVEL AND SERIAL NUMBER, THE VENDOR'S CAGE CODE AND THE DATE OF MANUFACTURE."
+cite = "GSFC-STD-8001 5.1.2, 6.2.3.2, 6.2.4, 6.2.4.5, 6.2.6.1, 6.2.6.2; IPC-2221B (coupons)"
 
 [[note]]
 id = "coupons_finish"
@@ -600,7 +657,7 @@ order = 1
 group = "other"
 when = "finish in ('enig', 'enepig')"
 text = "FOR THE NOTE {note:finish} FINISH, ALSO PROVIDE ONE C, M (PREFERRED) OR P COUPON."
-cite = "GSFC-STD-8001 6.2.6"
+cite = "GSFC-STD-8001 6.2.6.2"
 
 [[note]]
 id = "serialize"
@@ -619,7 +676,7 @@ kind = "note"
 order = 220
 group = "other"
 when = "impedance and qual_class != 'none'"
-text = "IMPEDANCE: CONTROLLED-IMPEDANCE NETS, TARGET VALUES AND TOLERANCES ARE PER {v:impedance_ref}. WITH PROCURING-AGENT APPROVAL THE VENDOR MAY ADJUST TRACE WIDTHS AND DIELECTRIC THICKNESSES TO MEET THEM. TEST IMPEDANCE ON COUPONS IAW IPC-6012{v:qual_rev} AND REPORT THE RESULTS."
+text = "IMPEDANCE: CONTROLLED-IMPEDANCE NETS, TARGET VALUES AND TOLERANCES ARE PER {v:impedance_ref}. WITH THE APPROVAL OF THE PROCURING ACTIVITY THE VENDOR MAY ADJUST TRACE WIDTHS AND DIELECTRIC THICKNESSES TO MEET THEM. TEST IMPEDANCE ON COUPONS IAW IPC-6012{v:qual_rev} AND REPORT THE RESULTS."
 cite = "IPC-6012F 3.10.5; GSFC-STD-8001 6.3.4.7"
 
 [[note]]
@@ -629,5 +686,5 @@ kind = "note"
 order = 220
 group = "other"
 when = "impedance and qual_class == 'none'"
-text = "IMPEDANCE: CONTROLLED-IMPEDANCE NETS, TARGET VALUES AND TOLERANCES ARE PER {v:impedance_ref}. WITH PROCURING-AGENT APPROVAL THE VENDOR MAY ADJUST TRACE WIDTHS AND DIELECTRIC THICKNESSES TO MEET THEM. TEST IMPEDANCE ON COUPONS AND REPORT THE RESULTS."
+text = "IMPEDANCE: CONTROLLED-IMPEDANCE NETS, TARGET VALUES AND TOLERANCES ARE PER {v:impedance_ref}. WITH THE APPROVAL OF THE PROCURING ACTIVITY THE VENDOR MAY ADJUST TRACE WIDTHS AND DIELECTRIC THICKNESSES TO MEET THEM. TEST IMPEDANCE ON COUPONS AND REPORT THE RESULTS."
 cite = "GSFC-STD-8001 6.3.4.7 (wording without the IPC-6012 test reference)"

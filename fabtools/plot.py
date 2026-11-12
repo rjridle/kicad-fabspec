@@ -6,12 +6,12 @@ Plots on the B-size GSFC 500-PG-8700.2.5G sheets in templates/:
   the legend location the drawing should give).
 - Sheet 2, if the board has Eco1.User items: 500-PG-8700.2.5-B-continuation.kicad_wks with
   layers2 (default B.Cu,B.SilkS,Edge.Cuts,Eco1.User), plotted --mirror (flipped about the
-  page centre, so it reads as seen from the secondary side), unless its texts aren't
+  page center, so it reads as seen from the secondary side), unless its texts aren't
   mirrored: drawing.py writes them so for sheet2_view = "primary" (sheet 2 seen from the
   primary side, like the Gerbers).
-- Colours: the theme templates/colors/fab-drawing.json, which is copied into KiCad's
+- Colors: the theme templates/colors/fab-drawing.json, which is copied into KiCad's
   settings folder (colors/) each run, because kicad-cli finds a theme only there, by file
-  name or meta.name.  An unknown --theme plots the PCB Editor's colours, saying so only on
+  name or meta.name.  An unknown --theme plots the PCB Editor's colors, saying so only on
   stdout ("Color theme ... not found"), so this fails on that line.
 - kicad-cli plots one page per call, so ${#} and ${##} are replaced in per-sheet copies of
   the sheets.  Those go in a temporary directory (.fabtools-XXXX.tmp) inside the board
@@ -27,14 +27,14 @@ Usage:
   plot.plot_fab_drawing(cli, pcb, out, layers1=..., layers2=..., config_dir=None, report=...)
                                   -> warnings
   plot.pdf_title(lines)
-  plot.use_theme(config_dir=None) -> the settings folder, with the colour theme copied into it
+  plot.use_theme(config_dir=None) -> the settings folder, with the color theme copied into it
   plot.count_sheets(text), plot.sheet2_mirrored(text)     what a board's text needs plotted
   plot.sheet_args(fmt, folder, name, layers, mirror, pcb_name) -> kicad-cli arguments for one sheet
   plot.plot_sheet(cli, fmt, folder, name, layers, mirror, board, cfg) -> the file written
   (preview.py plots the same sheets as SVG through these)
 
 Outputs:
-  The PDF `out`. Copies the colour theme into KiCad's settings folder (colors/) each run.
+  The PDF `out`. Copies the color theme into KiCad's settings folder (colors/) each run.
   The temporary directory .fabtools-XXXX.tmp in the board directory is removed afterwards.
   Returns warnings (a list of str); progress goes to report(str); FabError when the board
   is missing or the theme is not found.
@@ -66,13 +66,13 @@ def _install_theme(config_dir):
 
 
 def use_theme(config_dir=None):
-    """Copy the colour theme into KiCad's settings folder (`config_dir`, else the newest one);
+    """Copy the color theme into KiCad's settings folder (`config_dir`, else the newest one);
     -> that folder.  FabError if it can't be written."""
     cfg = Path(config_dir) if config_dir else kicad_config_dir()
     try:
         _install_theme(cfg)
     except OSError as e:
-        raise FabError(f"can't install the colour theme into {cfg / 'colors'}: {e.strerror or e}")
+        raise FabError(f"can't install the color theme into {cfg / 'colors'}: {e.strerror or e}")
     return cfg
 
 

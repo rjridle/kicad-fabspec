@@ -256,7 +256,7 @@ tab = "standards"
 type = "choice"
 default = "data_files"
 custom = false
-help = "What happens when the drawing and the data files disagree: either the data files govern the features they define (and the vendor reports any disagreement), or the vendor stops and asks the procuring agent before building."
+help = "What happens when the drawing and the data files disagree: either the data files govern the features they define (and the vendor reports any disagreement), or the vendor stops and asks the procuring activity before building."
 cite = "GSFC-STD-8001 6.3.2"
   [[option.choice]]
   value = "data_files"
@@ -265,7 +265,7 @@ cite = "GSFC-STD-8001 6.3.2"
   cite = "GSFC-STD-8001 6.3.2"
   [[option.choice]]
   value = "ask"
-  label = "Vendor asks the procuring agent before building"
+  label = "Vendor asks the procuring activity before building"
   text = ""
   cite = "GSFC-STD-8001 6.3.2"
 
@@ -473,6 +473,20 @@ suggest = [
   { value = 8, label = "+/-8 %" },
   { value = 5, label = "+/-5 % (tight; ask the fabricator)" },
 ]
+cite = "IPC-6012F 3.4 (per procurement documentation); +/-10 %: a common fabricator standard (knowledge base: polyimide-laminate-callouts.md)"
+
+[[option]]
+id = "thickness_tol_abs"
+label = "Thickness tolerance, plus/minus (0 = use the percent above)"
+tab = "materials"
+type = "number"
+default = 0
+help = "Plus/minus on the finished thickness, in the thickness unit (for example 0.007 for .062 +/-.007 in). When set, it is printed instead of the percent."
+suggest = [
+  { value = 0, label = "Not used (the percent above applies)" },
+  { value = 0.007, label = "+/-0.007 in (about 11 % of 0.062 in)" },
+  { value = 0.005, label = "+/-0.005 in" },
+]
 cite = "IPC-6012F 3.4 (per procurement documentation)"
 
 [[option]]
@@ -554,23 +568,23 @@ tab = "materials"
 type = "choice"
 default = "enig"
 from_board = "copper_finish"
-help = "The finish on all exposed copper: tin/lead, HASL (hot-air solder levelling), ENIG (electroless nickel immersion gold), ENEPIG (electroless nickel electroless palladium immersion gold), immersion silver or tin, OSP (organic solderability preservative) or hard gold. Filled from the board's Board Finish setting. GSFC-STD-8001 asks for inspection and acceptance criteria in the procurement documents for any finish other than ENIG or ENEPIG."
+help = "The finish on all exposed copper: tin-lead (electroplated and fused), HASL (hot-air solder leveling), ENIG (electroless nickel immersion gold), ENEPIG (electroless nickel electroless palladium immersion gold), immersion silver or tin, OSP (organic solderability preservative) or hard gold. Filled from the board's Board Finish setting. GSFC-STD-8001 asks for inspection and acceptance criteria in the procurement documents for any finish other than ENIG or ENEPIG."
 cite = "IPC-6012F 3.2.7 and Table 3-3; GSFC-STD-8001 6.2.6"
   [[option.choice]]
   value = "snpb"
-  label = "Tin/lead 63/37 (heritage 'plated' wording)"
-  text = "PLATED WITH TIN/LEAD (63/37)"
-  cite = "IPC-6012F 3.2.7.2, 3.2.7.3.1; J-STD-006 (Sn63Pb37)"
+  label = "Tin-lead, electroplated and reflowed (fused)"
+  text = "ELECTROPLATED TIN-LEAD IAW SAE AMS-P-81728, .0003 [0.008] MINIMUM AS PLATED, THEN REFLOWED (FUSED)"
+  cite = "IPC-6012F 3.2.7.2, Table 3-3; MIL-STD-275E 5.6.4.5 (thickness as plated, fusing); SAE AMS-P-81728 (supersedes MIL-P-81728)"
   [[option.choice]]
   value = "hasl_snpb"
-  label = "HASL (hot-air solder levelling), tin/lead 63/37"
-  text = "HOT-AIR SOLDER LEVELLED (HASL) WITH TIN/LEAD (63/37) SOLDER"
+  label = "HASL (hot-air solder leveling), tin-lead 63/37"
+  text = "HOT-AIR SOLDER LEVELED (HASL) WITH TIN-LEAD (63/37) SOLDER"
   board = ["HAL SnPb"]
   cite = "IPC-6012F 3.2.7.3.1; J-STD-006 (Sn63Pb37)"
   [[option.choice]]
   value = "hasl_pbfree"
-  label = "HASL (hot-air solder levelling), lead-free"
-  text = "HOT-AIR SOLDER LEVELLED (HASL) WITH LEAD-FREE SOLDER"
+  label = "HASL (hot-air solder leveling), lead-free"
+  text = "HOT-AIR SOLDER LEVELED (HASL) WITH LEAD-FREE SOLDER"
   board = ["HAL lead-free"]
   cite = "IPC-6012F 3.2.7.3.2"
   [[option.choice]]
@@ -621,8 +635,7 @@ label = "Finish specification"
 tab = "materials"
 type = "choice"
 default = "none"
-custom = false
-help = "The specification the finish is called out to, printed right after the finish (for example IAW IPC-4552B after ENIG). It follows the finish unless chosen by hand. None names no specification (General PCB preset)."
+help = "The specification the finish is called out to, printed in its own sentence after the finish (THE FINISH SHALL MEET IPC-4552B). It follows the finish unless chosen by hand; a typed specification is printed as typed. None names no specification (General PCB preset)."
 cite = "IPC-6012F 3.2.7, Table 3-3"
   [[option.choice]]
   value = "none"
@@ -632,31 +645,31 @@ cite = "IPC-6012F 3.2.7, Table 3-3"
   [[option.choice]]
   value = "ipc_4552b"
   label = "IPC-4552B (ENIG)"
-  text = " IAW IPC-4552B"
+  text = "IPC-4552B"
   requires = { finish = ["enig", "custom"] }
   cite = "IPC-6012F 3.2.7.6; IPC-4552B (ENIG)"
   [[option.choice]]
   value = "ipc_4556a"
   label = "IPC-4556A (ENEPIG)"
-  text = " IAW IPC-4556A"
+  text = "IPC-4556A"
   requires = { finish = ["enepig", "custom"] }
   cite = "IPC-6012F 3.2.7.7; IPC-4556A (ENEPIG)"
   [[option.choice]]
   value = "ipc_4553a"
   label = "IPC-4553A (immersion silver)"
-  text = " IAW IPC-4553A"
+  text = "IPC-4553A"
   requires = { finish = ["iag", "custom"] }
   cite = "IPC-6012F 3.2.7.8; IPC-4553A (immersion silver)"
   [[option.choice]]
   value = "ipc_4554"
   label = "IPC-4554 (immersion tin)"
-  text = " IAW IPC-4554"
+  text = "IPC-4554"
   requires = { finish = ["isn", "custom"] }
   cite = "IPC-6012F 3.2.7.9; IPC-4554 (immersion tin)"
   [[option.choice]]
   value = "astm_b488"
   label = "ASTM B488 Type II, thickness per IPC-6012 Table 3-3 (hard gold)"
-  text = ", ASTM B488 TYPE II, THICKNESS PER IPC-6012 TABLE 3-3"
+  text = "ASTM B488 TYPE II, THICKNESS PER IPC-6012 TABLE 3-3"
   requires = { finish = ["hard_gold", "custom"] }
   cite = "IPC-6012F 3.2.7.4, 3.2.7.5, Table 3-3; ASTM B488 (Type II = 99.0 % Au min)"
 
@@ -671,12 +684,12 @@ cite = "IPC-6012F 3.2.8; IPC-SM-840E"
   [[option.choice]]
   value = "T"
   label = "Class T"
-  text = "SOLDER MASK IN ACCORDANCE WITH IPC-SM-840 CLASS T"
+  text = "SOLDER MASK IAW IPC-SM-840 CLASS T"
   cite = "IPC-SM-840E (Class T)"
   [[option.choice]]
   value = "H"
   label = "Class H (high reliability)"
-  text = "SOLDER MASK IN ACCORDANCE WITH IPC-SM-840 CLASS H"
+  text = "SOLDER MASK IAW IPC-SM-840 CLASS H"
   cite = "IPC-SM-840E (Class H)"
   [[option.choice]]
   value = "none"
@@ -695,28 +708,28 @@ cite = "IPC-6012F 3.7.1"
   [[option.choice]]
   value = "both"
   label = "Top and bottom"
-  text = "TOP AND BOTTOM"
+  text = "THE PRIMARY AND SECONDARY SIDES"
   cite = "IPC-6012F 3.7.1"
   [[option.choice]]
   value = "top"
   label = "Top only"
-  text = "TOP ONLY"
+  text = "THE PRIMARY SIDE ONLY"
   cite = "IPC-6012F 3.7.1"
   [[option.choice]]
   value = "bottom"
   label = "Bottom only"
-  text = "BOTTOM ONLY"
+  text = "THE SECONDARY SIDE ONLY"
   cite = "IPC-6012F 3.7.1"
 
 [[option]]
 id = "mask_colour"
-label = "Solder mask colour"
+label = "Solder mask color"
 tab = "materials"
 type = "choice"
 default = "green"
 from_board = "mask_colour"
-help = "The solder mask colour, printed in the board summary note. Filled from the board's stackup (the colour of F.Mask) when it is set."
-cite = "IPC-SM-840E (colour is a procurement choice)"
+help = "The solder mask color, printed in the board summary note. Filled from the board's stackup (the color of F.Mask) when it is set."
+cite = "IPC-SM-840E (color is a procurement choice)"
   [[option.choice]]
   value = "green"
   label = "Green"
@@ -766,8 +779,7 @@ label = "Solder mask product example"
 tab = "materials"
 type = "choice"
 default = "none"
-custom = false
-help = "An example solder mask product, 'or similar', printed in the board summary; the solder mask note governs. A typed product is not offered: the text runs on into the words after it."
+help = "A solder mask product, printed in its own sentence after the solder mask note with an approved-equivalent clause. A typed product is printed as typed: add the clause yourself."
 cite = "GSFC heritage drawing note (product given as an example only)"
   [[option.choice]]
   value = "none"
@@ -776,18 +788,18 @@ cite = "GSFC heritage drawing note (product given as an example only)"
   cite = "IPC-6012F 3.2.8"
   [[option.choice]]
   value = "taiyo_psr4000_bn"
-  label = "Taiyo PSR-4000 BN or similar"
-  text = "TAIYO PSR4000 BN OR SIMILAR, "
+  label = "Taiyo PSR-4000 BN or approved equivalent"
+  text = "TAIYO PSR-4000 BN OR EQUIVALENT APPROVED BY THE PROCURING ACTIVITY"
   cite = "GSFC heritage drawing note (example product)"
 
 [[option]]
 id = "legend_colour"
-label = "Legend (silkscreen) ink colour"
+label = "Legend (silkscreen) ink color"
 tab = "materials"
 type = "choice"
 default = "white"
 from_board = "legend_colour"
-help = "The legend (silkscreen) ink colour. Filled from the board's stackup (the colour of F.Silkscreen) when it is set. No legend switches the legend note off."
+help = "The legend (silkscreen) ink color. Filled from the board's stackup (the color of F.Silkscreen) when it is set. No legend switches the legend note off."
 cite = "IPC-6012F 3.2.10 (marking inks); GSFC-STD-8001 6.3.4.1 (white non-conductive epoxy ink)"
   [[option.choice]]
   value = "green"
@@ -867,10 +879,10 @@ label = "Copper foil callout (blank = none)"
 tab = "materials"
 type = "text"
 default = ""
-help = "The copper foil callout, printed after COPPER FOILS: in the foils note. Write the full callout, for example the IPC-4562 (metal foil for printed boards) sheet and OR SIMILAR. Blank leaves it out."
+help = "The copper foil callout, printed after COPPER FOILS: in the foils note. Write the full callout, for example the IPC-4562 (metal foil for printed boards) sheet and OR EQUIVALENT APPROVED BY THE PROCURING ACTIVITY. Blank leaves it out."
 suggest = [
   { value = "", label = "None stated (the vendor's choice)" },
-  { value = "ELECTRODEPOSITED COPPER IAW IPC-4562 OR SIMILAR", label = "Electrodeposited copper per IPC-4562", cite = "IPC-6012F 3.2.4 (metal foils per IPC-4562)" },
+  { value = "ELECTRODEPOSITED COPPER IAW IPC-4562 OR EQUIVALENT APPROVED BY THE PROCURING ACTIVITY", label = "Electrodeposited copper per IPC-4562", cite = "IPC-6012F 3.2.4 (metal foils per IPC-4562)" },
 ]
 cite = "IPC-6012F 3.2.4 (metal foils per IPC-4562)"
 
@@ -880,11 +892,11 @@ label = "Marking ink product (blank = none)"
 tab = "materials"
 type = "text"
 default = ""
-help = "The marking (legend) ink product, printed after MARKING INK:. A-A-56032 is the U.S. federal commercial item description for epoxy marking ink. Blank leaves it out."
+help = "The marking (legend) ink, printed after MARKING INK:. A-A-56032 is the U.S. federal commercial item description for epoxy marking ink: Type II is the non-conductive ink for printed wiring boards, in black, red, orange, yellow, green, blue or white. Blank leaves it out."
 suggest = [
   { value = "", label = "None stated" },
-  { value = "EPOXY MARKING INK IAW A-A-56032 OR SIMILAR", label = "Epoxy ink per A-A-56032", cite = "IPC-6012F 3.2.10; A-A-56032 (epoxy marking ink)" },
-  { value = "AA56032-IIWHT OR SIMILAR", label = "A-A-56032 product code IIWHT (heritage GSFC callout)", cite = "A-A-56032" },
+  { value = "A-A-56032, TYPE II, WHITE, OR EQUIVALENT APPROVED BY THE PROCURING ACTIVITY", label = "A-A-56032 Type II (non-conductive), white", cite = "A-A-56032D 2.1, Table I" },
+  { value = "A-A-56032, TYPE II, BLACK, OR EQUIVALENT APPROVED BY THE PROCURING ACTIVITY", label = "A-A-56032 Type II (non-conductive), black", cite = "A-A-56032D 2.1, Table I" },
 ]
 cite = "IPC-6012F 3.2.10; A-A-56032 (epoxy marking ink)"
 
@@ -1025,7 +1037,7 @@ tab = "holes"
 type = "number"
 default = 20
 unit = "%"
-help = "Plus/minus percent on the finished thickness of each dielectric layer. Controlled-impedance boards often need +/-10 %."
+help = "Plus/minus percent on the finished thickness of each dielectric layer, against the nominal thicknesses the stack-up states. Its note is off unless switched on: switch it on only when the stack-up gives every dielectric a nominal thickness. Controlled-impedance boards often need +/-10 %."
 suggest = [
   { value = 20, label = "+/-20 %, the heritage value" },
   { value = 10, label = "+/-10 %, for controlled impedance" },
@@ -1037,13 +1049,14 @@ id = "land_hole_allowance"
 label = "Minimum land/hole fabrication allowance"
 tab = "holes"
 type = "text"
-default = ".007 [0.1778]"
-help = "The diametral fabrication allowance in the land-size formula (land = hole + 2 x annular ring + allowance), inch [mm]. MIL-STD-275E asks a drawing to state it."
+default = "TBD"
+help = "The diametral fabrication allowance in the land-size formula (land = maximum finished hole + 2 x minimum annular ring + allowance), inch [mm]: the smallest one on the board, pads and vias. MIL-STD-275E asks a drawing to state it. IPC-2221B Table 9-1's smallest is Level C, 0.20 mm: a smaller value is below every level."
 suggest = [
-  { value = ".007 [0.1778]", label = "0.007 in (MIL-STD-275E, heritage)", cite = "MIL-STD-275E 4.3.2" },
-  { value = ".016 [0.40]", label = "0.40 mm: IPC-2221B Level A (general)", cite = "IPC-2221B 9.1.1, Table 9-1" },
+    { value = ".016 [0.40]", label = "0.40 mm: IPC-2221B Level A (general)", cite = "IPC-2221B 9.1.1, Table 9-1" },
   { value = ".010 [0.25]", label = "0.25 mm: IPC-2221B Level B (moderate)", cite = "IPC-2221B 9.1.1, Table 9-1" },
   { value = ".008 [0.20]", label = "0.20 mm: IPC-2221B Level C (high)", cite = "IPC-2221B 9.1.1, Table 9-1" },
+  { value = ".007 [0.18]", label = "0.007 in: MIL-STD-275E (heritage; below IPC-2221B Level C)", cite = "MIL-STD-275E 4.3.2" },
+  { value = "TBD", label = "To be decided" },
 ]
 cite = "IPC-2221B (land size formula, fabrication allowance); MIL-STD-275E 4.3.2"
 
@@ -1153,7 +1166,7 @@ label = "Board profile tolerance (total)"
 tab = "holes"
 type = "text"
 default = "TBD"
-help = "The total profile tolerance of the board outline, inch [mm], relative to datums A, B and C. Keep it twice the half value below."
+help = "The total profile tolerance of the board outline, inch [mm], relative to datums A, B and C. The half value below is worked out from it."
 suggest = [
   { value = ".010 [0.25]", label = "0.010 in total (+/-0.005), the usual routed outline" },
   { value = ".020 [0.51]", label = "0.020 in total (+/-0.010)" },
@@ -1168,7 +1181,7 @@ label = "Board profile tolerance (half, +/-)"
 tab = "holes"
 type = "text"
 default = "TBD"
-help = "Half the total profile tolerance, the plus/minus value, inch [mm]. Keep it half the total above."
+help = "Half the total profile tolerance, the plus/minus value, inch [mm]. Worked out from the total above unless typed here."
 suggest = [
   { value = ".005 [0.13]", label = "+/-0.005 in (with 0.010 total)" },
   { value = ".010 [0.25]", label = "+/-0.010 in (with 0.020 total)" },
@@ -1183,7 +1196,7 @@ label = "Position tolerance (diameter)"
 tab = "holes"
 type = "text"
 default = "TBD"
-help = "The diameter of the position tolerance zone of every hole and the conductor pattern, inch [mm], relative to datums A, B and C."
+help = "The diameter of the position tolerance zone of every hole, inch [mm], relative to datums A, B and C. The conductor pattern gets a profile tolerance zone of the same width."
 suggest = [
   { value = ".010 [0.25]", label = "0.010 in (0.25 mm) diameter, the usual" },
   { value = ".005 [0.13]", label = "0.005 in (0.13 mm) diameter, tight" },

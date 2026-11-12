@@ -147,6 +147,57 @@ A `group` that a board's toml uses but this file doesn't define is shown under i
 For a mission's or a project's own preset, don't edit these: copy one into a `fab_presets/`
 folder (README, "Spec and presets").
 
+## Wording: the terms every printed string uses
+
+A note's `text`, a choice's `text` and the suggestions use these terms, and so do the draft's
+labels and tables. Labels and help on screen use them too. Ids keep their old spelling (never
+rename an id), so `mask_colour` stays.
+
+| Term | Replaces | Why |
+|---|---|---|
+| PRIMARY SIDE, SECONDARY SIDE | TOP, BOTTOM; COMPONENT SIDE, SOLDER SIDE | The primary side is datum A and layer 1; "top" depends on how the board is viewed, and a part may sit on either side. |
+| LEGEND (what is printed on the board); EPOXY MARKING INK (what it is printed with) | SILKSCREEN | Silkscreen is one way to print a legend; the vendor may print by inkjet. The requirement is the ink, A-A-56032 Type II. |
+| MARKING | (the legend) | Kept for identification marks: serial number, date code, CAGE code (the `marking` field). |
+| LAND | PAD, LAND AREA | The IPC term for the copper a part is soldered to (IPC-2221B 9.1, Table 9-1). |
+| IAW | IN ACCORDANCE WITH | One form throughout; it fits the notes column. |
+| PROCURING ACTIVITY | PROCURING AGENT, PROCURING-AGENT | The organization that buys the boards and approves changes; one term throughout. |
+| SHALL, SHALL NOT | SHOULD, SHOULD NOT | A drawing note is a requirement: SHOULD is only a recommendation. |
+| OR EQUIVALENT APPROVED BY THE PROCURING ACTIVITY | OR SIMILAR | "Similar" can't be inspected; this clause names who decides. |
+| US spelling: COLOR, LEVELED, CENTER | COLOUR, LEVELLED, CENTRE | US drawing practice (ASME). |
+| `.062 [1.57]`: inch, no leading zero, then mm in brackets | `0.062 in`, `1.57mm` | One format for dimensions and tolerances. Exceptions: the board thickness, a number field printed with its unit (`0.062"`), and percent tolerances. |
+| PLATED, NON-PLATED | PTH, NPTH, UNPLATED (in notes and callouts) | Spelled out; PTH and NPTH stay only in file names. |
+| FINISHED | FINAL, COMPLETED | After plating and the surface finish: a finished hole size is measured after the finish note's finish. |
+| STARTING COPPER FOIL | COPPER WEIGHT | The foil weight before plating: outer layers end thicker. |
+| TIN-LEAD | TIN/LEAD | IPC-6012F's form. |
+
+## Drawing callouts: the GD&T conventions
+
+The Draft action (`fabtools/draft.py`) and the notes follow these. Hand-written frames on a
+board's drawing should too.
+
+- **Profile for the outline and cut-outs, position for features of size.** The board outline,
+  a cut-out and the conductor pattern take a profile tolerance; holes take position.
+- **One control per feature.** A cut-out with a profile frame is not also in the position
+  note's list, and the outline's size tolerance and its profile are not both applied to one
+  edge.
+- **No datum C on a feature coaxial with datum B.** C only clocks rotation about B, so a
+  feature centered on B (a center cut-out on a round board) is referenced to A, B.
+- **A datum feature does not reference itself.** The datum holes' position frame is to A
+  only (a datum C hole may also take B).
+- **Datum B's form is stated in the datums note,** for example PERPENDICULAR TO DATUM A
+  WITHIN Ø.005 [0.13], unless the drawing carries a frame for it.
+- **Holes on a bolt circle: the note-based form.** The basic-dimensions note says that true
+  positions not dimensioned on the drawing are defined by the drill data, so the angular
+  spacing needs no drawn `NX 45° BASIC`. Draw one where the angle matters to the reader.
+
+## Values worked out from others
+
+- `profile_tol_half` is half of `profile_tol` (`.010 [0.25]` gives `.005 [0.13]`) unless a
+  value is typed; a typed value that is not half gives a warning. TBD stays TBD.
+- A board whose copper finish is KiCad's **User defined** states no finish, so the `finish`
+  field takes its value from `[spec.values]` (for example `snpb`, electroplated and fused
+  tin-lead, which has no KiCad name).
+
 ## After an edit
 
 1. **Run the tests,** `tests/run.sh` (README, "Notes for developers"). They check the files'

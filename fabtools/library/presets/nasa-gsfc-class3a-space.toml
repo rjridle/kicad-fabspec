@@ -1,10 +1,10 @@
 # Built-in preset: a GSFC flight board, IPC-6012F Class 3/A with the IPC-6012FS addendum.
 id = "nasa-gsfc-class3a-space"
 name = "NASA GSFC Class 3/A space (IPC-6012F + IPC-6012FS)"
-description = "GSFC-STD-8001 flight board: IPC-2221 Class 3 design, IPC-6012F Class 3/A with the space addendum, polyimide, IPC-SM-840 Class H mask, white epoxy legend, NASA low outgassing (ASTM E595), GSFC marking and coupons."
-cite = "GSFC-STD-8001 5.1.1, 5.1.2, 5.4.1, 6.2.3, 6.3.3, 6.3.4.1; IPC-6012F with IPC-6012FS"
+description = "GSFC-STD-8001 flight board: IPC-2221 Class 3 design, IPC-6012F Class 3/A with the space addendum, polyimide, IPC-SM-840 Class H mask, white epoxy legend, NASA low outgassing (ASTM E595), GSFC marking and coupons, bare-board electrical test, IPC-1601 packaging."
+cite = "GSFC-STD-8001 5.1.1, 5.1.2, 5.4.1, 6.2.3, 6.2.6, 6.3.3, 6.3.4.1, 6.3.4.7, 6.7.2.a; IPC-6012F with IPC-6012FS"
 required = ["qual_class", "design_class", "outgassing"]
-notes_on = []
+notes_on = ["electrical_test", "packaging"]
 notes_off = []
 
 [values]
@@ -19,3 +19,4 @@ legend_colour = "white"
 outgassing = "nasa_low"
 marking = "space"
 coupons = "gsfc"
+thickness_tol = 10            # +/-10 %: a common fabricator standard; IPC-6012F 3.4 leaves it to the procurement documentation

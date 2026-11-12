@@ -18,3 +18,4 @@ finish = "hasl_pbfree"
 mask_class = "T"
 via_protection = "ib"
 outgassing = "none"
+thickness_tol = 10            # +/-10 %: a common fabricator standard; IPC-6012F 3.4 leaves it to the procurement documentation

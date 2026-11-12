@@ -275,8 +275,14 @@ class Draft:
         self.tx = max(TABLE_X, float(math.ceil(bb[2] + MARGIN[2])))
 
     def note(self, *ids):
-        n = next((self.note_no[i] for i in ids if i in self.note_no), None)
-        return f"NOTE {n}" if n else ""
+        """'NOTE {note['id']}' for the first of `ids` that is shown, else '': the drawing prints the
+        note's number, so the citation follows renumbering (plugin TODO 7)."""
+        i = next((i for i in ids if i in self.note_no), None)
+        return f"NOTE {{note['{i}']}}" if i else ""
+
+    def silk(self, layer):
+        """True if the board has any item on silkscreen `layer` ("F.SilkS")."""
+        return re.search(r'\(layer\s+"' + re.escape(layer) + r'"\s*(?:knockout\s*)?\)', self.raw) is not None
 
     def shown(self, oid):
         try:
@@ -334,7 +340,7 @@ class Draft:
         if len(vias) > 1 and "via_tags" in ids:
             values["via_tags"] = "TAGS " + ", ".join(vias)
         for k, v in (("datum_bc", "DATUMS B AND C: TBD."), ("profile_tol", "TBD"),
-                     ("profile_tol_half", "TBD"), ("position_tol", "TBD")):
+                     ("position_tol", "TBD")):          # profile_tol_half follows profile_tol (spec.py)
             if k in ids and k not in pv:        # the preset's own value wins
                 values.setdefault(k, v)
         return {"preset": self.preset, "values": values}
@@ -556,19 +562,25 @@ class Draft:
                     labs.append(f"{drawing.inch(s.thickness)} [{s.thickness:.2f}] NOM")
                 big = s.thickness and s.thickness >= 0.5 and len(cu) <= 4
                 layers.append({"h": 14.0 if big else 6.0, "fill": "hatch", "labels": labs})
-        legend = []
+        legend, up = [], []
         fin = self.shown("finish")
         if fin:
             legend += [f"FINISH: {fin},", self.note("finish")]
         lg = self.shown("legend_colour")
-        if lg and self.sp.values.get("legend_colour") != "none":
-            legend += [f"LEGEND: {lg},", self.note("legend")]
-        legend = [x for x in legend if x]
-        y0 = top + 16.0
+        if lg and self.sp.values.get("legend_colour") != "none":    # a LEGEND line on each side with legend items
+            ink = [f"LEGEND: {lg},", self.note("legend")]
+            if self.silk("F.SilkS"):
+                up += ink
+            if self.silk("B.SilkS"):
+                legend += ink
+        legend, up = [x for x in legend if x], [x for x in up if x]
+        y0 = top + 16.0 + len(up) * PITCH            # legend_primary pushes the title up
         fields = {"type": "stackup", "group": "stackup", "at": ["TX + 22", y0], "title": "STACK-UP (NOT TO SCALE)",
                   "width": 18.0, "layers": layers}
         if legend:
             fields["legend"] = {"labels": legend}
+        if up:
+            fields["legend_primary"] = {"labels": up}
         if first is not None and self.fx["thickness"]:
             th = self.fx["thickness"]          # the stack-up label is not an f-string: a literal, checked
             self.checks.append((f"inch(thickness) == {drawing.inch(th)!r}", "stack-up thickness label"))
@@ -593,16 +605,16 @@ class Draft:
             cu = ["F.Cu", "B.Cu"]
         std = []
         for i, c in enumerate(cu, 1):
-            where = "TOP" if c == "F.Cu" else "BOTTOM" if c == "B.Cu" else "INNER"
+            where = "PRIMARY" if c == "F.Cu" else "SECONDARY" if c == "B.Cu" else "INNER"
             std.append((f"{nm}-{c.replace('.', '_')}.gbr", f"{where} COPPER (L{i})"))
-        std += [(f"{nm}-F_Mask.gbr", "TOP SOLDER MASK"), (f"{nm}-B_Mask.gbr", "BOTTOM SOLDER MASK"),
-                (f"{nm}-F_Silkscreen.gbr", "TOP LEGEND"), (f"{nm}-B_Silkscreen.gbr", "BOTTOM LEGEND"),
-                (f"{nm}-F_Paste.gbr", "TOP PASTE (REFERENCE ONLY)"),
-                (f"{nm}-B_Paste.gbr", "BOTTOM PASTE (REFERENCE ONLY)"),
+        std += [(f"{nm}-F_Mask.gbr", "PRIMARY SOLDER MASK"), (f"{nm}-B_Mask.gbr", "SECONDARY SOLDER MASK"),
+                (f"{nm}-F_Silkscreen.gbr", "PRIMARY LEGEND"), (f"{nm}-B_Silkscreen.gbr", "SECONDARY LEGEND"),
+                (f"{nm}-F_Paste.gbr", "PRIMARY PASTE (REFERENCE ONLY)"),
+                (f"{nm}-B_Paste.gbr", "SECONDARY PASTE (REFERENCE ONLY)"),
                 (f"{nm}-Edge_Cuts.gbr", "BOARD OUTLINE"), (f"{nm}-User_Comments.gbr", "FABRICATION NOTES"),
                 (f"{nm}-User_Drawings.gbr", "DRAWING (DIMS, DATUMS, TABLES)"),
                 (f"{nm}-PTH.drl", "PLATED HOLES (DRILL)"), (f"{nm}-NPTH.drl", "NON-PLATED HOLES (DRILL)"),
-                (f"{nm}-job.gbrjob", "GERBER JOB FILE")]
+                (f"{nm}-job.gbrjob", "GERBER JOB FILE"), (f"{nm}.d356", "IPC-D-356 NETLIST")]
         gdir = self.pcb.parent / "fabrication" / "gerbers"
         have = sorted(p.name for p in gdir.iterdir() if p.is_file()) if gdir.is_dir() else []
         if have:               # only the fabrication set: no courtyard, fab, adhesive or drill-map layers
@@ -636,8 +648,9 @@ class Draft:
                                 "tip": f"{ec} + P(-{n4(hc.drill / 2 * 0.707)}, 0)", "base": "h"},
                                 ["datum C (sample: the hole nearest the bottom left)"], off=True))
             out.append(item(1, {"type": "fcf", "group": "fcf", "at": f"{eb} + P(8, 4)", "symbol": "position",
-                                "tol": "TBD", "datums": ["A", "B", "C"]},
-                                ["position frame under the datum holes' size callout; tol = position_tol"], off=True))
+                                "tol": "TBD", "datums": ["A"]},
+                                ["position frame under the datum holes' size callout; tol = position_tol; "
+                                 "datum A only: a datum feature does not reference itself"], off=True))
         else:
             out.append(item(1, {"type": "datum", "group": "datums", "letter": "B", "box": "P(X0 - 8, C.y)",
                                 "tip": "P(X0, C.y)", "base": "h"}, ["datum B on the left edge"], off=True))
@@ -682,7 +695,7 @@ class Draft:
         s += ["", "# the notes come from [spec]; [notes] is only where they go", "[notes]"]
         s += [f"{k} = {tv(v)}" for k, v in layout.items()]
         s += ["", "# the spec: preset, and the board facts that differ from it. Edit with the Spec action.",
-              "# TODO: datum_bc, profile_tol, profile_tol_half and position_tol are TBD.",
+              "# TODO: datum_bc, profile_tol and position_tol are TBD.",
               self.spec_text(), "",
               "# ------------------------------------------------------------------ sheet 1"]
         for t in todo + todo2 + todo3:
@@ -726,7 +739,7 @@ class Draft:
         text = spec.emit_spec(self.spec_table).rstrip("\n")
         if (self.spec_table.get("notes") or {}).get("off"):
             text = text.replace("[spec.notes]\n", "# switched off until the datum symbols and frames are drawn; "
-                                "switch them back on in Fab spec\n[spec.notes]\n", 1)
+                                "switch them back on in FabSpec\n[spec.notes]\n", 1)
         return text
 
     def switch_off_unsupported(self, data):
@@ -771,7 +784,7 @@ class Draft:
         off = (self.spec_table.get("notes") or {}).get("off")
         if off:
             self.report("draft: notes switched off until the datum symbols and frames are drawn "
-                        "(switch them back on in Fab spec): "
+                        "(switch them back on in FabSpec): "
                         + "; ".join(spec.note_title(self.lib, n) for n in off))
         if over:
             self.report(f"draft: {over} lines of notes continue on sheet 2, so they are in no Gerber; "

@@ -60,6 +60,8 @@ class FakeCli:
         elif args[:3] == ["pcb", "export", "drill"]:
             n = "bd-PTH.drl" if "excellon" in args else "bd-PTH-drl.gbr"
             (Path(cwd) / out / n).write_bytes(f"; DRILL file KiCad 10.0.8 date {stamp}\r\nholes\r\n".encode())
+        elif args[:3] == ["pcb", "export", "ipcd356"]:
+            (Path(cwd) / out).write_bytes(b"P  JOB   bd\r\n")
         elif args[:3] == ["sch", "export", "pdf"]:
             (Path(cwd) / out).write_bytes(b"%PDF-" + stamp.encode())
         return ""
@@ -108,7 +110,8 @@ class TestExport(Scratch):
         warnings, _ = self.run_export(cli)
         g = self.fab / "gerbers"
         self.assertEqual(sorted(p.name for p in g.iterdir()),
-                         ["bd-Edge_Cuts.gbr", "bd-F_Cu.gbr", "bd-PTH-drl.gbr", "bd-PTH.drl", "bd-job.gbrjob"])
+                         ["bd-Edge_Cuts.gbr", "bd-F_Cu.gbr", "bd-PTH-drl.gbr", "bd-PTH.drl", "bd-job.gbrjob",
+                          "bd.d356"])
         self.assertTrue((self.fab / "bd.pdf").is_file())
         self.assertEqual(warnings, [])
         self.assertEqual(self.leftovers(), [])
@@ -116,6 +119,21 @@ class TestExport(Scratch):
             self.assertFalse(any(a.startswith("/") for a in args), args)
         gerber = cli.calls[0]
         self.assertEqual(gerber[:5], ["pcb", "export", "gerbers", "--board-plot-params", "-o"])
+
+    def test_the_ipc_d356_netlist_goes_with_the_gerbers_unless_switched_off(self):
+        cli = FakeCli()
+        self.run_export(cli)
+        net = [c for c in cli.calls if c[:3] == ["pcb", "export", "ipcd356"]]
+        self.assertEqual(len(net), 1)
+        self.assertEqual(net[0][3:5], ["-o", net[0][4]])
+        self.assertTrue(net[0][4].endswith("/bd.d356"), net[0])
+        self.assertEqual(net[0][-1], "bd.kicad_pcb")
+        self.assertTrue((self.fab / "gerbers" / "bd.d356").is_file())
+        cli = FakeCli()
+        self.fab.joinpath("gerbers", "bd.d356").unlink()
+        self.run_export(cli, {"netlist": False})
+        self.assertFalse(any(c[:3] == ["pcb", "export", "ipcd356"] for c in cli.calls))
+        self.assertFalse((self.fab / "gerbers" / "bd.d356").exists())
 
     def test_drill_origin_follows_the_board(self):
         cli = FakeCli()
@@ -132,7 +150,7 @@ class TestExport(Scratch):
     def test_config_overrides(self):
         cli = FakeCli()
         cfg = {"gerbers": ["--no-protel-ext", "-l", "F.Cu"], "drills": [["--format", "excellon"]],
-               "drill_origin": "absolute", "schematic": False}
+               "drill_origin": "absolute", "schematic": False, "netlist": False}
         self.run_export(cli, cfg)
         self.assertEqual(cli.calls[0][3:6], ["--no-protel-ext", "-l", "F.Cu"])
         self.assertEqual(len(cli.calls), 2)
@@ -178,6 +196,17 @@ class TestZip(Scratch):
         package.build_zip(self.pcb, {}, dst, lambda s: None)
         self.assertEqual(zipfile.ZipFile(dst).namelist(),
                          ["bd-F_Cu.gbr", "bd-PTH.drl", "bd-job.gbrjob", "bd.pdf", "bd_FAB_DRAWING.pdf", "README.txt"])
+
+    def test_the_zip_admits_the_d356_netlist(self):
+        self.make_outputs()
+        (self.fab / "gerbers" / "bd.d356").write_text("net", encoding="utf-8")
+        (self.fab / "README.txt").write_text(README.replace("  bd.pdf  ", "  bd.d356               IPC-D-356 netlist\n  bd.pdf  ", 1),
+                                             encoding="utf-8")
+        dst = self.dir / "z.zip"
+        package.build_zip(self.pcb, {}, dst, lambda s: None)
+        self.assertIn("bd.d356", zipfile.ZipFile(dst).namelist())
+        data = {"sheet1": [{"rows": [["bd-F_Cu.gbr", "c"], ["bd.d356", "n"]]}]}
+        self.assertEqual(package.table_files(data, "bd"), ["bd-F_Cu.gbr", "bd.d356"])
 
     def test_missing_file_is_an_error(self):
         self.make_outputs()

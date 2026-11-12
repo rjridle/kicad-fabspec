@@ -8,7 +8,7 @@ assembly drawing, from one **FabSpec** button in the PCB editor's toolbar. From 
   sheet, on the **B-size GSFC 500-PG-8700.2.5** drawing sheets (title block, revision
   block and Design Data Table), whose templates ship with the plugin;
 - plots that drawing to `fabrication/<board>_FAB_DRAWING.pdf`;
-- exports the **Gerber and drill files** (and the schematic PDF);
+- exports the **Gerber and drill files** and the **IPC-D-356 netlist** (`<name>.d356`, the reference for a Class 3 board's bare-board electrical test) with the Gerbers (and the schematic PDF);
 - **zips the fab package**: the files listed in the board's `README.txt`;
 - builds a four-page **assembly drawing** for the technician
   (`fabrication/<board>_ASSEMBLY.pdf`): notes and the INSTALL / DO NOT INSTALL parts
@@ -122,7 +122,7 @@ only for viewing: the plot steps always pass the plugin's own sheets to `kicad-c
 
 **`README.txt` and the zip:** the zip holds the files listed in the `FILES` section of
 `fabrication/README.txt`: the lines indented by two spaces whose first word starts with
-the board's name and ends in `.gbr`, `.drl`, `.gbrjob` or `.pdf`, up to the first blank
+the board's name and ends in `.gbr`, `.drl`, `.gbrjob`, `.d356` or `.pdf`, up to the first blank
 line. Each is looked up in `gerbers/` and then `fabrication/`. `README.txt` itself is
 added last. With no `README.txt` it uses the files named in the drawing's Design Data
 Table and says so.
@@ -145,7 +145,7 @@ yet.
 hold three optional tables:
 
 - **`[spec]`**: the choices the spec editor makes (preset, values, notes on and off).
-- **`[export]`**: overrides for the Gerber and drill export and the zip name
+- **`[export]`**: overrides for the Gerber, drill and netlist export and the zip name
   (`zip = "{name}_fab_{date}.zip"` is the default).
 - **`[assembly]`**: the assembly drawing. Every key is optional:
 
@@ -172,9 +172,9 @@ described under [Spec and presets](#spec-and-presets). Outputs says what Generat
 Each line has hover text and a one-line description:
 
 - the fab drawing: written into the board, plus its PDF;
-- Gerber and drill files;
+- Gerber and drill files, with the IPC-D-356 netlist (`gerbers/<name>.d356`, turned off by `[export] netlist = false`);
 - the schematic PDF;
-- the zip, which forces its inputs on (shown greyed);
+- the zip, which forces its inputs on (shown grayed out);
 - the assembly drawing.
 
 The choice is saved in the toml's `[spec].outputs`.
@@ -255,7 +255,7 @@ draws.
 - the notes layout.
 
 **Positions are offsets from board features** (the outline, `fp()`, `vias`, the board
-centre), so the drawing follows a board you move; the notes and tables stay in their
+center), so the drawing follows a board you move; the notes and tables stay in their
 columns, and a check stops the run if the board moves into them.
 
 **"The board is not placed for the drawing".** The 1:1 view goes between the notes column

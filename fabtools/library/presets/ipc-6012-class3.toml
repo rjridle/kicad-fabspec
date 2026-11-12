@@ -4,7 +4,7 @@ name = "IPC-6012F Class 3 (high reliability)"
 description = "IPC-2221 Class 3 design, IPC-6012F Class 3, IPC-A-600 Class 3, FR-4 IPC-4101/126, ENIG (IPC-4552B), IPC-SM-840 Class H mask, IPC-4761 Type I-b tented vias. No outgassing requirement."
 cite = "IPC-6012F 1.3.1; IPC-2221B; IPC-A-600; IPC-4552B; IPC-4761"
 required = ["qual_class"]
-notes_on = []
+notes_on = ["electrical_test"]
 notes_off = []
 
 [values]
@@ -18,3 +18,4 @@ finish = "enig"
 mask_class = "H"
 via_protection = "ib"
 outgassing = "none"
+thickness_tol = 10            # +/-10 %: a common fabricator standard; IPC-6012F 3.4 leaves it to the procurement documentation

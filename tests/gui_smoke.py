@@ -6,7 +6,7 @@ By-hand smoke test of fabtools/gui.py with wx (KiCad's bundled Python on Windows
 library), saves a PNG of every page, then drives the widgets by their handlers and checks the
 resulting `[spec]` table: a preset switch with one field locked, a Custom value, a note that
 cannot be ticked while its condition is false, a drawing element that a shown note relies on, a
-field the board states, the conflict list that disables OK, a modal Save, the outputs dialog and
+field the board states, the conflict list that disables OK, a modal Save, the Outputs page and
 the progress dialog.  With --real it opens the real library on PCB and TOML (scratch copies of a
 real board and its fab_drawing.toml, with or without a `[spec]`) and saves a PNG of every page.
 The theme is chosen on the command line; run once per theme.
@@ -489,6 +489,9 @@ def preview_checks(wx, d, shot, tag, deep=True):
     pump(wx, 0.8)
     check(f"[{tag}] zoomed in: the label says so", big.pane.zoom_label.GetLabel() == "Zoom 400%")
     shot(big, f"real-preview-{tag}-enlarged-zoom.png")
+    check(f"[{tag}] zoomed in: no band under the sheet (the empty status line is hidden and the view "
+          f"reaches the window's bottom edge)", not big.pane.status.IsShown()
+          and big.pane.view.GetScreenRect().bottom >= big.pane.GetScreenRect().bottom - 1)
     big.pane.view.fit()
     check(f"[{tag}] 'Fit to window' returns to 100%", big.pane.zoom_label.GetLabel() == "Zoom 100%")
     big.Maximize(True)
@@ -706,31 +709,6 @@ def run_fixture(wx, gui, out, shot, pages):
     check("OK writes [spec] and returns", rc == wx.ID_OK and got.get("spec", {}).get("preset") == "space")
     check("OK keeps the rest of the toml", saved.read_text(encoding="utf-8").startswith(
         (FX / "drawing.toml").read_text(encoding="utf-8").rstrip("\n")))
-    check("edit_spec reports a save", callable(gui.edit_spec))
-
-    # 9. outputs dialog: zip forces the three inputs on and greys them out
-    od = gui.OutputsDialog(None, ["gerbers"])
-    od.Show()
-    od.boxes["zip"].SetValue(True)
-    od.sync()
-    check("zip forces its inputs on and greys them out", all(od.boxes[o].GetValue() and not od.boxes[o].IsEnabled()
-                                                             for o in ("fab_pdf", "gerbers", "schematic")))
-    shot(od, "outputs.png")
-    od.Destroy()
-
-    def pick():
-        for w in wx.GetTopLevelWindows():
-            if isinstance(w, gui.OutputsDialog):
-                w.boxes["zip"].SetValue(True)
-                w.boxes["assembly"].SetValue(False)
-                w.sync()
-                w.EndModal(wx.ID_OK)
-    wx.CallLater(400, pick)
-    res = gui.choose_outputs(None, saved)
-    want = ["fab_pdf", "gerbers", "schematic", "zip"]
-    check("choose_outputs returns the chosen names", res == want)
-    check("choose_outputs remembers them in [spec]", _t.loads(saved.read_text(encoding="utf-8"))["spec"].get("outputs") == want)
-
     # 10. progress: work in a thread, messages through wx.CallAfter, result and errors come back
     def work(report):
         report("step 1")

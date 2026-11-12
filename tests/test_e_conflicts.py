@@ -17,8 +17,6 @@ Library: imported by tests/run.sh (unittest discovery)
 """
 import os
 import shutil
-import subprocess
-import sys
 import tempfile
 import tomllib
 import unittest
@@ -29,7 +27,6 @@ from fabtools import FabError, drawing, spec
 HERE = Path(__file__).resolve().parent
 FX = HERE / "fixtures" / "e"
 LIB = FX / "lib"
-BIN = HERE.parent.parent / "bin" / "fab-drawing-edit.py"
 BOARDS = os.environ.get("FABTOOLS_TEST_BOARDS", "")
 
 
@@ -224,9 +221,9 @@ class TestConflicts(Base):
         toml.write_text('[title_block]\ntitle = "T"\n\n[page]\npaper = "B"\n\n[[sheet1]]\ntype = "notes"\n\n'
                         + spec.emit_spec(table), encoding="utf-8")
         before = board.read_bytes()
-        r = subprocess.run([sys.executable, str(BIN), str(toml), str(board)], capture_output=True, text=True)
-        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-        self.assertIn("contradicts itself", r.stderr)
+        with self.assertRaises(FabError) as cm:         # what the bin/ shim turns into exit 1
+            drawing.edit_file(toml, board)
+        self.assertIn("contradicts itself", str(cm.exception))
         self.assertEqual(board.read_bytes(), before)
 
 
@@ -520,23 +517,30 @@ class TestRealBoards(unittest.TestCase):
         self.assertEqual(s.custom["finish"], "ELECTROLYTIC GOLD (SENSOR/GUARD) + ENIG")
 
     def test_the_note_hook_does_not_change_the_board(self):
-        """With every group on, the drawing is the same bytes whether or not `note` is in the
-        namespace (the hook only adds a name and a warning), and the CLI still runs."""
-        from unittest import mock
+        """`{note['id']}` resolves to the number the spec prints: the drawing is the same bytes as
+        from the same toml with those numbers typed in as literals, and edit_file still runs."""
+        import re
         for glob in ("*SQ*", "*SPH*"):
             pcb, toml = self.scratch(glob)
             raw = pcb.read_bytes().decode("utf-8")
             data = drawing.load_data(toml)
             data.get("spec", {}).pop("elements", None)
+            _, _, numbers = drawing.apply_spec(data, pcb)
+            hits = []
+
+            def literal(m):
+                hits.append(m.group(1))
+                return str(numbers[m.group(1)])
+
+            text = re.sub(r"\{note\[['\"](\w+)['\"]\]\}", literal, toml.read_text(encoding="utf-8"))
+            self.assertTrue(hits, f"{glob}: the toml cites no note, so the test would prove nothing")
+            self.assertNotIn("{note[", text)
+            literal_data = tomllib.loads(text)
+            literal_data.get("spec", {}).pop("elements", None)
             with_hook, _ = drawing.edit_text(data, raw, pcb)
-            with mock.patch.object(spec, "note_numbers", lambda s: None):
-                try:                    # a file that evaluates `note[...]` needs the hook; one that does not, is unchanged
-                    without, _ = drawing.edit_text(data, raw, pcb)
-                except FabError:
-                    without = with_hook
-            self.assertEqual(with_hook, without)
-            r = subprocess.run([sys.executable, str(BIN), str(toml), str(pcb)], capture_output=True, text=True)
-            self.assertEqual(r.returncode, 0, r.stderr)
+            typed_in, _ = drawing.edit_text(literal_data, raw, pcb)
+            self.assertEqual(with_hook, typed_in)
+            drawing.edit_file(toml, pcb)
 
 
 class TestNewBoardFacts(Base):

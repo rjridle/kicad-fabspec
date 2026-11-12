@@ -430,12 +430,21 @@ class Draw:
         if footer:
             self.text(sh, footer, (x0, y0 + rh * n + 3.0), just="left")
 
-    def stackup(self, sh, at, title, w, layers, legend=None, thickness=None, datum=None):
+    def stackup(self, sh, at, title, w, layers, legend=None, thickness=None, datum=None, legend_primary=None):
         """Stack-up section, NOT TO SCALE. at = top left of the layer boxes."""
         x0, y0 = at
         pitch = LINE * self.S["TXT"]
-        self.text(sh, title, (x0 + 40.0, y0 - 7.0), self.S["HEAD"], self.S["HEAD_W"])
+        n_up = len(legend_primary["labels"]) if legend_primary else 0
+        self.text(sh, title, (x0 + 40.0, y0 - 7.0 - n_up * pitch), self.S["HEAD"], self.S["HEAD_W"])
         y, lab_y, tops = y0, y0 - 1.0, []
+        if legend_primary:   # legend ink over the primary side: the labels sit above the first layer's
+            self.rect(sh, (x0 + 6.0, y0 - 2.0), (x0 + 16.0, y0), fill="solid")
+            ly_ = y0 - 1.0 - (n_up - 1) * pitch
+            self.line(sh, (x0 + 11.0, y0 - 1.0), (x0 + w + 6.0, ly_))
+            self.line(sh, (x0 + w + 6.0, ly_), (x0 + w + 9.0, ly_))
+            for i, t in enumerate(legend_primary["labels"]):
+                self.text(sh, t, (x0 + w + 10.0, ly_ + i * pitch), just="left")
+            lab_y = ly_ + n_up * pitch + 1.5
         for ly in layers:
             h, fill, labs = ly["h"], ly["fill"], ly["labels"]
             tops.append(y)
@@ -687,11 +696,13 @@ def render_item(draw, data, notes, sh, it):
                    [[F(c) for c in r] for r in it["rows"]], F(it.get("footer", "")))
     elif t == "stackup":
         legend, thick, datum = it.get("legend"), it.get("thickness"), it.get("datum")
+        legend_up = it.get("legend_primary")
         draw.stackup(sh, Pt(it["at"]), F(it["title"]), float(it.get("width", 24.0)),
                      [dict(ly, labels=[F(x) for x in ly["labels"]]) for ly in it["layers"]],   # every label through F
                      dict(legend, labels=[F(x) for x in legend["labels"]]) if legend else None,
                      dict(thick, label=F(thick["label"])) if thick else None,
-                     dict(datum, label=F(datum["label"])) if datum and datum.get("label") else datum)
+                     dict(datum, label=F(datum["label"])) if datum and datum.get("label") else datum,
+                     dict(legend_up, labels=[F(x) for x in legend_up["labels"]]) if legend_up else None)
     elif t == "notes":
         if sh == 2 and not notes.lines(2):
             return                          # every note is on sheet 1
@@ -771,6 +782,7 @@ def _item_texts(it):
     for ly in it.get("layers", []):
         out += ly.get("labels", [])
     out += (it.get("legend") or {}).get("labels", [])
+    out += (it.get("legend_primary") or {}).get("labels", [])
     out += [(it.get("thickness") or {}).get("label"), (it.get("datum") or {}).get("label")]
     return out
 

@@ -1,7 +1,7 @@
-"""gui.py -- the wx windows: the FabSpec window (spec, outputs, Generate), the spec editor, progress
+"""gui.py -- the wx windows: the FabSpec window (spec, outputs, Generate), progress
 
-wx is imported here only (fabtools.spec holds all the logic and is headless).  `edit_spec`
-opens a paged dialog like KiCad's Board Setup (a `wx.Treebook`: Standard and preset, Materials and
+wx is imported here only (fabtools.spec holds all the logic and is headless).  `SpecDialog`
+is a paged dialog like KiCad's Board Setup (a `wx.Treebook`: Standard and preset, Materials and
 finish, Vias and holes, Other, Notes, Drawing elements) with OK, Cancel and Apply, on a drawing
 toml's `[spec]` table; saving writes only that table (`spec.write_spec`).  Every field is a
 drop-down of the valid choices (or the suggested values) with Custom last, a unit label, a
@@ -14,7 +14,7 @@ the old picture kept meanwhile) beside the element tree; "Enlarge" or a double c
 a resizable window with zoom and pan.  `make_app` creates the wx.App in KiCad's own light or dark theme.
 `fabspec_window` is the one window for everything: the same pages and preview plus a last Outputs
 page (which outputs to make; the zip forces the fab drawing PDF, the Gerbers and the schematic on,
-greyed), Generate on the bottom left and OK, Cancel and Apply on the right.  Generate saves the
+grayed out), Generate on the bottom left and OK, Cancel and Apply on the right.  Generate saves the
 [spec] if it changed, asks once per window, then calls `generate(outputs, report)` in a worker
 thread while the window stays open (progress bar, the report lines in the message box, every
 button off, closing asks first); the summary or the error follows, with "Open log" after a
@@ -23,26 +23,20 @@ drawing, schematic) and opens the chosen one in the system's viewer; nothing ope
 Without a drawing file and with `create_draft` given the window opens in draft mode: a
 banner, only the Standard and preset page works, "Create draft" calls `create_draft(preset)`
 and the window then loads the file it wrote.
-`edit_spec` and `choose_outputs` (which asks which package outputs to make) remain as thin
-wrappers for the fallback in ui.py.  `progress` runs work in a thread behind a pulsing
-wx.ProgressDialog.
+`progress` runs work in a thread behind a pulsing wx.ProgressDialog.
 
 Usage:
   from fabtools import gui
   app = gui.make_app()                                  # once, before any window
   gui.fabspec_window(parent, pcb, toml, facts=None, cli_exe=None, generate=fn, create_draft=fn)  # returns when closed
-  gui.edit_spec(parent, toml_path, pcb, library=None, facts=None, cli_exe=None)   # True if saved
-  gui.choose_outputs(parent, toml_path)                 # the chosen output names, or None
   with gui.progress(parent, "Packaging") as p: p.run(work, report=p.report)
 
 Outputs:
-  fabspec_window: OK and Apply (and Generate, when the settings changed) rewrite the [spec] table
-  like edit_spec; `generate(outputs, report) -> summary text` raises FabError on failure and may
-  call report(line) from its thread; `create_draft(preset_id)` writes the file (never overwrites).
-  edit_spec rewrites only the [spec] table of toml_path (and creates the file if needed; the
-  preview writes only to temporary scratch files, never to the board);
-  choose_outputs stores the choice in [spec].outputs; nothing is printed.  Raises FabError
-  for a library or file that cannot be read.
+  fabspec_window: OK and Apply (and Generate, when the settings changed) rewrite only the [spec]
+  table of toml (creating the file if needed; the preview writes only to temporary scratch files,
+  never to the board); `generate(outputs, report) -> summary text` raises FabError on failure and
+  may call report(line) from its thread; `create_draft(preset_id)` writes the file (never
+  overwrites).  Nothing is printed.  Raises FabError for a library or file that cannot be read.
 
 Library: imported by kicad/fabtools-plugin/ui.py; needs wx (KiCad's own, or any wxPython 4.2+)
 """
@@ -60,7 +54,8 @@ from . import FabError, preview, runner, spec
 
 OUTPUT_HELP = {
     "fab_pdf": "Writes the drawing sheets into the board, then plots them to a PDF in the fabrication folder.",
-    "gerbers": "The Gerber and drill files the board manufacturer needs, in the fabrication folder.",
+    "gerbers": "The Gerber and drill files, and the IPC-D-356 netlist for the bare-board electrical test, that the "
+               "board manufacturer needs, in the fabrication folder.",
     "schematic": "The schematic as a PDF in the fabrication folder.",
     "zip": "One zip of the files to send to the manufacturer. It needs the fab drawing PDF, the Gerbers and "
            "the schematic, so it turns those three on.",
@@ -710,6 +705,7 @@ class SheetPane(wx.Panel):
         self.title.SetMinSize((1, -1))
         self.status = wx.StaticText(self, label="")
         self.status.SetMinSize((1, 3 * self.status.GetCharHeight()))
+        self.status.Show(not big)       # the enlarged window shows it only while it has something to say
         self.choice = wx.Choice(self, choices=["Sheet 1", "Sheet 2"])
         self.choice.SetSelection(sheet - 1)
         self.choice.Show(False)
@@ -808,6 +804,8 @@ class SheetPane(wx.Panel):
         if text != self.status_text:
             self.status_text = text
             _tip(f.error, self.status)
+            if self.big:
+                self.status.Show(bool(text))        # an empty 3-line band shows as gray under a zoomed sheet
             self._wrap(force=True)
 
     def close(self):
@@ -847,7 +845,7 @@ class SpecDialog(wx.Dialog):
 
     def __init__(self, parent, toml_path, pcb, library=None, facts=None, cli_exe=None,
                  generate=None, create_draft=None):
-        super().__init__(parent, title="FabSpec" if generate else "Fab specification", size=(1240, 780),
+        super().__init__(parent, title="FabSpec", size=(1240, 780),
                          style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         wx.ToolTip.SetMaxWidth(520)
         wx.ToolTip.SetAutoPop(30000)
@@ -1649,7 +1647,7 @@ class SpecDialog(wx.Dialog):
         try:
             s = spec.resolve(self.lib, self.table, self.facts, groups=self.groups)
         except FabError as e:
-            wx.MessageBox(str(e), "Fab specification", wx.OK | wx.ICON_ERROR, self)
+            wx.MessageBox(str(e), "FabSpec", wx.OK | wx.ICON_ERROR, self)
             return False
         if self.legacy:
             old = str(self.data["notes"]["text"]).strip("\n").split("\n")
@@ -1658,7 +1656,7 @@ class SpecDialog(wx.Dialog):
         try:
             spec.write_spec(self.toml_path, self.table)
         except FabError as e:
-            wx.MessageBox(str(e), "Fab specification", wx.OK | wx.ICON_ERROR, self)
+            wx.MessageBox(str(e), "FabSpec", wx.OK | wx.ICON_ERROR, self)
             return False
         self.saved_table = spec.copy_table(self.table)
         self.saved, self.legacy = True, False
@@ -1690,66 +1688,6 @@ def fabspec_window(parent, pcb, toml, *, facts=None, cli_exe=None, generate, cre
         dlg.ShowModal()
     finally:
         dlg.Destroy()
-
-
-def edit_spec(parent, toml_path, pcb, library=None, facts=None, cli_exe=None):
-    """Open the spec editor on `toml_path`'s `[spec]` table; True if anything was saved.  The toml
-    need not exist yet (saving creates it).  `facts` are the board facts (from the open board);
-    None reads them from the saved board file.  `library` overrides the library directory (tests).
-    `cli_exe` is KiCad's kicad-cli for the sheet preview (else PATH, else beside this Python)."""
-    dlg = SpecDialog(parent, toml_path, pcb, library, facts, cli_exe)
-    try:
-        dlg.ShowModal()
-        return dlg.saved
-    finally:
-        dlg.Destroy()
-
-
-class OutputsDialog(wx.Dialog):
-    def __init__(self, parent, chosen):
-        super().__init__(parent, title="Fab package: outputs", style=wx.DEFAULT_DIALOG_STYLE)
-        box = wx.BoxSizer(wx.VERTICAL)
-        box.Add(wx.StaticText(self, label="Make these outputs:"), 0, wx.ALL, 10)
-        self.boxes = {}
-        for o in spec.OUTPUTS:
-            cb = wx.CheckBox(self, label=_l(OUTPUT_LABEL[o]))
-            cb.SetValue(o in chosen)
-            cb.Bind(wx.EVT_CHECKBOX, lambda e: self.sync())
-            box.Add(cb, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
-            self.boxes[o] = cb
-        box.Add(self.CreateStdDialogButtonSizer(wx.OK | wx.CANCEL), 0, wx.EXPAND | wx.ALL, 10)
-        self.SetSizerAndFit(box)
-        self.sync()
-
-    def sync(self):
-        out, forced = spec.output_rules([o for o in spec.OUTPUTS if self.boxes[o].GetValue()])
-        for o, cb in self.boxes.items():
-            cb.SetValue(o in out)
-            cb.Enable(o not in forced)
-        self.FindWindowById(wx.ID_OK).Enable(any(cb.GetValue() for cb in self.boxes.values()))
-
-    def chosen(self):
-        return [o for o in spec.OUTPUTS if self.boxes[o].GetValue()]
-
-
-def choose_outputs(parent, toml_path):
-    """Ask which outputs to make; -> the chosen names (in spec.OUTPUTS order), or None if
-    cancelled.  Defaults: `[spec].outputs`, else all.  The choice is saved to `[spec].outputs`
-    when the toml already has a `[spec]` table (a toml without one is left alone)."""
-    _, table = spec.read_spec_table(toml_path)
-    dlg = OutputsDialog(parent, (table or {}).get("outputs") or list(spec.OUTPUTS))
-    try:
-        if dlg.ShowModal() != wx.ID_OK:
-            return None
-        chosen = dlg.chosen()
-    finally:
-        dlg.Destroy()
-    if table is not None and list(table.get("outputs", [])) != chosen:
-        try:
-            spec.write_spec(toml_path, dict(spec.copy_table(table), outputs=chosen))
-        except FabError:
-            pass                                # remembering the choice is a convenience only
-    return chosen
 
 
 class Progress:

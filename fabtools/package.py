@@ -12,7 +12,7 @@ The drawing step writes the board first.  Everything else is staged in a tempora
 directory (.fabtools-XXXX.tmp) and installed only when every requested step succeeded.
 
 The zip holds the lines of README.txt's FILES section (indented two spaces, first token
-starting with the board name and ending in .gbr, .drl, .gbrjob or .pdf, up to the first
+starting with the board name and ending in .gbr, .drl, .gbrjob, .d356 or .pdf, up to the first
 blank line), looked up in gerbers/ and then fabrication/, then README.txt.  Without a
 README.txt it holds the files in the fab drawing's Design Data Table and the fab drawing
 PDF instead, and says so.  The name is the toml's [export] zip, default
@@ -44,7 +44,7 @@ from . import drawing, export, plot
 from .runner import replace_file
 
 STEPS = ("drawing", "fab_pdf", "gerbers", "schematic", "zip", "assembly")
-FILE_TYPES = (".gbr", ".drl", ".gbrjob", ".pdf")
+FILE_TYPES = (".gbr", ".drl", ".gbrjob", ".d356", ".pdf")
 
 
 def zip_name(pcb, cfg, today):
