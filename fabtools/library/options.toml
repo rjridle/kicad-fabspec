@@ -1,0 +1,1285 @@
+# fabtools/library/options.toml -- every parameter of the fab spec for a rigid printed board.
+#
+# Fields, order and what is printed: LIBRARY.md in the plugin folder.
+# {v:<id>} in a note prints a choice's `text`, or the value of a number, text or bool option.
+# Choice `text` is printed literally (no placeholders inside it), so KiCad escapes such as
+# {dblquote} pass through.
+# `requires` (on a choice) names the option values it is only valid with (a list means one
+# of them); an unmet one is a conflict.  `suggest` lists the usual values of a number or text
+# option; `custom = false` refuses a typed value; `from_board` names the board fact that
+# fills the option, and a choice's `board` list holds KiCad 10's names for it.
+# Cites give standard and section only; no standard text is copied here.
+
+# ============================================================== standards
+[[option]]
+id = "qual_rev"
+label = "IPC-6012 revision"
+tab = "standards"
+type = "choice"
+default = "f"
+help = "The revision of IPC-6012 (qualification and performance specification for rigid printed boards) the board is built to. With Class 3/A the matching space addendum (DS, ES or FS) is invoked too; an addendum pairs only with its own base revision."
+cite = "IPC-6012F 1.3.1.2 (addendum IPC-6012XS, X = revision in force); IPC-6012FS 0.1.4"
+  [[option.choice]]
+  value = "d"
+  label = "IPC-6012D (space addendum IPC-6012DS)"
+  text = "D"
+  cite = "IPC-6012D; IPC-6012DS"
+  [[option.choice]]
+  value = "e"
+  label = "IPC-6012E (space addendum IPC-6012ES)"
+  text = "E"
+  cite = "IPC-6012E; IPC-6012ES"
+  [[option.choice]]
+  value = "f"
+  label = "IPC-6012F (space addendum IPC-6012FS)"
+  text = "F"
+  cite = "IPC-6012F; IPC-6012FS"
+
+[[option]]
+id = "qual_class"
+label = "IPC-6012 performance class"
+tab = "standards"
+type = "choice"
+default = "3"
+custom = false
+help = "The IPC-6012 performance class the vendor builds and inspects to. Class 1: general electronic products. Class 2: dedicated service, where long life is wanted but not critical. Class 3: high reliability, where the board must work on demand. Class 3/A: Class 3 as amended by the space and military avionics addendum. None: no IPC-6012 class; the vendor's standard commercial practice applies (General PCB preset)."
+cite = "IPC-6012F 1.3.1, 1.3.1.2"
+  [[option.choice]]
+  value = "1"
+  label = "Class 1 (general electronic products)"
+  text = "1"
+  sets = { design_class = "1" }
+  cite = "IPC-6012F 1.3.1; IPC-6011 (classes)"
+  [[option.choice]]
+  value = "2"
+  label = "Class 2 (dedicated service)"
+  text = "2"
+  sets = { design_class = "2" }
+  cite = "IPC-6012F 1.3.1"
+  [[option.choice]]
+  value = "3"
+  label = "Class 3 (high reliability)"
+  text = "3"
+  sets = { design_class = "3" }
+  cite = "IPC-6012F 1.3.1"
+  [[option.choice]]
+  value = "3A"
+  label = "Class 3/A (space and military avionics addendum)"
+  text = "3/A"
+  sets = { design_class = "3" }
+  cite = "IPC-6012F 1.3.1.2; IPC-6012FS; GSFC-STD-8001 6.3.3"
+  [[option.choice]]
+  value = "none"
+  label = "None: no IPC-6012 class (vendor's standard practice)"
+  text = ""
+  sets = { design_class = "none" }
+  cite = "IPC-6012F 1.3 (the class is chosen by the user; here none is invoked)"
+
+[[option]]
+id = "design_class"
+label = "IPC-2221 design class"
+tab = "standards"
+type = "choice"
+default = "3"
+custom = false
+help = "The IPC-2221 (generic standard on printed board design) class the layout was designed to: it sets the spacings, annular rings and other design margins. It normally equals the IPC-6012 class. None leaves the design standard off the drawing."
+cite = "IPC-2221B (performance classes); GSFC-STD-8001 5.1.1 (Class 3 for GSFC designs)"
+  [[option.choice]]
+  value = "1"
+  label = "Class 1"
+  text = "1"
+  cite = "IPC-2221B (performance classes)"
+  [[option.choice]]
+  value = "2"
+  label = "Class 2"
+  text = "2"
+  cite = "IPC-2221B (performance classes)"
+  [[option.choice]]
+  value = "3"
+  label = "Class 3"
+  text = "3"
+  cite = "IPC-2221B (performance classes); GSFC-STD-8001 5.1.1"
+  [[option.choice]]
+  value = "none"
+  label = "None: no IPC-2221 design class"
+  text = ""
+  cite = "IPC-2221B (design class is a design choice; here none is stated)"
+
+[[option]]
+id = "ipc_type"
+label = "Board type (IPC-6012 / IPC-2222)"
+tab = "standards"
+type = "choice"
+default = "3"
+from_board = "ipc_type"
+custom = false
+help = "The IPC-6012 printed-board type: 1 single-sided, 2 double-sided, 3 multilayer without blind or buried vias, 4 multilayer with blind and/or buried vias (microvias count), 5 and 6 the same on a metal core. Filled from the board: its copper layer count and via types. KiCad's stackup cannot show a metal core, so the board never gives type 5 or 6."
+cite = "IPC-6012F 1.3.2 (printed board type); IPC-2222"
+  [[option.choice]]
+  value = "1"
+  label = "Type 1: single-sided"
+  text = "1"
+  requires = { layers = 1 }
+  cite = "IPC-6012F 1.3.2"
+  [[option.choice]]
+  value = "2"
+  label = "Type 2: double-sided"
+  text = "2"
+  requires = { layers = 2 }
+  cite = "IPC-6012F 1.3.2"
+  [[option.choice]]
+  value = "3"
+  label = "Type 3: multilayer, no blind or buried vias"
+  text = "3"
+  requires = { layers = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32] }
+  cite = "IPC-6012F 1.3.2"
+  [[option.choice]]
+  value = "4"
+  label = "Type 4: multilayer with blind and/or buried vias"
+  text = "4"
+  requires = { layers = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32] }
+  cite = "IPC-6012F 1.3.2"
+  [[option.choice]]
+  value = "5"
+  label = "Type 5: metal-core multilayer, no blind or buried vias"
+  text = "5"
+  requires = { layers = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32] }
+  cite = "IPC-6012F 1.3.2"
+  [[option.choice]]
+  value = "6"
+  label = "Type 6: metal-core multilayer with blind and/or buried vias"
+  text = "6"
+  requires = { layers = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32] }
+  cite = "IPC-6012F 1.3.2"
+
+[[option]]
+id = "acceptability"
+label = "Visual acceptability standard"
+tab = "standards"
+type = "choice"
+default = "none"
+help = "IPC-A-600 (acceptability of printed boards) is the companion visual-acceptance document of IPC-6012, at the same class; IPC-6012 governs where they differ. It needs an IPC-6012 class and an IPC-2221 design class, because the note prints both standards."
+cite = "IPC-6012F 1.2.1"
+  [[option.choice]]
+  value = "none"
+  label = "Not stated"
+  text = ""
+  cite = "IPC-6012F 1.2.1 (IPC-A-600 is supporting, not required)"
+  [[option.choice]]
+  value = "ipc_a_600"
+  label = "IPC-A-600, same class"
+  text = "IPC-A-600"
+  requires = { qual_class = ["1", "2", "3", "3A"], design_class = ["1", "2", "3"] }
+  cite = "IPC-6012F 1.2.1 (IPC-A-600 is used in conjunction with IPC-6012); GSFC-STD-8001 applicable documents (IPC-A-600)"
+
+[[option]]
+id = "drafting"
+label = "Drafting standard"
+tab = "standards"
+type = "choice"
+default = "asme_y14_100"
+help = "The drawing-practice standard the drawing follows: ASME Y14.100 (engineering drawing practices) or NASA Goddard Space Flight Center's drafting procedure 500-PG-8700.2.5. None leaves DRAFTING: off."
+cite = "GSFC-STD-8001 5.3.1 (drawing notes baseline)"
+  [[option.choice]]
+  value = "gsfc_500_pg_8700_2_5"
+  label = "NASA/GSFC 500-PG-8700.2.5"
+  text = "NASA/GSFC 500-PG-8700.2.5"
+  cite = "GSFC 500-PG-8700.2.5 (GSFC drafting procedure)"
+  [[option.choice]]
+  value = "asme_y14_100"
+  label = "ASME Y14.100"
+  text = "ASME Y14.100"
+  cite = "ASME Y14.100 (engineering drawing practices)"
+  [[option.choice]]
+  value = "none"
+  label = "None: no drafting standard named"
+  text = ""
+  cite = "ASME Y14.100 (invoked only when the drawing names it)"
+
+[[option]]
+id = "data_sources"
+label = "Design data the board is made from"
+tab = "standards"
+type = "choice"
+default = "schematic"
+help = "What the board data was generated from, as printed in the data note: the schematic, or the schematic and the MICD (mechanical interface control drawing)."
+cite = "GSFC-STD-8001 5.3.1"
+  [[option.choice]]
+  value = "schematic"
+  label = "The schematic"
+  text = "THE SCHEMATIC"
+  cite = "GSFC-STD-8001 5.3.1"
+  [[option.choice]]
+  value = "schematic_micd"
+  label = "The schematic and MICD"
+  text = "THE SCHEMATIC AND MICD"
+  cite = "GSFC-STD-8001 5.3.1"
+
+[[option]]
+id = "data_table_sheet"
+label = "Sheet holding the design data table"
+tab = "standards"
+type = "number"
+default = 2
+custom = false
+help = "The drawing sheet that holds the design data table, the list of Gerber, drill and other data files. Printed in the data notes. The drawing has two sheets, so no other value is offered."
+suggest = [
+  { value = 2, label = "Sheet 2 (the usual place)" },
+  { value = 1, label = "Sheet 1" },
+]
+cite = "GSFC-STD-8001 5.3.1"
+
+[[option]]
+id = "dim_units"
+label = "Dimension units"
+tab = "standards"
+type = "choice"
+default = "in_mm_ref"
+custom = false
+help = "Whether the drawing gives millimetre values in [ ] after the inch dimensions, for reference. With Inches only, nothing is added to the data note."
+cite = "ASME Y14.5 (units); GSFC 500-PG-8700.2.5"
+  [[option.choice]]
+  value = "in_mm_ref"
+  label = "Inches, with millimetres for reference"
+  text = " METRIC DIMENSIONS [MM] ARE SHOWN FOR REFERENCE ONLY."
+  cite = "ASME Y14.5 (dual dimensioning)"
+  [[option.choice]]
+  value = "in_only"
+  label = "Inches only"
+  text = ""
+  cite = "ASME Y14.5"
+
+[[option]]
+id = "data_precedence"
+label = "When the drawing and the data files disagree"
+tab = "standards"
+type = "choice"
+default = "data_files"
+custom = false
+help = "What happens when the drawing and the data files disagree: either the data files govern the features they define (and the vendor reports any disagreement), or the vendor stops and asks the procuring agent before building."
+cite = "GSFC-STD-8001 6.3.2"
+  [[option.choice]]
+  value = "data_files"
+  label = "Data files govern their features; report disagreements"
+  text = ""
+  cite = "GSFC-STD-8001 6.3.2"
+  [[option.choice]]
+  value = "ask"
+  label = "Vendor asks the procuring agent before building"
+  text = ""
+  cite = "GSFC-STD-8001 6.3.2"
+
+# ============================================================== materials
+[[option]]
+id = "base_material"
+label = "Base material"
+tab = "materials"
+type = "choice"
+default = "fr4"
+from_board = "material"
+help = "The board's dielectric: FR-4 (woven glass with epoxy resin) or polyimide (woven glass with polyimide resin, for higher temperatures). Filled from the board's stackup: the material of its first dielectric layer. Another KiCad material (FR408-HR, Kapton, PTFE, ...) arrives as Custom; then choose the slash sheet, or None, by hand."
+cite = "IPC-6012F 3.2.1 (laminates and bonding material per IPC-4101)"
+  [[option.choice]]
+  value = "fr4"
+  label = "FR-4 (epoxy/glass)"
+  text = "FR-4"
+  board = ["FR4"]
+  sets = { laminate_sheet = "126" }
+  cite = "IPC-4101 (FR-4 slash sheets)"
+  [[option.choice]]
+  value = "polyimide"
+  label = "Polyimide (glass)"
+  text = "POLYIMIDE"
+  board = ["Polyimide"]
+  sets = { laminate_sheet = "41" }
+  cite = "IPC-4101 /40, /41, /42"
+
+[[option]]
+id = "laminate_sheet"
+label = "IPC-4101 slash sheet (core and prepreg)"
+tab = "materials"
+type = "choice"
+default = "126"
+help = "The IPC-4101 (base materials for rigid boards) slash sheet. One sheet covers both the laminate and its prepreg. Tg (glass transition temperature) and Td (decomposition temperature) are the sheet minimums. /42 is a polyimide/epoxy blend: name /40 or /41 when pure polyimide is meant. None names no sheet: the material note then gives the minimum Tg set below (General PCB preset)."
+cite = "IPC-4101E specification sheets"
+  [[option.choice]]
+  value = "21"
+  label = "/21 FR-4, Tg >= 110 C, no inorganic filler"
+  text = "IPC-4101/21"
+  requires = { base_material = "fr4" }
+  cite = "IPC-4101E /21 (FED/Technolam IPC-4101E summary)"
+  [[option.choice]]
+  value = "24"
+  label = "/24 FR-4, Tg >= 150 C, no inorganic filler"
+  text = "IPC-4101/24"
+  requires = { base_material = "fr4" }
+  cite = "IPC-4101E /24 (FED/Technolam IPC-4101E summary)"
+  [[option.choice]]
+  value = "26"
+  label = "/26 FR-4, Tg >= 170 C, no inorganic filler"
+  text = "IPC-4101/26"
+  requires = { base_material = "fr4" }
+  cite = "IPC-4101E /26 (FED/Technolam IPC-4101E summary)"
+  [[option.choice]]
+  value = "99"
+  label = "/99 FR-4, Tg >= 150 C, Td >= 325 C, filled"
+  text = "IPC-4101/99"
+  requires = { base_material = "fr4" }
+  cite = "IPC-4101E /99 (FED/Technolam summary; Sierra Circuits)"
+  [[option.choice]]
+  value = "101"
+  label = "/101 FR-4, Tg >= 110 C, Td >= 310 C, filled"
+  text = "IPC-4101/101"
+  requires = { base_material = "fr4" }
+  cite = "IPC-4101E /101 (FED/Technolam summary; Sierra Circuits)"
+  [[option.choice]]
+  value = "121"
+  label = "/121 FR-4, Tg >= 110 C, Td >= 310 C, no inorganic filler"
+  text = "IPC-4101/121"
+  requires = { base_material = "fr4" }
+  cite = "IPC-4101E /121 (FED/Technolam summary; Sierra Circuits)"
+  [[option.choice]]
+  value = "124"
+  label = "/124 FR-4, Tg >= 150 C, Td >= 325 C, no inorganic filler"
+  text = "IPC-4101/124"
+  requires = { base_material = "fr4" }
+  cite = "IPC-4101E /124 (FED/Technolam summary; Sierra Circuits)"
+  [[option.choice]]
+  value = "126"
+  label = "/126 FR-4, Tg >= 170 C, Td >= 340 C, filled"
+  text = "IPC-4101/126"
+  requires = { base_material = "fr4" }
+  cite = "IPC-4101E /126 (FED/Technolam summary; Sierra Circuits)"
+  [[option.choice]]
+  value = "129"
+  label = "/129 FR-4, Tg >= 170 C, Td >= 340 C, no inorganic filler"
+  text = "IPC-4101/129"
+  requires = { base_material = "fr4" }
+  cite = "IPC-4101E /129 (FED/Technolam summary; Sierra Circuits)"
+  [[option.choice]]
+  value = "40"
+  label = "/40 polyimide, Tg >= 200 C"
+  text = "IPC-4101/40"
+  requires = { base_material = "polyimide" }
+  cite = "IPC-4101 /40"
+  [[option.choice]]
+  value = "41"
+  label = "/41 polyimide, Tg >= 250 C"
+  text = "IPC-4101/41"
+  requires = { base_material = "polyimide" }
+  cite = "IPC-4101 /41"
+  [[option.choice]]
+  value = "42"
+  label = "/42 polyimide/epoxy blend, Tg >= 200 C (not pure polyimide)"
+  text = "IPC-4101/42"
+  requires = { base_material = "polyimide" }
+  cite = "IPC-4101 /42"
+  [[option.choice]]
+  value = "none"
+  label = "None: no slash sheet (state the minimum Tg instead)"
+  text = ""
+  cite = "IPC-4101 (a slash sheet is named only when invoked)"
+
+[[option]]
+id = "laminate_tg"
+label = "Minimum glass transition temperature (no slash sheet)"
+tab = "materials"
+type = "number"
+default = 150
+unit = "°C"
+help = "The laminate's minimum Tg (glass transition temperature), printed in the material note only when no IPC-4101 slash sheet is named. 150 °C or more suits lead-free assembly."
+suggest = [
+  { value = 130, label = "130 °C: standard FR-4" },
+  { value = 150, label = "150 °C: mid-Tg FR-4, the usual for lead-free assembly", cite = "IPC-4101 /24, /99, /124 (Tg 150 °C minimum)" },
+  { value = 170, label = "170 °C: high-Tg FR-4", cite = "IPC-4101 /26, /126, /129 (Tg 170 °C minimum)" },
+  { value = 110, label = "110 °C: the lowest IPC-4101 FR-4 grade", cite = "IPC-4101 /21, /101, /121 (Tg 110 °C minimum)" },
+]
+cite = "IPC-4101 (Tg minimums of the FR-4 slash sheets)"
+
+[[option]]
+id = "material_layout"
+label = "Material note layout"
+tab = "materials"
+type = "choice"
+default = "list"
+custom = false
+help = "List: the core and prepreg as items a. and b. under the material note. One line: the same text run on after the heading."
+cite = "GSFC 500-PG-8700.2.5 (note layout)"
+  [[option.choice]]
+  value = "list"
+  label = "Heading with items a., b."
+  text = ""
+  cite = "GSFC 500-PG-8700.2.5"
+  [[option.choice]]
+  value = "inline"
+  label = "One line"
+  text = ""
+  cite = "GSFC 500-PG-8700.2.5"
+
+[[option]]
+id = "thickness"
+label = "Finished board thickness"
+tab = "materials"
+type = "number"
+default = 0.062
+unit = "in"
+from_board = "thickness_in"
+help = "The finished board thickness. Filled from the board's stackup, in inches. Typed by hand, it is in the unit chosen below."
+suggest = [
+  { value = 0.062, label = "0.062 in (1.57 mm), the most common" },
+  { value = 0.031, label = "0.031 in (0.79 mm)" },
+  { value = 0.047, label = "0.047 in (1.19 mm)" },
+  { value = 0.093, label = "0.093 in (2.36 mm)" },
+  { value = 0.125, label = "0.125 in (3.18 mm)" },
+]
+cite = "IPC-2221B (board thickness on the drawing); IPC-6012F 3.4 (dimensional requirements)"
+
+[[option]]
+id = "thickness_unit"
+label = "Thickness unit as printed"
+tab = "materials"
+type = "choice"
+default = "in"
+custom = false
+help = "How the unit is printed after the thickness: inches with a plain double quote, inches with KiCad's {dblquote} escape (KiCad turns it into a double quote in drawing-sheet text), or MM."
+cite = "ASME Y14.5 (units)"
+  [[option.choice]]
+  value = "in"
+  label = "Inches, printed with \""
+  text = "\""
+  cite = "ASME Y14.5"
+  [[option.choice]]
+  value = "in_dblquote"
+  label = "Inches, printed with KiCad's {dblquote}"
+  text = "{dblquote}"
+  cite = "ASME Y14.5"
+  [[option.choice]]
+  value = "mm"
+  label = "Millimetres"
+  text = " MM"
+  cite = "ASME Y14.5"
+
+[[option]]
+id = "thickness_tol"
+label = "Thickness tolerance (0 = not stated)"
+tab = "materials"
+type = "number"
+default = 0
+unit = "%"
+help = "Plus/minus percent on the finished thickness. 0 states none, which leaves it to the fabricator's standard (often +/-10 %)."
+suggest = [
+  { value = 0, label = "Not stated (the fabricator's standard)" },
+  { value = 10, label = "+/-10 %, the usual" },
+  { value = 8, label = "+/-8 %" },
+  { value = 5, label = "+/-5 % (tight; ask the fabricator)" },
+]
+cite = "IPC-6012F 3.4 (per procurement documentation)"
+
+[[option]]
+id = "thickness_measured"
+label = "Thickness measured over"
+tab = "materials"
+type = "choice"
+default = "over_copper"
+help = "Where the finished thickness is measured: over the plated copper and the base material (the usual), or over the base material only, without copper, plating and coatings."
+cite = "IPC-2221B (state where thickness is measured)"
+  [[option.choice]]
+  value = "over_copper"
+  label = "Finished copper and base material"
+  text = "OVER THE FINISHED COPPER AND BASE MATERIAL"
+  cite = "IPC-2221B"
+  [[option.choice]]
+  value = "over_laminate"
+  label = "Base material only"
+  text = "OVER THE BASE MATERIAL ONLY, EXCLUDING COPPER AND COATINGS"
+  cite = "IPC-2221B"
+
+[[option]]
+id = "layers"
+label = "Copper layers"
+tab = "materials"
+type = "number"
+default = 4
+from_board = "copper_layers"
+help = "The number of copper layers. Filled from the board."
+suggest = [
+  { value = 1, label = "1 (single-sided)" },
+  { value = 2, label = "2 (double-sided)" },
+  { value = 4, label = "4" },
+  { value = 6, label = "6" },
+  { value = 8, label = "8" },
+  { value = 10, label = "10" },
+  { value = 12, label = "12" },
+]
+cite = "IPC-6012F 1.3.2"
+
+[[option]]
+id = "copper_outer_oz"
+label = "Outer copper weight"
+tab = "materials"
+type = "number"
+default = 1
+unit = "oz"
+from_board = "copper_oz"
+help = "The copper weight of the outer layers, in ounces per square foot (1 oz is about 35 µm thick). Filled from the board's stackup."
+suggest = [
+  { value = 0.5, label = "1/2 oz (about 17 µm)", cite = "IPC-4562 (copper foil weights)" },
+  { value = 1, label = "1 oz (about 35 µm), the usual", cite = "IPC-4562 (copper foil weights)" },
+  { value = 2, label = "2 oz (about 70 µm)", cite = "IPC-4562 (copper foil weights)" },
+  { value = 3, label = "3 oz (about 105 µm)", cite = "IPC-4562 (copper foil weights)" },
+]
+cite = "IPC-6012F 3.6.2.15 (minimum surface conductor thickness)"
+
+[[option]]
+id = "copper_inner_oz"
+label = "Inner copper weight"
+tab = "materials"
+type = "number"
+default = 1
+unit = "oz"
+from_board = "copper_oz_inner"
+help = "The copper weight of the inner layers, in ounces per square foot. Filled from the board's stackup. Printed only on boards with more than two layers."
+suggest = [
+  { value = 0.5, label = "1/2 oz (about 17 µm)", cite = "IPC-4562 (copper foil weights)" },
+  { value = 1, label = "1 oz (about 35 µm), the usual", cite = "IPC-4562 (copper foil weights)" },
+  { value = 2, label = "2 oz (about 70 µm)", cite = "IPC-4562 (copper foil weights)" },
+  { value = 3, label = "3 oz (about 105 µm)", cite = "IPC-4562 (copper foil weights)" },
+]
+cite = "IPC-6012F Table 3-17 (internal layer copper thickness)"
+
+[[option]]
+id = "finish"
+label = "Surface finish"
+tab = "materials"
+type = "choice"
+default = "enig"
+from_board = "copper_finish"
+help = "The finish on all exposed copper: tin/lead, HASL (hot-air solder levelling), ENIG (electroless nickel immersion gold), ENEPIG (electroless nickel electroless palladium immersion gold), immersion silver or tin, OSP (organic solderability preservative) or hard gold. Filled from the board's Board Finish setting. GSFC-STD-8001 asks for inspection and acceptance criteria in the procurement documents for any finish other than ENIG or ENEPIG."
+cite = "IPC-6012F 3.2.7 and Table 3-3; GSFC-STD-8001 6.2.6"
+  [[option.choice]]
+  value = "snpb"
+  label = "Tin/lead 63/37 (heritage 'plated' wording)"
+  text = "PLATED WITH TIN/LEAD (63/37)"
+  cite = "IPC-6012F 3.2.7.2, 3.2.7.3.1; J-STD-006 (Sn63Pb37)"
+  [[option.choice]]
+  value = "hasl_snpb"
+  label = "HASL (hot-air solder levelling), tin/lead 63/37"
+  text = "HOT-AIR SOLDER LEVELLED (HASL) WITH TIN/LEAD (63/37) SOLDER"
+  board = ["HAL SnPb"]
+  cite = "IPC-6012F 3.2.7.3.1; J-STD-006 (Sn63Pb37)"
+  [[option.choice]]
+  value = "hasl_pbfree"
+  label = "HASL (hot-air solder levelling), lead-free"
+  text = "HOT-AIR SOLDER LEVELLED (HASL) WITH LEAD-FREE SOLDER"
+  board = ["HAL lead-free"]
+  cite = "IPC-6012F 3.2.7.3.2"
+  [[option.choice]]
+  value = "enig"
+  label = "ENIG: electroless nickel immersion gold"
+  text = "ELECTROLESS NICKEL IMMERSION GOLD (ENIG)"
+  board = ["ENIG", "Immersion gold", "Immersion nickel"]
+  sets = { finish_spec = "ipc_4552b" }
+  cite = "IPC-6012F 3.2.7.6; IPC-4552B"
+  [[option.choice]]
+  value = "enepig"
+  label = "ENEPIG: electroless nickel electroless palladium immersion gold"
+  text = "ELECTROLESS NICKEL ELECTROLESS PALLADIUM IMMERSION GOLD (ENEPIG)"
+  board = ["ENEPIG"]
+  sets = { finish_spec = "ipc_4556a" }
+  cite = "IPC-6012F 3.2.7.7; IPC-4556A"
+  [[option.choice]]
+  value = "iag"
+  label = "Immersion silver"
+  text = "IMMERSION SILVER"
+  board = ["Immersion silver"]
+  sets = { finish_spec = "ipc_4553a" }
+  cite = "IPC-6012F 3.2.7.8; IPC-4553A"
+  [[option.choice]]
+  value = "isn"
+  label = "Immersion tin"
+  text = "IMMERSION TIN"
+  board = ["Immersion tin"]
+  sets = { finish_spec = "ipc_4554" }
+  cite = "IPC-6012F 3.2.7.9; IPC-4554"
+  [[option.choice]]
+  value = "osp"
+  label = "OSP: organic solderability preservative"
+  text = "ORGANIC SOLDERABILITY PRESERVATIVE (OSP)"
+  board = ["OSP", "HT_OSP"]
+  cite = "IPC-6012F 3.2.7.10; GSFC-STD-8001 6.2.6 (OSP assurance requirements)"
+  [[option.choice]]
+  value = "hard_gold"
+  label = "Electrolytic hard gold over nickel"
+  text = "ELECTROLYTIC NICKEL AND HARD GOLD"
+  board = ["Hard gold"]
+  sets = { finish_spec = "astm_b488" }
+  cite = "IPC-6012F 3.2.7.4, 3.2.7.5, Table 3-3; ASTM B488 (Type II = 99.0 % Au min)"
+
+[[option]]
+id = "finish_spec"
+label = "Finish specification"
+tab = "materials"
+type = "choice"
+default = "none"
+custom = false
+help = "The specification the finish is called out to, printed right after the finish (for example IAW IPC-4552B after ENIG). It follows the finish unless chosen by hand. None names no specification (General PCB preset)."
+cite = "IPC-6012F 3.2.7, Table 3-3"
+  [[option.choice]]
+  value = "none"
+  label = "None named"
+  text = ""
+  cite = "IPC-6012F 3.2.7 (finish per the procurement documentation)"
+  [[option.choice]]
+  value = "ipc_4552b"
+  label = "IPC-4552B (ENIG)"
+  text = " IAW IPC-4552B"
+  requires = { finish = ["enig", "custom"] }
+  cite = "IPC-6012F 3.2.7.6; IPC-4552B (ENIG)"
+  [[option.choice]]
+  value = "ipc_4556a"
+  label = "IPC-4556A (ENEPIG)"
+  text = " IAW IPC-4556A"
+  requires = { finish = ["enepig", "custom"] }
+  cite = "IPC-6012F 3.2.7.7; IPC-4556A (ENEPIG)"
+  [[option.choice]]
+  value = "ipc_4553a"
+  label = "IPC-4553A (immersion silver)"
+  text = " IAW IPC-4553A"
+  requires = { finish = ["iag", "custom"] }
+  cite = "IPC-6012F 3.2.7.8; IPC-4553A (immersion silver)"
+  [[option.choice]]
+  value = "ipc_4554"
+  label = "IPC-4554 (immersion tin)"
+  text = " IAW IPC-4554"
+  requires = { finish = ["isn", "custom"] }
+  cite = "IPC-6012F 3.2.7.9; IPC-4554 (immersion tin)"
+  [[option.choice]]
+  value = "astm_b488"
+  label = "ASTM B488 Type II, thickness per IPC-6012 Table 3-3 (hard gold)"
+  text = ", ASTM B488 TYPE II, THICKNESS PER IPC-6012 TABLE 3-3"
+  requires = { finish = ["hard_gold", "custom"] }
+  cite = "IPC-6012F 3.2.7.4, 3.2.7.5, Table 3-3; ASTM B488 (Type II = 99.0 % Au min)"
+
+[[option]]
+id = "mask_class"
+label = "Solder mask callout (IPC-SM-840 class)"
+tab = "materials"
+type = "choice"
+default = "H"
+help = "The solder mask callout after APPLY: IPC-SM-840 (qualification and performance of permanent solder mask) Class T (telecommunication and general) or Class H (high reliability and military), or None for the vendor's standard LPI (liquid photoimageable) mask with no class. Older drawings' Class 2 and 3 map to T and H. Custom: type the whole callout."
+cite = "IPC-6012F 3.2.8; IPC-SM-840E"
+  [[option.choice]]
+  value = "T"
+  label = "Class T"
+  text = "SOLDER MASK IN ACCORDANCE WITH IPC-SM-840 CLASS T"
+  cite = "IPC-SM-840E (Class T)"
+  [[option.choice]]
+  value = "H"
+  label = "Class H (high reliability)"
+  text = "SOLDER MASK IN ACCORDANCE WITH IPC-SM-840 CLASS H"
+  cite = "IPC-SM-840E (Class H)"
+  [[option.choice]]
+  value = "none"
+  label = "None: vendor's standard LPI mask, no IPC-SM-840 class"
+  text = "LIQUID PHOTOIMAGEABLE (LPI) SOLDER MASK"
+  cite = "IPC-6012F 3.2.8 (polymer coating per the procurement documentation)"
+
+[[option]]
+id = "mask_sides"
+label = "Solder mask on"
+tab = "materials"
+type = "choice"
+default = "both"
+help = "Which sides of the board get solder mask."
+cite = "IPC-6012F 3.7.1"
+  [[option.choice]]
+  value = "both"
+  label = "Top and bottom"
+  text = "TOP AND BOTTOM"
+  cite = "IPC-6012F 3.7.1"
+  [[option.choice]]
+  value = "top"
+  label = "Top only"
+  text = "TOP ONLY"
+  cite = "IPC-6012F 3.7.1"
+  [[option.choice]]
+  value = "bottom"
+  label = "Bottom only"
+  text = "BOTTOM ONLY"
+  cite = "IPC-6012F 3.7.1"
+
+[[option]]
+id = "mask_colour"
+label = "Solder mask colour"
+tab = "materials"
+type = "choice"
+default = "green"
+from_board = "mask_colour"
+help = "The solder mask colour, printed in the board summary note. Filled from the board's stackup (the colour of F.Mask) when it is set."
+cite = "IPC-SM-840E (colour is a procurement choice)"
+  [[option.choice]]
+  value = "green"
+  label = "Green"
+  text = "GREEN"
+  board = ["Green"]
+  cite = "IPC-SM-840E"
+  [[option.choice]]
+  value = "red"
+  label = "Red"
+  text = "RED"
+  board = ["Red"]
+  cite = "IPC-SM-840E"
+  [[option.choice]]
+  value = "blue"
+  label = "Blue"
+  text = "BLUE"
+  board = ["Blue"]
+  cite = "IPC-SM-840E"
+  [[option.choice]]
+  value = "purple"
+  label = "Purple"
+  text = "PURPLE"
+  board = ["Purple"]
+  cite = "IPC-SM-840E"
+  [[option.choice]]
+  value = "black"
+  label = "Black"
+  text = "BLACK"
+  board = ["Black"]
+  cite = "IPC-SM-840E"
+  [[option.choice]]
+  value = "white"
+  label = "White"
+  text = "WHITE"
+  board = ["White"]
+  cite = "IPC-SM-840E"
+  [[option.choice]]
+  value = "yellow"
+  label = "Yellow"
+  text = "YELLOW"
+  board = ["Yellow"]
+  cite = "IPC-SM-840E"
+
+[[option]]
+id = "mask_product"
+label = "Solder mask product example"
+tab = "materials"
+type = "choice"
+default = "none"
+custom = false
+help = "An example solder mask product, 'or similar', printed in the board summary; the solder mask note governs. A typed product is not offered: the text runs on into the words after it."
+cite = "GSFC heritage drawing note (product given as an example only)"
+  [[option.choice]]
+  value = "none"
+  label = "None named"
+  text = ""
+  cite = "IPC-6012F 3.2.8"
+  [[option.choice]]
+  value = "taiyo_psr4000_bn"
+  label = "Taiyo PSR-4000 BN or similar"
+  text = "TAIYO PSR4000 BN OR SIMILAR, "
+  cite = "GSFC heritage drawing note (example product)"
+
+[[option]]
+id = "legend_colour"
+label = "Legend (silkscreen) ink colour"
+tab = "materials"
+type = "choice"
+default = "white"
+from_board = "legend_colour"
+help = "The legend (silkscreen) ink colour. Filled from the board's stackup (the colour of F.Silkscreen) when it is set. No legend switches the legend note off."
+cite = "IPC-6012F 3.2.10 (marking inks); GSFC-STD-8001 6.3.4.1 (white non-conductive epoxy ink)"
+  [[option.choice]]
+  value = "green"
+  label = "Green"
+  text = "GREEN"
+  board = ["Green"]
+  cite = "IPC-6012F 3.2.10"
+  [[option.choice]]
+  value = "red"
+  label = "Red"
+  text = "RED"
+  board = ["Red"]
+  cite = "IPC-6012F 3.2.10"
+  [[option.choice]]
+  value = "blue"
+  label = "Blue"
+  text = "BLUE"
+  board = ["Blue"]
+  cite = "IPC-6012F 3.2.10"
+  [[option.choice]]
+  value = "purple"
+  label = "Purple"
+  text = "PURPLE"
+  board = ["Purple"]
+  cite = "IPC-6012F 3.2.10"
+  [[option.choice]]
+  value = "black"
+  label = "Black"
+  text = "BLACK"
+  board = ["Black"]
+  cite = "IPC-6012F 3.2.10"
+  [[option.choice]]
+  value = "white"
+  label = "White"
+  text = "WHITE"
+  board = ["White"]
+  cite = "GSFC-STD-8001 6.3.4.1"
+  [[option.choice]]
+  value = "yellow"
+  label = "Yellow"
+  text = "YELLOW"
+  board = ["Yellow"]
+  cite = "IPC-6012F 3.2.10"
+  [[option.choice]]
+  value = "none"
+  label = "No legend"
+  text = ""
+  cite = "IPC-6012F 3.2.10"
+
+[[option]]
+id = "outgassing"
+label = "Outgassing"
+tab = "materials"
+type = "choice"
+default = "none"
+help = "Limits on outgassing in vacuum: TML (total mass loss) and CVCM (collected volatile condensable material), tested per ASTM E595. Needed for space hardware; None for ground boards."
+cite = "GSFC-STD-8001 5.4.1; ASTM E595"
+  [[option.choice]]
+  value = "nasa_low"
+  label = "NASA low outgassing: TML <= 1.0 %, CVCM <= 0.1 % (ASTM E595)"
+  text = "TOTAL MASS LOSS (TML) SHALL NOT EXCEED 1.0% AND COLLECTED VOLATILE CONDENSABLE MATERIAL (CVCM) SHALL NOT EXCEED 0.1%, TESTED IAW ASTM E595"
+  cite = "GSFC-STD-8001 5.4.1; ASTM E595"
+  [[option.choice]]
+  value = "nasa_tml_only"
+  label = "Heritage wording: TML <= 1.0 % only (no CVCM limit)"
+  text = "TOTAL MASS LOSS (TML) SHALL NOT EXCEED 1.0%"
+  cite = "GSFC heritage drawing note; GSFC-STD-8001 5.4.1 also requires CVCM <= 0.1 %"
+  [[option.choice]]
+  value = "none"
+  label = "No outgassing requirement"
+  text = ""
+  cite = "IPC-6012F 3.10.1 (outgassing only when specified)"
+
+[[option]]
+id = "copper_foil"
+label = "Copper foil callout (blank = none)"
+tab = "materials"
+type = "text"
+default = ""
+help = "The copper foil callout, printed after COPPER FOILS: in the foils note. Write the full callout, for example the IPC-4562 (metal foil for printed boards) sheet and OR SIMILAR. Blank leaves it out."
+suggest = [
+  { value = "", label = "None stated (the vendor's choice)" },
+  { value = "ELECTRODEPOSITED COPPER IAW IPC-4562 OR SIMILAR", label = "Electrodeposited copper per IPC-4562", cite = "IPC-6012F 3.2.4 (metal foils per IPC-4562)" },
+]
+cite = "IPC-6012F 3.2.4 (metal foils per IPC-4562)"
+
+[[option]]
+id = "marking_ink"
+label = "Marking ink product (blank = none)"
+tab = "materials"
+type = "text"
+default = ""
+help = "The marking (legend) ink product, printed after MARKING INK:. A-A-56032 is the U.S. federal commercial item description for epoxy marking ink. Blank leaves it out."
+suggest = [
+  { value = "", label = "None stated" },
+  { value = "EPOXY MARKING INK IAW A-A-56032 OR SIMILAR", label = "Epoxy ink per A-A-56032", cite = "IPC-6012F 3.2.10; A-A-56032 (epoxy marking ink)" },
+  { value = "AA56032-IIWHT OR SIMILAR", label = "A-A-56032 product code IIWHT (heritage GSFC callout)", cite = "A-A-56032" },
+]
+cite = "IPC-6012F 3.2.10; A-A-56032 (epoxy marking ink)"
+
+# ============================================================== vias
+[[option]]
+id = "via_protection"
+label = "Via protection (IPC-4761)"
+tab = "vias"
+type = "choice"
+default = "ib"
+custom = false
+help = "How the vias are protected, per IPC-4761 (design guide for protection of printed board via structures): I tented, II tented and covered, III plugged, IV plugged and covered, V filled, VI filled and covered, VII filled and capped. Suffix a = one side, b = both sides (types I to IV); a both-sides tent or cover needs solder mask on both sides. Open = no protection, mask cleared at every via. Covered by solder mask = the vendor's usual mask over the vias, with no IPC-4761 type (General PCB preset). A drawing that says nothing lets the fabricator choose."
+cite = "IPC-4761 (via protection types I-VII); IPC-6012F 3.2.13"
+  [[option.choice]]
+  value = "open"
+  label = "Open: no protection, mask cleared"
+  text = "OPEN"
+  cite = "IPC-4761 (no type applies); IPC-6012F 3.2.13"
+  [[option.choice]]
+  value = "mask_over"
+  label = "Covered by solder mask (no IPC-4761 type)"
+  text = "COVERED WITH SOLDER MASK ON BOTH SIDES, NOT FILLED OR PLUGGED"
+  requires = { mask_sides = "both" }
+  cite = "IPC-6012F 3.2.13 (via protection per the procurement documentation)"
+  [[option.choice]]
+  value = "ia"
+  label = "Type I-a: tented, one side"
+  text = "TYPE I-A (TENTED, ONE SIDE)"
+  cite = "IPC-4761 Type I"
+  [[option.choice]]
+  value = "ib"
+  label = "Type I-b: tented, both sides"
+  text = "TYPE I-B (TENTED, BOTH SIDES)"
+  requires = { mask_sides = "both" }
+  cite = "IPC-4761 Type I (the tent or cover is solder mask, here on both sides)"
+  [[option.choice]]
+  value = "iia"
+  label = "Type II-a: tented and covered, one side"
+  text = "TYPE II-A (TENTED AND COVERED, ONE SIDE)"
+  cite = "IPC-4761 Type II"
+  [[option.choice]]
+  value = "iib"
+  label = "Type II-b: tented and covered, both sides"
+  text = "TYPE II-B (TENTED AND COVERED, BOTH SIDES)"
+  requires = { mask_sides = "both" }
+  cite = "IPC-4761 Type II (the tent or cover is solder mask, here on both sides)"
+  [[option.choice]]
+  value = "iiia"
+  label = "Type III-a: plugged, one side"
+  text = "TYPE III-A (PLUGGED, ONE SIDE)"
+  cite = "IPC-4761 Type III"
+  [[option.choice]]
+  value = "iiib"
+  label = "Type III-b: plugged, both sides"
+  text = "TYPE III-B (PLUGGED, BOTH SIDES)"
+  cite = "IPC-4761 Type III"
+  [[option.choice]]
+  value = "iva"
+  label = "Type IV-a: plugged and covered, one side"
+  text = "TYPE IV-A (PLUGGED AND COVERED, ONE SIDE)"
+  cite = "IPC-4761 Type IV"
+  [[option.choice]]
+  value = "ivb"
+  label = "Type IV-b: plugged and covered, both sides"
+  text = "TYPE IV-B (PLUGGED AND COVERED, BOTH SIDES)"
+  requires = { mask_sides = "both" }
+  cite = "IPC-4761 Type IV (the tent or cover is solder mask, here on both sides)"
+  [[option.choice]]
+  value = "v"
+  label = "Type V: filled"
+  text = "TYPE V (FILLED)"
+  cite = "IPC-4761 Type V; IPC-6012F 3.6.2.19"
+  [[option.choice]]
+  value = "vi"
+  label = "Type VI: filled and covered"
+  text = "TYPE VI (FILLED AND COVERED)"
+  cite = "IPC-4761 Type VI; IPC-6012F 3.6.2.19"
+  [[option.choice]]
+  value = "vii"
+  label = "Type VII: filled and capped"
+  text = "TYPE VII (FILLED AND CAPPED)"
+  cite = "IPC-4761 Type VII; IPC-6012F 3.5.4.8, 3.6.2.11.2"
+
+[[option]]
+id = "via_fill"
+label = "Via fill material (types V to VII)"
+tab = "vias"
+type = "choice"
+default = "nonconductive"
+help = "The material in filled vias (IPC-4761 types V to VII): non-conductive epoxy or conductive paste."
+cite = "IPC-6012F 3.2.11 (hole fill insulation material), 3.6.2.19"
+  [[option.choice]]
+  value = "nonconductive"
+  label = "Non-conductive epoxy"
+  text = "NON-CONDUCTIVE EPOXY"
+  cite = "IPC-6012F 3.2.11"
+  [[option.choice]]
+  value = "conductive"
+  label = "Conductive paste"
+  text = "CONDUCTIVE PASTE"
+  cite = "IPC-6012F 3.2.11, 3.6.2.19"
+
+# ============================================================== holes and tolerances
+[[option]]
+id = "trace_width_tol"
+label = "Finished trace width tolerance"
+tab = "holes"
+type = "number"
+default = 20
+unit = "%"
+help = "Plus/minus percent on the finished trace width, against the Gerber data. Printed in the fabrication allowances note."
+suggest = [
+  { value = 20, label = "+/-20 %, the heritage value" },
+  { value = 15, label = "+/-15 %" },
+  { value = 10, label = "+/-10 % (tight; ask the fabricator)" },
+]
+cite = "IPC-6012F 3.5.1 (conductor width per procurement documentation)"
+
+[[option]]
+id = "trace_space_tol"
+label = "Finished trace spacing tolerance"
+tab = "holes"
+type = "number"
+default = 20
+unit = "%"
+help = "Plus/minus percent on the finished trace spacing, against the Gerber data. Printed in the fabrication allowances note."
+suggest = [
+  { value = 20, label = "+/-20 %, the heritage value" },
+  { value = 15, label = "+/-15 %" },
+  { value = 10, label = "+/-10 % (tight; ask the fabricator)" },
+]
+cite = "IPC-6012F 3.5.2"
+
+[[option]]
+id = "dielectric_tol"
+label = "Final dielectric layer thickness tolerance"
+tab = "holes"
+type = "number"
+default = 20
+unit = "%"
+help = "Plus/minus percent on the finished thickness of each dielectric layer. Controlled-impedance boards often need +/-10 %."
+suggest = [
+  { value = 20, label = "+/-20 %, the heritage value" },
+  { value = 10, label = "+/-10 %, for controlled impedance" },
+]
+cite = "IPC-6012F 3.6.2.18 (dielectric spacing)"
+
+[[option]]
+id = "land_hole_allowance"
+label = "Minimum land/hole fabrication allowance"
+tab = "holes"
+type = "text"
+default = ".007 [0.1778]"
+help = "The diametral fabrication allowance in the land-size formula (land = hole + 2 x annular ring + allowance), inch [mm]. MIL-STD-275E asks a drawing to state it."
+suggest = [
+  { value = ".007 [0.1778]", label = "0.007 in (MIL-STD-275E, heritage)", cite = "MIL-STD-275E 4.3.2" },
+  { value = ".016 [0.40]", label = "0.40 mm: IPC-2221B Level A (general)", cite = "IPC-2221B 9.1.1, Table 9-1" },
+  { value = ".010 [0.25]", label = "0.25 mm: IPC-2221B Level B (moderate)", cite = "IPC-2221B 9.1.1, Table 9-1" },
+  { value = ".008 [0.20]", label = "0.20 mm: IPC-2221B Level C (high)", cite = "IPC-2221B 9.1.1, Table 9-1" },
+]
+cite = "IPC-2221B (land size formula, fabrication allowance); MIL-STD-275E 4.3.2"
+
+[[option]]
+id = "hole_tol_style"
+label = "Finished hole tolerances given in"
+tab = "holes"
+type = "choice"
+default = "table"
+custom = false
+help = "Where the finished hole size tolerances are stated: in the drill table's tolerance column, or in the hole-sizes note as one plated and one non-plated value."
+cite = "IPC-6012F 3.4.1 (hole size per procurement documentation)"
+  [[option.choice]]
+  value = "table"
+  label = "The drill table"
+  text = ""
+  cite = "IPC-6012F 3.4.1"
+  [[option.choice]]
+  value = "note"
+  label = "The note (plated and non-plated values)"
+  text = ""
+  cite = "IPC-6012F 3.4.1"
+
+[[option]]
+id = "pth_tol"
+label = "Plated hole tolerance (+/-)"
+tab = "holes"
+type = "text"
+default = "TBD"
+help = "The finished plated hole size tolerance, as printed after the plus/minus sign, inch [mm]. Used when the tolerances are given in the note."
+suggest = [
+  { value = ".003 [0.08]", label = "+/-0.003 in (0.08 mm), the usual for plated holes" },
+  { value = ".002 [0.05]", label = "+/-0.002 in (0.05 mm), tight" },
+  { value = ".004 [0.10]", label = "+/-0.004 in (0.10 mm)" },
+  { value = "TBD", label = "To be decided" },
+]
+cite = "IPC-6012F 3.4.1"
+
+[[option]]
+id = "npth_tol"
+label = "Non-plated hole tolerance (+/-)"
+tab = "holes"
+type = "text"
+default = "TBD"
+help = "The finished non-plated hole size tolerance, as printed after the plus/minus sign, inch [mm]. Used when the tolerances are given in the note."
+suggest = [
+  { value = ".002 [0.05]", label = "+/-0.002 in (0.05 mm), the usual for non-plated holes" },
+  { value = ".001 [0.03]", label = "+/-0.001 in (0.03 mm), tight" },
+  { value = ".003 [0.08]", label = "+/-0.003 in (0.08 mm)" },
+  { value = "TBD", label = "To be decided" },
+]
+cite = "IPC-6012F 3.4.1"
+
+[[option]]
+id = "via_tags"
+label = "Drill-table tags of the vias"
+tab = "holes"
+type = "text"
+default = "TAG V"
+help = "The drill-table tag or tags that mark the vias, as printed in the hole-sizes note: the vias are specified by drill size only. Use the letters drawn in the drill table."
+suggest = [
+  { value = "TAG V", label = "One via tag, V" },
+  { value = "TAGS V1 AND V2", label = "Two via tags, V1 and V2" },
+  { value = "TAG TBD", label = "To be decided" },
+]
+cite = "ASME Y14.5 (hole callouts); IPC-6012F 3.4.1"
+
+[[option]]
+id = "datum_bc"
+label = "Datums B and C"
+tab = "holes"
+type = "text"
+default = "DATUMS B AND C: TBD."
+help = "Printed after 'DATUM A IS THE PRIMARY-SIDE SURFACE.' Name the features that are datums B (secondary) and C (tertiary) and the sheet where they are marked. Two holes, or a hole and a slot, are preferred; GSFC drafting (500-PG-8700.2.5) and MIL-STD-275E want holes or points, not board edges. Replace each TBD with the board's own feature."
+suggest = [
+  { value = "DATUMS B AND C: TBD.", label = "Not yet chosen (TBD)" },
+  { value = "DATUM B IS THE TBD MOUNTING HOLE AND DATUM C IS THE TBD MOUNTING HOLE (SHEET 1).", label = "Two holes: B locates, C sets the rotation", cite = "ASME Y14.5 (datum features); GSFC 500-PG-8700.2.5 C.1.2; MIL-STD-275E 4.3.3" },
+  { value = "DATUM B IS THE TBD MOUNTING HOLE AND DATUM C IS THE TBD SLOT (SHEET 1).", label = "A hole and a slot: B locates, the slot sets the rotation", cite = "ASME Y14.5 (datum features); GSFC 500-PG-8700.2.5 C.1.2" },
+  { value = "DATUM B IS THE BOARD OUTER DIAMETER AND DATUM C IS THE TBD CLOCKING HOLE (SHEET 1).", label = "Round board: the outer diameter and a clocking hole", cite = "ASME Y14.5 (datum features)" },
+  { value = "DATUM B IS THE TBD BOARD EDGE AND DATUM C IS THE TBD BOARD EDGE (SHEET 1).", label = "Two board edges (not for GSFC or MIL-STD-275E drawings, which want holes)", cite = "ASME Y14.5 (datum features)" },
+]
+cite = "ASME Y14.5 (datum reference frame)"
+
+[[option]]
+id = "basic_tol_notes"
+label = "Basic dimensions toleranced by"
+tab = "holes"
+type = "choice"
+default = "all"
+custom = false
+help = "Which notes give the tolerances of the basic (untoleranced) dimensions: the profile, hole and position notes, or the position note only."
+cite = "ASME Y14.5 (basic dimensions)"
+  [[option.choice]]
+  value = "all"
+  label = "The profile, hole and position notes"
+  text = ""
+  cite = "ASME Y14.5"
+  [[option.choice]]
+  value = "position"
+  label = "The position note only"
+  text = ""
+  cite = "ASME Y14.5"
+
+[[option]]
+id = "profile_tol"
+label = "Board profile tolerance (total)"
+tab = "holes"
+type = "text"
+default = "TBD"
+help = "The total profile tolerance of the board outline, inch [mm], relative to datums A, B and C. Keep it twice the half value below."
+suggest = [
+  { value = ".010 [0.25]", label = "0.010 in total (+/-0.005), the usual routed outline" },
+  { value = ".020 [0.51]", label = "0.020 in total (+/-0.010)" },
+  { value = ".005 [0.13]", label = "0.005 in total (+/-0.0025), tight" },
+  { value = "TBD", label = "To be decided" },
+]
+cite = "ASME Y14.5 (profile of a surface)"
+
+[[option]]
+id = "profile_tol_half"
+label = "Board profile tolerance (half, +/-)"
+tab = "holes"
+type = "text"
+default = "TBD"
+help = "Half the total profile tolerance, the plus/minus value, inch [mm]. Keep it half the total above."
+suggest = [
+  { value = ".005 [0.13]", label = "+/-0.005 in (with 0.010 total)" },
+  { value = ".010 [0.25]", label = "+/-0.010 in (with 0.020 total)" },
+  { value = ".0025 [0.064]", label = "+/-0.0025 in (with 0.005 total)" },
+  { value = "TBD", label = "To be decided" },
+]
+cite = "ASME Y14.5 (profile of a surface)"
+
+[[option]]
+id = "position_tol"
+label = "Position tolerance (diameter)"
+tab = "holes"
+type = "text"
+default = "TBD"
+help = "The diameter of the position tolerance zone of every hole and the conductor pattern, inch [mm], relative to datums A, B and C."
+suggest = [
+  { value = ".010 [0.25]", label = "0.010 in (0.25 mm) diameter, the usual" },
+  { value = ".005 [0.13]", label = "0.005 in (0.13 mm) diameter, tight" },
+  { value = ".020 [0.51]", label = "0.020 in (0.51 mm) diameter" },
+  { value = "TBD", label = "To be decided" },
+]
+cite = "ASME Y14.5 (position); IPC-6012F 3.4.1 (hole pattern accuracy)"
+
+# ============================================================== other
+[[option]]
+id = "routed_features"
+label = "Routed features (board edges note)"
+tab = "other"
+type = "text"
+default = "THE BOARD OUTLINE"
+help = "What the board edges note says is routed; printed before SHALL BE ROUTED."
+suggest = [
+  { value = "THE BOARD OUTLINE", label = "The board outline" },
+  { value = "THE BOARD OUTLINE AND ALL CUT-OUTS", label = "The outline and the cut-outs" },
+  { value = "THE BOARD OUTLINE, SLOTS AND CUT-OUTS", label = "The outline, slots and cut-outs" },
+]
+cite = "IPC-6012F 3.3.1 (edges)"
+
+[[option]]
+id = "marking"
+label = "Board marking"
+tab = "other"
+type = "choice"
+default = "none"
+custom = false
+help = "The board marking note: none; the revision, serial number and date code; or the GSFC wording (part number, revision, serial number and date code in non-conductive low-outgassing white epoxy ink, no adhesive labels)."
+cite = "IPC-6012F 3.3.5; GSFC-STD-8001 6.3.4.1"
+  [[option.choice]]
+  value = "none"
+  label = "No marking note"
+  text = ""
+  cite = "IPC-6012F 3.3.5"
+  [[option.choice]]
+  value = "basic"
+  label = "Revision, serial number and date code"
+  text = ""
+  cite = "IPC-6012F 3.3.5"
+  [[option.choice]]
+  value = "space"
+  label = "GSFC: non-conductive low-outgassing epoxy ink, no labels"
+  text = ""
+  cite = "GSFC-STD-8001 6.3.4.1"
+
+[[option]]
+id = "coupons"
+label = "Test coupons"
+tab = "other"
+type = "choice"
+default = "none"
+custom = false
+help = "Test coupons the vendor adds and supplies: none (the vendor's own acceptance testing only), or the GSFC coupon set for evaluation by NASA Goddard Space Flight Center or an approved laboratory."
+cite = "IPC-2221B (test coupons); GSFC-STD-8001 5.1.2, 6.2.3"
+  [[option.choice]]
+  value = "none"
+  label = "No coupon note (the vendor's own acceptance testing)"
+  text = ""
+  cite = "IPC-6012F Table 4-3"
+  [[option.choice]]
+  value = "gsfc"
+  label = "GSFC coupon set for evaluation by GSFC or an approved lab"
+  text = ""
+  cite = "GSFC-STD-8001 6.2.3, 6.2.6"
+
+[[option]]
+id = "serialize"
+label = "Serialize and package each board"
+tab = "other"
+type = "bool"
+default = false
+help = "Adds a note that each board is packaged on its own and identified with its part number, revision, serial number, the vendor's CAGE (commercial and government entity) code and the date of manufacture."
+cite = "IPC-6012F 3.3.5 (marking); GSFC heritage drawing note"
+
+[[option]]
+id = "impedance"
+label = "Controlled impedance"
+tab = "other"
+type = "bool"
+default = false
+from_board = "impedance_controlled"
+help = "Adds the controlled-impedance note. Filled from the board's stackup (Impedance controlled)."
+cite = "IPC-6012F 3.10.5 (impedance testing); GSFC-STD-8001 6.3.4.7"
+
+[[option]]
+id = "impedance_ref"
+label = "Where the impedance targets are given"
+tab = "other"
+type = "text"
+default = "THE IMPEDANCE TABLE (TBD)"
+help = "Where the drawing gives the controlled-impedance nets, their targets and tolerances; printed after PER in the impedance note."
+suggest = [
+  { value = "THE IMPEDANCE TABLE (TBD)", label = "The impedance table (sheet to be decided)" },
+  { value = "THE IMPEDANCE TABLE (SHEET 2)", label = "The impedance table on sheet 2" },
+]
+cite = "GSFC-STD-8001 6.3.4.7"

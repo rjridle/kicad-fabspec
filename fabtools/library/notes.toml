@@ -1,0 +1,633 @@
+# fabtools/library/notes.toml -- the fab-note catalogue for a rigid printed board.
+#
+# Fields, order and what is printed: LIBRARY.md in the plugin folder.
+# Notes with the same `order` under the same parent are alternatives: their `when`
+# conditions exclude each other, so one of them is shown.
+# `inline_when`: when true, the note's shown children are run on after its own text on one line,
+# and get no labels of their own.  `title` names the note on the Notes page; `elements` are the
+# drawing elements (elements.toml) its text refers to.
+# Cites give standard and section only; no standard text is copied here.
+
+# -------------------------------------------------------------- 1. qualification
+[[note]]
+id = "qualification"
+title = "Performance specification (IPC-6012 class and type)"
+kind = "note"
+order = 10
+group = "standards"
+when = "qual_class not in ('3A', 'none')"
+text = "FABRICATED PRINTED WIRING BOARD IN ACCORDANCE WITH IPC-6012{v:qual_rev}, CLASS {v:qual_class}, TYPE {v:ipc_type}."
+cite = "IPC-6012F 1.3.1 (class), 1.3.2 (type)"
+
+[[note]]
+id = "qualification_space"
+title = "Performance specification, with the space addendum"
+kind = "note"
+order = 10
+group = "standards"
+when = "qual_class == '3A'"
+text = "FABRICATED PRINTED WIRING BOARD IN ACCORDANCE WITH IPC-6012{v:qual_rev}, CLASS {v:qual_class}, TYPE {v:ipc_type}, WITH IPC-6012{v:qual_rev}S SPACE AND MILITARY AVIONICS APPLICATIONS ADDENDUM."
+cite = "IPC-6012F 1.3.1.2, 1.3.2; IPC-6012FS; GSFC-STD-8001 6.3.3"
+
+[[note]]
+id = "qualification_general"
+title = "Fabrication to the vendor's standard practice"
+kind = "note"
+order = 10
+group = "standards"
+when = "qual_class == 'none'"
+text = "FABRICATE THIS PRINTED BOARD TO THE VENDOR'S STANDARD COMMERCIAL PRACTICE, EXCEPT WHERE THIS DRAWING SPECIFIES OTHERWISE."
+cite = "No performance specification invoked (IPC-6012F 1.3: the class is the user's choice)"
+
+[[note]]
+id = "acceptability"
+title = "Visual acceptability (IPC-A-600)"
+kind = "note"
+order = 15
+group = "standards"
+when = "acceptability != 'none'"
+text = "VISUAL ACCEPTABILITY: {v:acceptability}, CLASS {v:design_class}. WHERE IT DIFFERS FROM IPC-6012{v:qual_rev}, IPC-6012{v:qual_rev} GOVERNS."
+cite = "IPC-6012F 1.2.1"
+
+# -------------------------------------------------------------- 2. material
+[[note]]
+id = "material"
+title = "Material specification"
+kind = "note"
+order = 20
+group = "materials"
+inline_when = "material_layout == 'inline'"
+text = "MATERIAL SPECIFICATION:"
+cite = "IPC-6012F 3.2.1; IPC-4101"
+
+[[note]]
+id = "material_core"
+title = "Core material and slash sheet"
+parent = "material"
+kind = "item"
+order = 1
+group = "materials"
+when = "laminate_sheet != 'none'"
+text = "{v:base_material} CORE IAW {v:laminate_sheet}."
+cite = "IPC-6012F 3.2.1; IPC-4101 (slash sheet)"
+
+[[note]]
+id = "material_prepreg"
+title = "Prepreg material and slash sheet"
+parent = "material"
+kind = "item"
+order = 2
+group = "materials"
+when = "laminate_sheet != 'none'"
+text = "{v:base_material} PREPREG IAW {v:laminate_sheet}."
+cite = "IPC-6012F 3.2.1; IPC-4101 (slash sheet)"
+
+[[note]]
+id = "material_general"
+title = "Core and prepreg, minimum Tg"
+parent = "material"
+kind = "item"
+order = 1
+group = "materials"
+when = "laminate_sheet == 'none'"
+text = "{v:base_material} CORE AND PREPREG, GLASS TRANSITION TEMPERATURE (TG) {v:laminate_tg} °C MINIMUM."
+cite = "IPC-4101 (Tg as the material's key grade property; no slash sheet named)"
+
+# -------------------------------------------------------------- 3. thickness
+[[note]]
+id = "thickness"
+title = "Finished board thickness"
+kind = "note"
+order = 30
+group = "materials"
+when = "thickness_tol == 0"
+text = "FINISHED BOARD THICKNESS SHALL BE {v:thickness}{v:thickness_unit}."
+cite = "IPC-2221B (board thickness on the drawing); IPC-6012F 3.4"
+
+[[note]]
+id = "thickness_toleranced"
+title = "Finished board thickness, toleranced"
+kind = "note"
+order = 30
+group = "materials"
+when = "thickness_tol != 0"
+text = "FINISHED BOARD THICKNESS SHALL BE {v:thickness}{v:thickness_unit} ±{v:thickness_tol}%."
+cite = "IPC-2221B (board thickness on the drawing); IPC-6012F 3.4"
+
+# -------------------------------------------------------------- 4. hole plating
+[[note]]
+id = "hole_plating"
+title = "Plated hole copper"
+kind = "note"
+order = 40
+group = "holes"
+when = "qual_class not in ('3A', 'none')"
+text = "COPPER PLATING FOR THROUGH-HOLES SHALL MEET OR EXCEED IPC-6012{v:qual_rev} CLASS {v:qual_class} REQUIREMENTS."
+cite = "IPC-6012F 3.6.2.11 (hole copper plating)"
+
+[[note]]
+id = "hole_plating_space"
+title = "Plated hole copper, with the space addendum"
+kind = "note"
+order = 40
+group = "holes"
+when = "qual_class == '3A'"
+text = "COPPER PLATING FOR THROUGH-HOLES SHALL MEET OR EXCEED IPC-6012{v:qual_rev} WITH IPC-6012{v:qual_rev}S CLASS {v:qual_class} REQUIREMENTS."
+cite = "IPC-6012F 3.6.2.11; IPC-6012FS (hole copper plating)"
+
+# -------------------------------------------------------------- 5.-8. mask, legend, finish
+[[note]]
+id = "solder_mask"
+title = "Solder mask"
+kind = "note"
+order = 50
+group = "materials"
+text = "APPLY {v:mask_class} TO {v:mask_sides}."
+cite = "IPC-6012F 3.2.8, 3.7; IPC-SM-840E"
+
+[[note]]
+id = "legend"
+title = "Legend (silkscreen) ink"
+kind = "note"
+order = 60
+group = "materials"
+when = "legend_colour != 'none'"
+text = "SILKSCREEN USING NON-CONDUCTIVE {v:legend_colour} EPOXY INK."
+cite = "IPC-6012F 3.2.10, 3.3.5.2; GSFC-STD-8001 6.3.4.1"
+
+[[note]]
+id = "mask_off_lands"
+title = "No mask or legend on lands"
+kind = "note"
+order = 70
+group = "materials"
+text = "SOLDER MASK OR SILKSCREEN SHOULD NOT BE APPLIED TO ANY LAND AREAS."
+cite = "IPC-6012F 3.7.1 (solder mask coverage)"
+
+[[note]]
+id = "finish"
+title = "Surface finish"
+kind = "note"
+order = 80
+group = "materials"
+text = "ALL EXPOSED COPPER SHALL BE {v:finish}{v:finish_spec}."
+cite = "IPC-6012F 3.2.7, Table 3-3"
+
+# -------------------------------------------------------------- 9. outgassing
+[[note]]
+id = "outgassing"
+title = "Low outgassing"
+kind = "note"
+order = 90
+group = "materials"
+when = "outgassing != 'none'"
+text = "ALL MATERIALS IN THE FABRICATION OF THIS BOARD SHALL MEET THE NASA LOW OUTGASSING REQUIREMENTS: {v:outgassing}."
+cite = "GSFC-STD-8001 5.4.1; ASTM E595; IPC-6012F 3.10.1"
+
+# -------------------------------------------------------------- 10. drafting and design
+[[note]]
+id = "drafting_design"
+title = "Drafting and design standards"
+kind = "note"
+order = 100
+group = "standards"
+when = "drafting != 'none' and design_class != 'none'"
+text = "DRAFTING: {v:drafting}. DESIGN: IPC-2221, CLASS {v:design_class}; IPC-2222, TYPE {v:ipc_type}."
+cite = "GSFC-STD-8001 5.1.1 (IPC-2221 and IPC-2222); IPC-6012F 1.3.2"
+
+[[note]]
+id = "drafting_only"
+title = "Drafting standard"
+kind = "note"
+order = 100
+group = "standards"
+when = "drafting != 'none' and design_class == 'none'"
+text = "DRAFTING: {v:drafting}."
+cite = "GSFC-STD-8001 5.3.1 (drawing notes baseline)"
+
+[[note]]
+id = "design_only"
+title = "Design standards"
+kind = "note"
+order = 100
+group = "standards"
+when = "drafting == 'none' and design_class != 'none'"
+text = "DESIGN: IPC-2221, CLASS {v:design_class}; IPC-2222, TYPE {v:ipc_type}."
+cite = "GSFC-STD-8001 5.1.1 (IPC-2221 and IPC-2222); IPC-6012F 1.3.2"
+
+# -------------------------------------------------------------- 11. board summary
+[[note]]
+id = "board_summary"
+title = "Board build summary"
+kind = "note"
+order = 110
+group = "materials"
+when = "layers > 2 and copper_inner_oz == copper_outer_oz"
+text = "FABRICATE THE BOARD SPECIFIED AS: {v:layers} LAYERS, {v:copper_outer_oz} OZ INNER/OUTER COPPER WEIGHT, {v:mask_colour} SOLDER MASK ({v:mask_product}MEETING NOTE {note:solder_mask}). BASE MATERIAL PER NOTE {note:material}, FINISH PER NOTE {note:finish}."
+cite = "IPC-6012F 1.3.3 (selection for procurement)"
+
+[[note]]
+id = "board_summary_mixed"
+title = "Board build summary, mixed copper weights"
+kind = "note"
+order = 110
+group = "materials"
+when = "layers > 2 and copper_inner_oz != copper_outer_oz"
+text = "FABRICATE THE BOARD SPECIFIED AS: {v:layers} LAYERS, {v:copper_outer_oz} OZ OUTER AND {v:copper_inner_oz} OZ INNER COPPER WEIGHT, {v:mask_colour} SOLDER MASK ({v:mask_product}MEETING NOTE {note:solder_mask}). BASE MATERIAL PER NOTE {note:material}, FINISH PER NOTE {note:finish}."
+cite = "IPC-6012F 1.3.3 (selection for procurement)"
+
+[[note]]
+id = "board_summary_2l"
+title = "Board build summary, one or two layers"
+kind = "note"
+order = 110
+group = "materials"
+when = "layers <= 2"
+text = "FABRICATE THE BOARD SPECIFIED AS: {v:layers} LAYERS, {v:copper_outer_oz} OZ COPPER WEIGHT, {v:mask_colour} SOLDER MASK ({v:mask_product}MEETING NOTE {note:solder_mask}). BASE MATERIAL PER NOTE {note:material}, FINISH PER NOTE {note:finish}."
+cite = "IPC-6012F 1.3.3 (selection for procurement)"
+
+# -------------------------------------------------------------- 12. drilling and vias
+[[note]]
+id = "drill"
+title = "Drilling"
+kind = "note"
+order = 120
+group = "holes"
+text = "DRILL THE BOARD USING DRILL FILES SPECIFIED/INCLUDED WITH GERBER FILES."
+cite = "IPC-6012F 3.4.1; GSFC-STD-8001 5.3.1"
+
+[[note]]
+id = "vias_open"
+title = "Vias open (no protection)"
+parent = "drill"
+kind = "sub"
+order = 1
+group = "vias"
+when = "via_protection == 'open'"
+text = "VIAS: OPEN, NO IPC-4761 PROTECTION OF ANY TYPE (NO FILL, PLUG, CAP, TENT OR COVER; MASK CLEARED AT EVERY VIA). EVERY VIA HOLE SHALL REMAIN OPEN AFTER THE NOTE {note:finish} FINISH (NOT SOLDER-BRIDGED OR PLUGGED)."
+cite = "IPC-4761; IPC-6012F 3.2.13"
+
+[[note]]
+id = "vias_protected"
+title = "Via protection (IPC-4761 type)"
+parent = "drill"
+kind = "sub"
+order = 1
+group = "vias"
+when = "via_protection not in ('open', 'mask_over')"
+text = "VIAS: IPC-4761 {v:via_protection}."
+cite = "IPC-4761; IPC-6012F 3.2.13"
+
+[[note]]
+id = "vias_mask"
+title = "Vias covered by solder mask"
+parent = "drill"
+kind = "sub"
+order = 1
+group = "vias"
+when = "via_protection == 'mask_over'"
+text = "VIAS: {v:via_protection}."
+cite = "IPC-6012F 3.2.13 (via protection per the procurement documentation)"
+
+[[note]]
+id = "via_fill"
+title = "Via fill material (IPC-6012)"
+parent = "drill"
+kind = "sub"
+order = 2
+group = "vias"
+when = "via_protection in ('v', 'vi', 'vii') and qual_class != 'none'"
+text = "VIA FILL MATERIAL: {v:via_fill}, MEETING IPC-6012{v:qual_rev} MATERIAL FILL REQUIREMENTS."
+cite = "IPC-6012F 3.2.11, 3.6.2.19"
+
+[[note]]
+id = "via_fill_general"
+title = "Via fill material"
+parent = "drill"
+kind = "sub"
+order = 2
+group = "vias"
+when = "via_protection in ('v', 'vi', 'vii') and qual_class == 'none'"
+text = "VIA FILL MATERIAL: {v:via_fill}."
+cite = "IPC-4761 Types V-VII (fill material)"
+
+[[note]]
+id = "via_cap"
+title = "Via cap plating (IPC-6012)"
+parent = "drill"
+kind = "sub"
+order = 3
+group = "vias"
+when = "via_protection == 'vii' and qual_class != 'none'"
+text = "FILLED VIAS SHALL BE CAP PLATED, MEETING IPC-6012{v:qual_rev} CAP PLATING AND COPPER CAP THICKNESS REQUIREMENTS."
+cite = "IPC-6012F 3.5.4.8, 3.6.2.11.2"
+
+[[note]]
+id = "via_cap_general"
+title = "Via cap plating"
+parent = "drill"
+kind = "sub"
+order = 3
+group = "vias"
+when = "via_protection == 'vii' and qual_class == 'none'"
+text = "FILLED VIAS SHALL BE CAP PLATED WITH COPPER OVER THE FILL."
+cite = "IPC-4761 Type VII (filled and capped)"
+
+# -------------------------------------------------------------- 13. data
+[[note]]
+id = "data"
+title = "Design data and dimensions"
+kind = "note"
+order = 130
+group = "standards"
+elements = ["ddt"]
+text = "THIS PRINTED WIRING BOARD SHALL BE CREATED FROM THE DATA DERIVED FROM {v:data_sources} LISTED IN THE DESIGN DATA TABLE (SHEET {v:data_table_sheet}). ALL LAYERS ARE VIEWED FROM THE PRIMARY SIDE. ALL DIMENSIONS ARE BASIC.{v:dim_units}"
+cite = "GSFC-STD-8001 5.3.1; ASME Y14.5 (basic dimensions)"
+
+[[note]]
+id = "precedence_files"
+title = "Data precedence: the data files govern"
+parent = "data"
+kind = "sub"
+order = 1
+group = "standards"
+when = "data_precedence == 'data_files'"
+elements = ["ddt"]
+text = "DATA PRECEDENCE: THE GERBER AND EXCELLON FILES IN THE DESIGN DATA TABLE (SHEET {v:data_table_sheet}) DEFINE THE CONDUCTOR PATTERNS, SOLDER MASK, LEGEND, BOARD OUTLINE AND HOLE SIZES AND LOCATIONS. WHERE THIS DRAWING DISAGREES WITH THEM ON THESE FEATURES, THE DATA FILES GOVERN; REPORT ANY DISAGREEMENT TO THE PROCURING AGENT. THE NOTES GOVERN MATERIALS, FINISHES, TOLERANCES AND PROCESSES."
+cite = "GSFC-STD-8001 6.3.2, 2.4"
+
+[[note]]
+id = "precedence_ask"
+title = "Data precedence: the vendor asks"
+parent = "data"
+kind = "sub"
+order = 1
+group = "standards"
+when = "data_precedence == 'ask'"
+elements = ["ddt"]
+text = "DATA PRECEDENCE: WHERE THIS DRAWING AND THE DATA FILES IN THE DESIGN DATA TABLE (SHEET {v:data_table_sheet}) DISAGREE, THE VENDOR SHALL OBTAIN VERIFICATION FROM THE PROCURING AGENT BEFORE FABRICATION."
+cite = "GSFC-STD-8001 6.3.2"
+
+# -------------------------------------------------------------- 14. thickness measurement
+[[note]]
+id = "thickness_measure"
+title = "Where thickness is measured"
+kind = "note"
+order = 140
+group = "materials"
+text = "BOARD THICKNESS SHALL BE MEASURED {v:thickness_measured}."
+cite = "IPC-2221B (state where thickness is measured)"
+
+# -------------------------------------------------------------- 15. allowances
+[[note]]
+id = "allowances"
+title = "Fabrication allowances"
+kind = "note"
+order = 150
+group = "holes"
+text = "FABRICATION ALLOWANCES:"
+cite = "IPC-6012F 3.5.1, 3.5.2, 3.6.2.18"
+
+[[note]]
+id = "allow_width"
+title = "Trace width tolerance"
+parent = "allowances"
+kind = "sub"
+order = 1
+group = "holes"
+text = "THE FINISHED TRACE WIDTH TOLERANCE SHALL BE ±{v:trace_width_tol}% FROM THE SUPPLIED GERBER DATA."
+cite = "IPC-6012F 3.5.1"
+
+[[note]]
+id = "allow_spacing"
+title = "Trace spacing tolerance"
+parent = "allowances"
+kind = "sub"
+order = 2
+group = "holes"
+text = "THE FINISHED TRACE SPACING TOLERANCE SHALL BE ±{v:trace_space_tol}% FROM THE SUPPLIED GERBER DATA."
+cite = "IPC-6012F 3.5.2"
+
+[[note]]
+id = "allow_land_hole"
+title = "Land/hole fabrication allowance"
+parent = "allowances"
+kind = "sub"
+order = 3
+group = "holes"
+text = "THE MINIMUM LAND/HOLE FABRICATION ALLOWANCE IS {v:land_hole_allowance}."
+cite = "IPC-2221B (land size formula, fabrication allowance); MIL-STD-275E 4.3.2; IPC-6012F 3.4.2"
+
+[[note]]
+id = "allow_dielectric"
+title = "Dielectric thickness tolerance"
+parent = "allowances"
+kind = "sub"
+order = 4
+group = "holes"
+text = "FINAL DIELECTRIC LAYER THICKNESS TOLERANCE: ±{v:dielectric_tol}%."
+cite = "IPC-6012F 3.6.2.18"
+
+# -------------------------------------------------------------- 16. foils and ink
+[[note]]
+id = "foils_ink"
+title = "Copper foils and marking ink"
+kind = "note"
+order = 160
+group = "materials"
+when = "copper_foil != '' and marking_ink != '' and legend_colour != 'none'"
+text = "COPPER FOILS: {v:copper_foil}. MARKING INK: {v:marking_ink} (NOTE {note:legend})."
+cite = "IPC-6012F 3.2.4, 3.2.10; A-A-56032"
+
+[[note]]
+id = "foils"
+title = "Copper foils"
+kind = "note"
+order = 160
+group = "materials"
+when = "copper_foil != '' and (marking_ink == '' or legend_colour == 'none')"
+text = "COPPER FOILS: {v:copper_foil}."
+cite = "IPC-6012F 3.2.4"
+
+[[note]]
+id = "ink"
+title = "Marking ink"
+kind = "note"
+order = 160
+group = "materials"
+when = "copper_foil == '' and marking_ink != '' and legend_colour != 'none'"
+text = "MARKING INK: {v:marking_ink} (NOTE {note:legend})."
+cite = "IPC-6012F 3.2.10; A-A-56032"
+
+# -------------------------------------------------------------- 17. datums and tolerances
+[[note]]
+id = "datums"
+title = "Datums and tolerances"
+kind = "note"
+order = 170
+group = "datums"
+text = "DATUMS AND TOLERANCES:"
+cite = "ASME Y14.5"
+
+[[note]]
+id = "datum_frame"
+title = "Datums A, B and C"
+parent = "datums"
+kind = "sub"
+order = 1
+group = "datums"
+elements = ["datums"]
+text = "DATUM A IS THE PRIMARY-SIDE SURFACE. {v:datum_bc}"
+cite = "ASME Y14.5 (datum reference frame)"
+
+[[note]]
+id = "datum_basic"
+title = "Basic dimensions (profile, hole and position notes)"
+parent = "datums"
+kind = "sub"
+order = 2
+group = "datums"
+when = "basic_tol_notes == 'all'"
+elements = ["datums", "fcf"]
+text = "UNTOLERANCED DIMENSIONS THAT LOCATE HOLES AND CONDUCTOR FEATURES OR DEFINE THE BOARD PROFILE ARE BASIC; THEIR TOLERANCES ARE THE FEATURE CONTROL FRAMES AND NOTES {note:datum_profile} TO {note:datum_position}. DIMENSIONS IN ( ) ARE REFERENCE. THE TITLE-BLOCK TOLERANCES DO NOT APPLY."
+cite = "ASME Y14.5 (basic and reference dimensions)"
+
+[[note]]
+id = "datum_basic_pos"
+title = "Basic dimensions (position note)"
+parent = "datums"
+kind = "sub"
+order = 2
+group = "datums"
+when = "basic_tol_notes == 'position'"
+elements = ["datums", "fcf"]
+text = "UNTOLERANCED DIMENSIONS THAT LOCATE HOLES AND CONDUCTOR FEATURES OR DEFINE THE BOARD PROFILE ARE BASIC; THEIR TOLERANCES ARE THE FEATURE CONTROL FRAMES AND NOTE {note:datum_position}. DIMENSIONS IN ( ) ARE REFERENCE. THE TITLE-BLOCK TOLERANCES DO NOT APPLY."
+cite = "ASME Y14.5 (basic and reference dimensions)"
+
+[[note]]
+id = "datum_profile"
+title = "Board profile tolerance"
+parent = "datums"
+kind = "sub"
+order = 3
+group = "datums"
+elements = ["datums"]
+text = "BOARD PROFILE: PROFILE TOLERANCE {v:profile_tol} RELATIVE TO DATUMS A, B, C (SHEET 1), I.E. ±{v:profile_tol_half}."
+cite = "ASME Y14.5 (profile of a surface); IPC-6012F 3.4"
+
+[[note]]
+id = "datum_holes_table"
+title = "Hole sizes, tolerances in the drill table"
+parent = "datums"
+kind = "sub"
+order = 4
+group = "datums"
+when = "hole_tol_style == 'table'"
+elements = ["drill_table"]
+text = "HOLE SIZES: FINISHED SIZES AND TOLERANCES PER THE DRILL TABLE (SHEET 1). VIAS ({v:via_tags}) ARE SPECIFIED BY DRILL SIZE ONLY, NOT CONTROLLED."
+cite = "IPC-6012F 3.4.1"
+
+[[note]]
+id = "datum_holes_note"
+title = "Hole sizes, tolerances in the note"
+parent = "datums"
+kind = "sub"
+order = 4
+group = "datums"
+when = "hole_tol_style == 'note'"
+elements = ["drill_table"]
+text = "HOLE SIZES: PER THE DRILL TABLE (SHEET 1). FINISHED HOLE SIZE TOLERANCE: PLATED ±{v:pth_tol}; NON-PLATED ±{v:npth_tol}; VIAS ({v:via_tags}) NOT CONTROLLED, DRILL SIZE ONLY."
+cite = "IPC-6012F 3.4.1"
+
+[[note]]
+id = "datum_position"
+title = "Position tolerance"
+parent = "datums"
+kind = "sub"
+order = 5
+group = "datums"
+elements = ["datums"]
+text = "POSITION: EVERY HOLE AND THE CONDUCTOR PATTERN LIE WITHIN Ø{v:position_tol} OF TRUE POSITION RELATIVE TO DATUMS A, B, C."
+cite = "ASME Y14.5 (position); IPC-6012F 3.4.1 (hole pattern accuracy)"
+
+# -------------------------------------------------------------- 18. edges
+[[note]]
+id = "edges"
+title = "Board edges (routed, no scoring or tabs)"
+kind = "note"
+order = 180
+group = "other"
+text = "BOARD EDGES: {v:routed_features} SHALL BE ROUTED (CNC PROFILED). V-SCORING, JUMP SCORING AND PERFORATED (MOUSE-BITE) BREAKAWAY TABS ARE NOT PERMITTED. IF A PANEL IS USED, HOLD THE BOARDS WITH ROUTED TABS AND REMOVE ALL TAB RESIDUE FLUSH WITH THE OUTLINE, WITHIN ITS TOLERANCE. EDGES SHALL BE SMOOTH AND FREE OF BURRS, NICKS, DELAMINATION AND HALOING."
+cite = "IPC-6012F 3.3.1 (edges)"
+
+# -------------------------------------------------------------- after 18: optional
+[[note]]
+id = "marking_basic"
+title = "Marking: revision, serial number, date code"
+kind = "note"
+order = 190
+group = "other"
+when = "marking == 'basic'"
+text = "MARKING: MARK THE REVISION LEVEL, BY RUBBER STAMP OR STENCIL, WHERE INDICATED. MARK THE MANUFACTURER'S SERIAL NUMBER AND DATE CODE IN A CONVENIENT LOCATION."
+cite = "IPC-6012F 3.3.5"
+
+[[note]]
+id = "marking_space"
+title = "Marking: GSFC epoxy ink, no labels"
+kind = "note"
+order = 190
+group = "other"
+when = "marking == 'space'"
+text = "MARKING: MARK THE PART NUMBER, REVISION LEVEL, SERIAL NUMBER AND DATE CODE WHERE INDICATED, BY STENCIL OR RUBBER STAMP, IN NON-CONDUCTIVE WHITE EPOXY INK WITH TML NOT OVER 1.0% AND CVCM NOT OVER 0.1%. NO ADHESIVE LABELS."
+cite = "GSFC-STD-8001 6.3.4.1; IPC-6012F 3.3.5.2"
+
+[[note]]
+id = "coupons"
+title = "Test coupons (GSFC set)"
+kind = "note"
+order = 200
+group = "other"
+when = "coupons == 'gsfc'"
+text = "COUPONS: THE VENDOR SHALL ADD COUPONS IAW IPC-2221 AND PROVIDE, PER PANEL (MULTILAYER) OR PER LOT DATE CODE (DOUBLE-SIDED), AT LEAST ONE A AND ONE B COUPON, TWO A/B COUPONS OR TWO AB/R COUPONS, PLUS ONE B OR A/B COUPON FOR EACH BLIND, BURIED OR MICROVIA STRUCTURE, FOR UNSTRESSED AND THERMALLY STRESSED EVALUATION BY GSFC OR A GSFC-APPROVED LABORATORY. COUPON TRACEABILITY MARKINGS SHALL INCLUDE THE PART NUMBER, REVISION LEVEL AND SERIAL NUMBER, THE VENDOR'S CAGE CODE AND THE DATE OF MANUFACTURE."
+cite = "GSFC-STD-8001 5.1.2, 6.2.3; IPC-2221B (coupons)"
+
+[[note]]
+id = "coupons_finish"
+title = "Finish coupon (ENIG or ENEPIG)"
+parent = "coupons"
+kind = "sub"
+order = 1
+group = "other"
+when = "finish in ('enig', 'enepig')"
+text = "FOR THE NOTE {note:finish} FINISH, ALSO PROVIDE ONE C, M (PREFERRED) OR P COUPON."
+cite = "GSFC-STD-8001 6.2.6"
+
+[[note]]
+id = "serialize"
+title = "Serializing and packaging"
+kind = "note"
+order = 210
+group = "other"
+when = "serialize"
+text = "SERIALIZING: THE BOARDS SHALL BE INDIVIDUALLY PACKAGED, EACH IDENTIFIED WITH THE PART NUMBER, REVISION LEVEL AND SERIAL NUMBER AS WELL AS THE VENDOR'S CAGE CODE AND DATE OF MANUFACTURE."
+cite = "IPC-6012F 3.3.5; GSFC heritage drawing note"
+
+[[note]]
+id = "impedance"
+title = "Controlled impedance (IPC-6012 test)"
+kind = "note"
+order = 220
+group = "other"
+when = "impedance and qual_class != 'none'"
+text = "IMPEDANCE: CONTROLLED-IMPEDANCE NETS, TARGET VALUES AND TOLERANCES ARE PER {v:impedance_ref}. WITH PROCURING-AGENT APPROVAL THE VENDOR MAY ADJUST TRACE WIDTHS AND DIELECTRIC THICKNESSES TO MEET THEM. TEST IMPEDANCE ON COUPONS IAW IPC-6012{v:qual_rev} AND REPORT THE RESULTS."
+cite = "IPC-6012F 3.10.5; GSFC-STD-8001 6.3.4.7"
+
+[[note]]
+id = "impedance_general"
+title = "Controlled impedance"
+kind = "note"
+order = 220
+group = "other"
+when = "impedance and qual_class == 'none'"
+text = "IMPEDANCE: CONTROLLED-IMPEDANCE NETS, TARGET VALUES AND TOLERANCES ARE PER {v:impedance_ref}. WITH PROCURING-AGENT APPROVAL THE VENDOR MAY ADJUST TRACE WIDTHS AND DIELECTRIC THICKNESSES TO MEET THEM. TEST IMPEDANCE ON COUPONS AND REPORT THE RESULTS."
+cite = "GSFC-STD-8001 6.3.4.7 (wording without the IPC-6012 test reference)"

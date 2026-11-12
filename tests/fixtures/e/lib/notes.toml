@@ -1,0 +1,102 @@
+[[note]]
+id = "qualification"
+kind = "note"
+order = 10
+group = "standards"
+text = "BOARD IN ACCORDANCE WITH CLASS {v:qual_class}."
+
+[[note]]
+id = "material"
+kind = "note"
+order = 20
+group = "materials"
+text = "MATERIAL SPECIFICATION:"
+inline_when = "material_layout == 'inline'"
+
+  [[note]]
+  id = "mat_core"
+  parent = "material"
+  kind = "item"
+  order = 1
+  group = "materials"
+  text = "{v:base_material} CORE."
+
+  [[note]]
+  id = "mat_prepreg"
+  parent = "material"
+  kind = "item"
+  order = 2
+  group = "materials"
+  text = "{v:base_material} PREPREG."
+
+[[note]]
+id = "thickness"
+kind = "note"
+order = 30
+group = "materials"
+when = "not thick_tol"
+text = "FINISHED THICKNESS {v:thickness}{dblquote}."
+
+[[note]]
+id = "thickness_toleranced"
+kind = "note"
+order = 30
+group = "materials"
+when = "thick_tol"
+text = "FINISHED THICKNESS {v:thickness}{dblquote} PLUS OR MINUS 10 PERCENT."
+
+[[note]]
+id = "finish"
+kind = "note"
+order = 40
+group = "materials"
+text = "ALL EXPOSED COPPER PLATED WITH {v:finish}. {unknown} {slash}"
+
+  [[note]]
+  id = "enig_thickness"
+  parent = "finish"
+  kind = "sub"
+  order = 1
+  group = "materials"
+  default = false
+  text = "ENIG GOLD 2-4 MICROINCHES (SEE NOTE {note:finish})."
+
+  [[note]]
+  id = "finish_sub2"
+  parent = "finish"
+  kind = "sub"
+  order = 2
+  group = "materials"
+  text = "SECOND SUB-NOTE OF {note:finish}."
+
+[[note]]
+id = "outgassing"
+kind = "note"
+order = 50
+group = "standards"
+when = "outgassing"
+text = "OUTGASSING TML 1.0%."
+
+[[note]]
+id = "class3"
+kind = "note"
+order = 60
+group = "standards"
+when = "qual_class in ('3', '3A')"
+text = "CLASS 3 ONLY; FINISH PER NOTE {note:finish}, THICKNESS PER NOTE {note:thickness}."
+
+[[note]]
+id = "coupons"
+kind = "note"
+order = 70
+group = "other"
+text = "COUPONS: {v:marking_ink} INK."
+
+[[note]]
+id = "datum_note"
+kind = "note"
+order = 80
+group = "other"
+elements = ["datums"]
+default = false
+text = "DATUMS ARE AS SHOWN."

@@ -1,0 +1,10 @@
+id = "space"
+name = "Space class (test)"
+description = "test preset"
+required = ["qual_class", "base_material"]
+notes_off = ["coupons"]
+[values]
+qual_class = "3A"
+base_material = "polyimide"
+finish = "enig"
+laminate_sheet = "41"

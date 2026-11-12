@@ -1,0 +1,5 @@
+# [assembly] config for the tests: shows every optional note
+[assembly]
+high_z_parts = ["TESTAMP"]
+high_z_note = "High-impedance input ({refs}): keep the input area clean and dry."
+workmanship = "Workmanship target: Class 3."

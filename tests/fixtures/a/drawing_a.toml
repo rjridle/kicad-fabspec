@@ -1,0 +1,265 @@
+# Fixture A: every item type; sheet 2 mirrored (the default view); sheet1b columns.
+checks = ["R_HOLE > 1", "len(vias) == 3"]
+
+[page]
+paper = "B"
+
+[title_block]
+title = "FIXTURE BOARD A"
+company = "TEST CO"
+comment1 = "ROUND, FOUR LAYER"
+date = "2026-01-02"
+rev = "A"
+comment2 = "TEST-0001"
+comment3 = "2026-01-02"
+comment4 = "CLASS 3"
+comment5 = "board_crlf.kicad_pcb"
+
+[style]
+TXT = 1.6
+
+[geometry]
+R_HOLE = "fp('H1').pads[0].drill / 2"
+OD = "edge_bbox[2] - edge_bbox[0]"
+C = "centre"
+HOLE = "fp('H1').pads[0].pos"
+J1P = "fp('J1').pads[0].pos"
+FRAME = "P(60, 60)"
+
+[notes]
+text = """
+1.|NOTE NUMBER 1. THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AND KEEPS RUNNING PAST THE FENCE WHILE THE BOARD IS FABRICATED PER THE DRAWING.
+2.|NOTE NUMBER 2. THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AND KEEPS RUNNING PAST THE FENCE WHILE THE BOARD IS FABRICATED PER THE DRAWING.
+3.|NOTE NUMBER 3. THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AND KEEPS RUNNING PAST THE FENCE WHILE THE BOARD IS FABRICATED PER THE DRAWING.
+3.1.|SUB-NOTE 3.1 SHORT TEXT.
+3.2.|SUB-NOTE 3.2 A LONGER SUB-NOTE THAT WRAPS ONTO A SECOND LINE BECAUSE IT HAS MORE WORDS THAN FIT.
+a.|LIST ITEM A OF 3
+b.|LIST ITEM B OF 3
+4.|NOTE NUMBER 4. THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AND KEEPS RUNNING PAST THE FENCE WHILE THE BOARD IS FABRICATED PER THE DRAWING.
+5.|NOTE NUMBER 5. THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AND KEEPS RUNNING PAST THE FENCE WHILE THE BOARD IS FABRICATED PER THE DRAWING.
+6.|NOTE NUMBER 6. THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AND KEEPS RUNNING PAST THE FENCE WHILE THE BOARD IS FABRICATED PER THE DRAWING.
+6.1.|SUB-NOTE 6.1 SHORT TEXT.
+6.2.|SUB-NOTE 6.2 A LONGER SUB-NOTE THAT WRAPS ONTO A SECOND LINE BECAUSE IT HAS MORE WORDS THAN FIT.
+a.|LIST ITEM A OF 6
+b.|LIST ITEM B OF 6
+7.|NOTE NUMBER 7. THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AND KEEPS RUNNING PAST THE FENCE WHILE THE BOARD IS FABRICATED PER THE DRAWING.
+8.|NOTE NUMBER 8. THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AND KEEPS RUNNING PAST THE FENCE WHILE THE BOARD IS FABRICATED PER THE DRAWING.
+9.|NOTE NUMBER 9. THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AND KEEPS RUNNING PAST THE FENCE WHILE THE BOARD IS FABRICATED PER THE DRAWING.
+9.1.|SUB-NOTE 9.1 SHORT TEXT.
+9.2.|SUB-NOTE 9.2 A LONGER SUB-NOTE THAT WRAPS ONTO A SECOND LINE BECAUSE IT HAS MORE WORDS THAN FIT.
+a.|LIST ITEM A OF 9
+b.|LIST ITEM B OF 9
+10.|NOTE NUMBER 10. THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AND KEEPS RUNNING PAST THE FENCE WHILE THE BOARD IS FABRICATED PER THE DRAWING.
+11.|NOTE NUMBER 11. THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AND KEEPS RUNNING PAST THE FENCE WHILE THE BOARD IS FABRICATED PER THE DRAWING.
+12.|NOTE NUMBER 12. THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AND KEEPS RUNNING PAST THE FENCE WHILE THE BOARD IS FABRICATED PER THE DRAWING.
+12.1.|SUB-NOTE 12.1 SHORT TEXT.
+12.2.|SUB-NOTE 12.2 A LONGER SUB-NOTE THAT WRAPS ONTO A SECOND LINE BECAUSE IT HAS MORE WORDS THAN FIT.
+a.|LIST ITEM A OF 12
+b.|LIST ITEM B OF 12
+13.|NOTE NUMBER 13. THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AND KEEPS RUNNING PAST THE FENCE WHILE THE BOARD IS FABRICATED PER THE DRAWING.
+14.|NOTE NUMBER 14. THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AND KEEPS RUNNING PAST THE FENCE WHILE THE BOARD IS FABRICATED PER THE DRAWING.
+15.|NOTE NUMBER 15. THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AND KEEPS RUNNING PAST THE FENCE WHILE THE BOARD IS FABRICATED PER THE DRAWING.
+15.1.|SUB-NOTE 15.1 SHORT TEXT.
+15.2.|SUB-NOTE 15.2 A LONGER SUB-NOTE THAT WRAPS ONTO A SECOND LINE BECAUSE IT HAS MORE WORDS THAN FIT.
+a.|LIST ITEM A OF 15
+b.|LIST ITEM B OF 15
+16.|NOTE NUMBER 16. THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AND KEEPS RUNNING PAST THE FENCE WHILE THE BOARD IS FABRICATED PER THE DRAWING.
+"""
+sheet1 = { heading = "NOTES:", heading_at = [20, 20], at = [20, 26], width = 95, bottom = 140 }
+sheet1b = [{ at = [125, 26], width = 95, bottom = 140 }, { at = [230, 26], width = 95, bottom = 140 }]
+sheet2 = { heading = "NOTES (CONT.):", heading_at = [20, 20], at = [20, 26], width = 95 }
+
+[[sheet1]]
+type = "text"
+s = "PRIMARY SIDE   Ø{inch(OD)}   {OD:.2f} MM   {{BRACE}}"
+at = [250, 25]
+size = "view"
+just = "left"
+
+[[sheet1]]
+type = "text"
+s = "ROTATED TEXT"
+at = ["C.x + 30", "C.y"]
+size = 2.0
+just = "left top"
+rot = 90
+
+[[sheet1]]
+type = "text"
+s = "HEADING"
+at = [200, 40]
+size = "head"
+just = "right bottom"
+
+[[sheet1]]
+type = "line"
+a = ["C.x - 25", "C.y"]
+b = ["C.x + 25", "C.y"]
+dash = true
+
+[[sheet1]]
+type = "line"
+a = [10, 10]
+b = [20, 14]
+width = 0.5
+
+[[sheet1]]
+type = "circle"
+c = "C"
+r = "OD / 2 + 5"
+dash = true
+
+[[sheet1]]
+type = "circle"
+c = "HOLE"
+r = 3
+width = 0.35
+
+[[sheet1]]
+type = "leader"
+tip = "HOLE"
+knee = ["HOLE.x + 10", "HOLE.y - 15"]
+end = ["HOLE.x + 20", "HOLE.y - 15"]
+
+[[sheet1]]
+type = "leader"
+tip = "J1P"
+knee = ["J1P.x - 8", "J1P.y + 12"]
+arrow = false
+
+[[sheet1]]
+type = "callout"
+tip = "HOLE"
+knee = ["HOLE.x + 15", "HOLE.y + 15"]
+side = "right"
+text = ["{len(vias)} VIAS", "SECOND LINE Ø{inch(2 * R_HOLE)}"]
+
+[[sheet1]]
+type = "callout"
+tip = "J1P"
+knee = ["J1P.x - 15", "J1P.y + 15"]
+side = "left"
+text = "SINGLE LINE"
+
+[[sheet1]]
+type = "tag"
+text = "A"
+at = ["HOLE.x + 6", "HOLE.y + 6"]
+
+[[sheet1]]
+type = "fcf"
+at = [150, 200]
+symbol = "position"
+tol = ".010"
+datums = ["A", "B", "C"]
+
+[[sheet1]]
+type = "fcf"
+at = [150, 210]
+symbol = "profile"
+tol = ".010"
+datums = ["A"]
+dia = false
+
+[[sheet1]]
+type = "fcf"
+at = [150, 220]
+symbol = "position"
+tol = ".003"
+
+[[sheet1]]
+type = "datum"
+letter = "B"
+box = ["C.x", "C.y - 38"]
+tip = ["C.x", "C.y - 20"]
+base = "h"
+
+[[sheet1]]
+type = "datum"
+letter = "C"
+box = ["C.x + 38", "C.y"]
+tip = ["C.x + 20", "C.y"]
+base = "v"
+
+[[sheet1]]
+type = "vdim"
+x_feat = "C.x + 20"
+y0 = "C.y - 20"
+y1 = "C.y + 20"
+x_line = "C.x + 30"
+label = "{inch(OD)}"
+
+[[sheet1]]
+type = "vdim"
+x_feat = "C.x - 20"
+y0 = "C.y + 20"
+y1 = "C.y - 20"
+x_line = "C.x - 32"
+ext_from = "C.x - 22"
+label = "{OD:.1f}"
+
+[[sheet1]]
+type = "hdim"
+x0 = "C.x - 20"
+x1 = "C.x + 20"
+y_feat = "C.y + 20"
+y_line = "C.y + 30"
+label = "Ø{inch(OD)}"
+
+[[sheet1]]
+type = "table"
+at = [230, 160]
+title = "DRILL TABLE"
+cols = [["TAG", 14], ["QTY", 14], ["SIZE", 28]]
+rows = [["A", "1", "{inch(2 * R_HOLE)}"], ["B", "{len(vias)}", ".012"]]
+footer = "UNITS: INCH"
+
+[[sheet1]]
+type = "stackup"
+at = [300, 40]
+title = "STACK-UP"
+width = 26
+layers = [
+  { h = 6, fill = "solid", labels = ["L1 COPPER", "1 OZ"] },
+  { h = 10, fill = "cross_hatch", labels = ["PREPREG"] },
+  { h = 6, fill = "hatch", labels = ["L2 COPPER"] },
+  { h = 12, fill = "no", labels = ["CORE", "POLYIMIDE"] },
+]
+legend = { labels = ["LEGEND INK"] }
+thickness = { label = ".062", from = 0, to = 4 }
+datum = { letter = "A", at = 0, label = "PRIMARY" }
+
+[[sheet1]]
+type = "notes"
+
+[[sheet2]]
+type = "text"
+s = "SECONDARY SIDE   {OD:.2f}"
+at = [250, 25]
+size = "view"
+just = "left"
+
+[[sheet2]]
+type = "text"
+s = "ROT"
+at = [100, 100]
+rot = 90
+just = "left"
+
+[[sheet2]]
+type = "hdim"
+x0 = "m(P(C.x - 20, 0)).x"
+x1 = "m(P(C.x + 20, 0)).x"
+y_feat = "C.y + 20"
+y_line = "C.y + 30"
+label = "{OD:.2f}"
+
+[[sheet2]]
+type = "table"
+at = ["m(P(300, 60)).x - 56", 60]
+title = "DESIGN DATA"
+cols = [["ITEM", 28], ["VALUE", 28]]
+rows = [["BOARD", "A"]]
+
+[[sheet2]]
+type = "notes"

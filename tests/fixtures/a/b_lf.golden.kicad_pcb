@@ -1,0 +1,813 @@
+(kicad_pcb
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(general
+		(thickness 1.6)
+		(legacy_teardrops no)
+	)
+	(paper "C")
+	(title_block
+		(title "FIXTURE BOARD B")
+		(date "2026-02-03")
+		(rev "-")
+		(company "TEST CO")
+		(comment 1 "RECTANGLE")
+	)
+	(layers
+		(0 "F.Cu" signal)
+		(4 "In1.Cu" signal)
+		(6 "In2.Cu" signal)
+		(2 "B.Cu" signal)
+		(9 "F.Adhes" user "F.Adhesive")
+		(11 "B.Adhes" user "B.Adhesive")
+		(13 "F.Paste" user)
+		(15 "B.Paste" user)
+		(5 "F.SilkS" user "F.Silkscreen")
+		(7 "B.SilkS" user "B.Silkscreen")
+		(1 "F.Mask" user)
+		(3 "B.Mask" user)
+		(17 "Dwgs.User" user "User.Drawings")
+		(19 "Cmts.User" user "User.Comments")
+		(21 "Eco1.User" user "User.Eco1")
+		(23 "Eco2.User" user "User.Eco2")
+		(25 "Edge.Cuts" user)
+		(27 "Margin" user)
+		(31 "F.CrtYd" user "F.Courtyard")
+		(29 "B.CrtYd" user "B.Courtyard")
+		(35 "F.Fab" user)
+		(33 "B.Fab" user)
+	)
+	(setup
+		(stackup
+			(layer "F.SilkS"
+				(type "Top Silk Screen")
+			)
+			(layer "F.Paste"
+				(type "Top Solder Paste")
+			)
+			(layer "F.Mask"
+				(type "Top Solder Mask")
+				(color "Black")
+				(thickness 0.01)
+			)
+			(layer "F.Cu"
+				(type "copper")
+				(thickness 0.035)
+			)
+			(layer "dielectric 1"
+				(type "prepreg")
+				(thickness 0.1)
+				(material "Polyimide")
+				(epsilon_r 4)
+				(loss_tangent 0.015)
+			)
+			(layer "In1.Cu"
+				(type "copper")
+				(thickness 0.035)
+			)
+			(layer "dielectric 2"
+				(type "core")
+				(thickness 1.26)
+				(material "Polyimide")
+				(epsilon_r 4)
+				(loss_tangent 0.015)
+			)
+			(layer "In2.Cu"
+				(type "copper")
+				(thickness 0.035)
+			)
+			(layer "dielectric 3"
+				(type "prepreg")
+				(thickness 0.1)
+				(material "Polyimide")
+				(epsilon_r 4)
+				(loss_tangent 0.015)
+			)
+			(layer "B.Cu"
+				(type "copper")
+				(thickness 0.035)
+			)
+			(layer "B.Mask"
+				(type "Bottom Solder Mask")
+				(color "Black")
+				(thickness 0.01)
+			)
+			(layer "B.Paste"
+				(type "Bottom Solder Paste")
+			)
+			(layer "B.SilkS"
+				(type "Bottom Silk Screen")
+			)
+			(copper_finish "ENIG")
+			(dielectric_constraints no)
+		)
+		(pad_to_mask_clearance 0)
+		(aux_axis_origin 110 80)
+		(allow_soldermask_bridges_in_footprints no)
+		(tenting
+			(front yes)
+			(back yes)
+		)
+		(covering
+			(front no)
+			(back no)
+		)
+		(plugging
+			(front no)
+			(back no)
+		)
+		(capping no)
+		(filling no)
+		(pcbplotparams
+			(layerselection 0x00000000_00000000_55555555_5755f5ff)
+			(plot_on_all_layers_selection 0x00000000_00000000_00000000_00000000)
+			(disableapertmacros no)
+			(usegerberextensions no)
+			(usegerberattributes yes)
+			(usegerberadvancedattributes yes)
+			(creategerberjobfile yes)
+			(dashed_line_dash_ratio 12)
+			(dashed_line_gap_ratio 3)
+			(svgprecision 4)
+			(plotframeref no)
+			(mode 1)
+			(useauxorigin no)
+			(pdf_front_fp_property_popups yes)
+			(pdf_back_fp_property_popups yes)
+			(pdf_metadata yes)
+			(pdf_single_document no)
+			(dxfpolygonmode yes)
+			(dxfimperialunits yes)
+			(dxfusepcbnewfont yes)
+			(psnegative no)
+			(psa4output no)
+			(plot_black_and_white yes)
+			(sketchpadsonfab no)
+			(plotpadnumbers no)
+			(hidednponfab no)
+			(sketchdnponfab yes)
+			(crossoutdnponfab yes)
+			(subtractmaskfromsilk no)
+			(outputformat 1)
+			(mirror no)
+			(drillshape 1)
+			(scaleselection 1)
+			(outputdirectory "")
+		)
+	)
+	(gr_line
+		(start 110 80)
+		(end 150 80)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(layer "Edge.Cuts")
+		(uuid "0916e556-f9a6-51b0-bade-0279499fc8f2")
+	)
+	(gr_line
+		(start 160 90)
+		(end 160 110)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(layer "Edge.Cuts")
+		(uuid "c4608bf1-e59a-51f8-a985-f528c319e33c")
+	)
+	(gr_line
+		(start 150 120)
+		(end 110 120)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(layer "Edge.Cuts")
+		(uuid "91dea935-e819-5817-97f3-ac46d45a80f4")
+	)
+	(gr_line
+		(start 100 110)
+		(end 100 90)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(layer "Edge.Cuts")
+		(uuid "aa6c0990-3637-5f1b-9bfc-7aec43065378")
+	)
+	(gr_arc
+		(start 150 80)
+		(mid 157.0711 82.9289)
+		(end 160 90)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(layer "Edge.Cuts")
+		(uuid "29b12bd2-7ac0-52b1-ba7c-948c8b233371")
+	)
+	(gr_arc
+		(start 160 110)
+		(mid 157.0711 117.0711)
+		(end 150 120)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(layer "Edge.Cuts")
+		(uuid "190b35a1-b6fc-541c-a0e1-e082b4fb5653")
+	)
+	(gr_arc
+		(start 110 120)
+		(mid 102.9289 117.0711)
+		(end 100 110)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(layer "Edge.Cuts")
+		(uuid "152947ba-7975-59ae-9745-336d1bf5cada")
+	)
+	(gr_arc
+		(start 100 90)
+		(mid 102.9289 82.9289)
+		(end 110 80)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(layer "Edge.Cuts")
+		(uuid "29fa675a-5f51-579a-8da7-ceafa593a33a")
+	)
+	(footprint "Test:U1"
+		(layer "F.Cu")
+		(uuid "349160a5-1fe3-567b-b34b-029190f2db11")
+		(at 130 100 0)
+		(property "Reference" "U1"
+			(at 0 -3 0)
+			(layer "F.SilkS")
+			(uuid "3ab12c7e-27eb-550a-8350-c4393965a8c4")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+		(pad "1" thru_hole circle
+			(at -2 0)
+			(size 1.6 1.6)
+			(drill 0.9)
+			(layers "*.Cu" "*.Mask")
+			(uuid "dbad22ed-1739-53c5-9dcc-686fe863d3d6")
+		)
+		(pad "2" thru_hole oval
+			(at 2 0)
+			(size 1.5 3.0)
+			(drill oval 0.8 1.6)
+			(layers "*.Cu" "*.Mask")
+			(uuid "175b404c-1731-573e-afcb-5a73332cb942")
+		)
+	)
+	(footprint "Test:H2"
+		(layer "F.Cu")
+		(uuid "3067a3a1-0a03-541e-9fb4-29dd277cd24b")
+		(at 104 84 0)
+		(property "Reference" "H2"
+			(at 0 -3 0)
+			(layer "F.SilkS")
+			(uuid "e73306f9-59c9-5589-9762-4d849963951e")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+		(pad "1" thru_hole circle
+			(at 0 0)
+			(size 3.2 3.2)
+			(drill 3.2)
+			(layers "*.Cu" "*.Mask")
+			(uuid "f254597e-94d3-55fe-9e57-49995f349386")
+		)
+	)
+	(footprint "Test:H3"
+		(layer "F.Cu")
+		(uuid "3515454a-bcc5-5144-a405-f060771178b5")
+		(at 156 116 0)
+		(property "Reference" "H3"
+			(at 0 -3 0)
+			(layer "F.SilkS")
+			(uuid "15135701-0c5d-58e7-b26d-034849cd1ac9")
+			(effects
+				(font
+					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+		(pad "1" thru_hole circle
+			(at 0 0)
+			(size 3.2 3.2)
+			(drill 3.2)
+			(layers "*.Cu" "*.Mask")
+			(uuid "efad1da5-a960-5de5-bcbd-6e041b94646b")
+		)
+	)
+	(via
+		(at 120 100)
+		(size 0.6)
+		(drill 0.3)
+		(layers "F.Cu" "B.Cu")
+		(net "GND")
+		(uuid "648fcfbd-9975-574c-bf9e-01e0e05b2c04")
+	)
+	(gr_circle
+		(center 130 100)
+		(end 139 100)
+		(stroke
+			(width 0.15)
+			(type default)
+		)
+		(fill no)
+		(layer "F.Fab")
+		(uuid "4c09da91-d791-5b33-94fd-5eea6d4e5a00")
+	)
+	(embedded_fonts no)
+	(gr_line
+		(start 110 80)
+		(end 150 80)
+		(stroke
+			(width 0.5)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+		(uuid "2a305f6f-8008-5e44-b5a2-5452271bf765")
+	)
+	(gr_line
+		(start 160 90)
+		(end 160 110)
+		(stroke
+			(width 0.5)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+		(uuid "451fe6ec-69ac-5f71-bbc3-6b154bc04706")
+	)
+	(gr_line
+		(start 150 120)
+		(end 110 120)
+		(stroke
+			(width 0.5)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+		(uuid "727f39db-e031-58d7-b3ce-48f1b55057fa")
+	)
+	(gr_line
+		(start 100 110)
+		(end 100 90)
+		(stroke
+			(width 0.5)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+		(uuid "9169d935-5f57-5cf4-b5e0-20a5cf1dbc52")
+	)
+	(gr_arc
+		(start 150 80)
+		(mid 157.0711 82.9289)
+		(end 160 90)
+		(stroke
+			(width 0.5)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+		(uuid "fcdec9c1-ce68-5120-bb4f-edb354c62fed")
+	)
+	(gr_arc
+		(start 160 110)
+		(mid 157.0711 117.0711)
+		(end 150 120)
+		(stroke
+			(width 0.5)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+		(uuid "edb11c9d-306b-5acd-8e34-8af0117984df")
+	)
+	(gr_arc
+		(start 110 120)
+		(mid 102.9289 117.0711)
+		(end 100 110)
+		(stroke
+			(width 0.5)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+		(uuid "ddabc3ae-398d-5d35-aaec-f1f27e7e1ffd")
+	)
+	(gr_arc
+		(start 100 90)
+		(mid 102.9289 82.9289)
+		(end 110 80)
+		(stroke
+			(width 0.5)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+		(uuid "1b9811a3-6cb2-5975-9787-8961a7ff6947")
+	)
+	(gr_text "BOARD 60.0 X 40.0"
+		(at 150 30 0)
+		(layer "Dwgs.User")
+		(uuid "2685e853-b6d7-5d2f-8b98-9d7c34aea38b")
+		(effects
+			(font
+				(size 1.6 1.6)
+				(thickness 0.25)
+			)
+		)
+	)
+	(gr_line
+		(start 100 120.8)
+		(end 100 131.2)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+		(uuid "b305aa9d-82cf-5916-9a51-6cce6590ec57")
+	)
+	(gr_line
+		(start 160 120.8)
+		(end 160 131.2)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+		(uuid "6af20abe-e7d8-5ba5-b48a-b727061d9dc6")
+	)
+	(gr_line
+		(start 100 130)
+		(end 160 130)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+		(uuid "fdeebe6c-5267-53d7-9b94-7c6716e48ab7")
+	)
+	(gr_poly
+		(pts
+			(xy 100 130) (xy 102 129.5749) (xy 102 130.4251)
+		)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(fill yes)
+		(layer "Dwgs.User")
+		(uuid "545164b1-391f-55b4-8990-f38b0c790b31")
+	)
+	(gr_poly
+		(pts
+			(xy 160 130) (xy 158 130.4251) (xy 158 129.5749)
+		)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(fill yes)
+		(layer "Dwgs.User")
+		(uuid "f7db0dfc-d311-52f7-95e9-090e3424ee8f")
+	)
+	(gr_text "2.362"
+		(at 130 128.2 0)
+		(layer "Dwgs.User")
+		(uuid "4295f728-b37d-5c11-836c-4d4b90f4ee59")
+		(effects
+			(font
+				(size 1.6 1.6)
+				(thickness 0.25)
+			)
+		)
+	)
+	(gr_line
+		(start 160.8 80)
+		(end 171.2 80)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+		(uuid "4a0f8e92-97ac-578c-a6f5-0c8d02132aeb")
+	)
+	(gr_line
+		(start 160.8 120)
+		(end 171.2 120)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+		(uuid "20ab33f2-3665-54db-934d-9408b38b0044")
+	)
+	(gr_line
+		(start 170 80)
+		(end 170 120)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+		(uuid "147eda09-aabd-5b3e-a3e3-2b187948b0f3")
+	)
+	(gr_poly
+		(pts
+			(xy 170 80) (xy 170.4251 82) (xy 169.5749 82)
+		)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(fill yes)
+		(layer "Dwgs.User")
+		(uuid "5ef21d47-3fd6-5aea-9f9b-2d3e004b3527")
+	)
+	(gr_poly
+		(pts
+			(xy 170 120) (xy 169.5749 118) (xy 170.4251 118)
+		)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(fill yes)
+		(layer "Dwgs.User")
+		(uuid "71dfd313-8917-588e-a27a-1e05c4e989a4")
+	)
+	(gr_text "1.575"
+		(at 168.4 100 90)
+		(layer "Dwgs.User")
+		(uuid "a7e9c7b6-f27f-5a4b-803c-e568aa011c04")
+		(effects
+			(font
+				(size 1.6 1.6)
+				(thickness 0.25)
+			)
+		)
+	)
+	(gr_line
+		(start 130 100)
+		(end 140 85)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+		(uuid "1291dfb3-ed78-5e19-8ed2-456a7d5a9594")
+	)
+	(gr_line
+		(start 140 85)
+		(end 143 85)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+		(uuid "12adbbea-c676-5666-90e8-114a18f6d945")
+	)
+	(gr_poly
+		(pts
+			(xy 130 100) (xy 130.7557 98.1001) (xy 131.4631 98.5717)
+		)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(fill yes)
+		(layer "Dwgs.User")
+		(uuid "75f8221d-66fe-534a-a7d4-883ba40d7799")
+	)
+	(gr_text "U1"
+		(at 144 85 0)
+		(layer "Dwgs.User")
+		(uuid "83cc4e4f-e398-598d-8c78-ee09fafcc14e")
+		(effects
+			(font
+				(size 1.6 1.6)
+				(thickness 0.25)
+			)
+			(justify left)
+		)
+	)
+	(gr_text "NOTES:"
+		(at 20 20 0)
+		(layer "Cmts.User")
+		(uuid "19037fc8-5a8c-52f4-affd-fc55963fca20")
+		(effects
+			(font
+				(size 2.8 2.8)
+				(thickness 0.35)
+			)
+			(justify left)
+		)
+	)
+	(gr_text " 1. NOTE 1. THE QUICK BROWN FOX JUMPS OVER THE LAZY\n    DOG AGAIN AND AGAIN UNTIL THE NOTES COLUMN IS\n    FULL.\n    1.1. SUB-NOTE 1.1 TEXT.\n\n 2. NOTE 2. THE QUICK BROWN FOX JUMPS OVER THE LAZY\n    DOG AGAIN AND AGAIN UNTIL THE NOTES COLUMN IS\n    FULL.\n    2.1. SUB-NOTE 2.1 TEXT.\n\n 3. NOTE 3. THE QUICK BROWN FOX JUMPS OVER THE LAZY\n    DOG AGAIN AND AGAIN UNTIL THE NOTES COLUMN IS\n    FULL.\n    3.1. SUB-NOTE 3.1 TEXT.\n\n 4. NOTE 4. THE QUICK BROWN FOX JUMPS OVER THE LAZY\n    DOG AGAIN AND AGAIN UNTIL THE NOTES COLUMN IS\n    FULL.\n    4.1. SUB-NOTE 4.1 TEXT.\n\n    (NOTES CONTINUED ON SHEET 2)"
+		(at 20 26 0)
+		(layer "Cmts.User")
+		(uuid "fd52b5ef-f37b-553f-9450-fb642ae3dfcb")
+		(effects
+			(font
+				(size 1.6 1.6)
+				(thickness 0.25)
+			)
+			(justify left top)
+		)
+	)
+	(gr_line
+		(start 110 80)
+		(end 150 80)
+		(stroke
+			(width 0.5)
+			(type solid)
+		)
+		(layer "Eco1.User")
+		(uuid "b22b211a-cfac-57fd-9d1c-edc3b8c233e2")
+	)
+	(gr_line
+		(start 160 90)
+		(end 160 110)
+		(stroke
+			(width 0.5)
+			(type solid)
+		)
+		(layer "Eco1.User")
+		(uuid "10e65b80-ff59-598d-b9fb-620bc4974ae2")
+	)
+	(gr_line
+		(start 150 120)
+		(end 110 120)
+		(stroke
+			(width 0.5)
+			(type solid)
+		)
+		(layer "Eco1.User")
+		(uuid "bb77cf79-c11a-53dc-9446-0ce012d75623")
+	)
+	(gr_line
+		(start 100 110)
+		(end 100 90)
+		(stroke
+			(width 0.5)
+			(type solid)
+		)
+		(layer "Eco1.User")
+		(uuid "d12adcdf-6f9f-5425-9061-9f3faf5da885")
+	)
+	(gr_arc
+		(start 150 80)
+		(mid 157.0711 82.9289)
+		(end 160 90)
+		(stroke
+			(width 0.5)
+			(type solid)
+		)
+		(layer "Eco1.User")
+		(uuid "2a181def-b0f1-5afb-a7de-f9c6f67c3778")
+	)
+	(gr_arc
+		(start 160 110)
+		(mid 157.0711 117.0711)
+		(end 150 120)
+		(stroke
+			(width 0.5)
+			(type solid)
+		)
+		(layer "Eco1.User")
+		(uuid "29138dc6-5ff5-50f6-9caa-de44317081b9")
+	)
+	(gr_arc
+		(start 110 120)
+		(mid 102.9289 117.0711)
+		(end 100 110)
+		(stroke
+			(width 0.5)
+			(type solid)
+		)
+		(layer "Eco1.User")
+		(uuid "18f3b7b4-4729-50cc-935e-f6564efca138")
+	)
+	(gr_arc
+		(start 100 90)
+		(mid 102.9289 82.9289)
+		(end 110 80)
+		(stroke
+			(width 0.5)
+			(type solid)
+		)
+		(layer "Eco1.User")
+		(uuid "7d590471-8636-5cab-acb6-d9b8a2749cd1")
+	)
+	(gr_text "SECONDARY SIDE, SEEN FROM THE PRIMARY SIDE"
+		(at 150 30 0)
+		(layer "Eco1.User")
+		(uuid "fada5d61-f797-5bcf-8146-0c8a30ade845")
+		(effects
+			(font
+				(size 1.6 1.6)
+				(thickness 0.25)
+			)
+			(justify left)
+		)
+	)
+	(gr_circle
+		(center 130 100)
+		(end 132.4 100)
+		(stroke
+			(width 0.25)
+			(type solid)
+		)
+		(fill no)
+		(layer "Eco1.User")
+		(uuid "4d574d06-5220-5e5e-813b-87ea886324a9")
+	)
+	(gr_text "1"
+		(at 130 100 0)
+		(layer "Eco1.User")
+		(uuid "29c9d286-7ac1-5733-a1f1-6a66a62cce26")
+		(effects
+			(font
+				(size 1.6 1.6)
+				(thickness 0.25)
+			)
+		)
+	)
+	(gr_text "NOTES (CONTINUED):"
+		(at 20 20 0)
+		(layer "Eco1.User")
+		(uuid "77ce1ffe-3814-5d1d-b46a-921b300e280b")
+		(effects
+			(font
+				(size 2.8 2.8)
+				(thickness 0.35)
+			)
+			(justify left)
+		)
+	)
+	(gr_text " 5. NOTE 5. THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AGAIN AND AGAIN UNTIL THE\n    NOTES COLUMN IS FULL.\n    5.1. SUB-NOTE 5.1 TEXT.\n\n 6. NOTE 6. THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AGAIN AND AGAIN UNTIL THE\n    NOTES COLUMN IS FULL.\n    6.1. SUB-NOTE 6.1 TEXT.\n\n 7. NOTE 7. THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AGAIN AND AGAIN UNTIL THE\n    NOTES COLUMN IS FULL.\n    7.1. SUB-NOTE 7.1 TEXT.\n\n 8. NOTE 8. THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AGAIN AND AGAIN UNTIL THE\n    NOTES COLUMN IS FULL.\n    8.1. SUB-NOTE 8.1 TEXT.\n\n 9. NOTE 9. THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AGAIN AND AGAIN UNTIL THE\n    NOTES COLUMN IS FULL.\n    9.1. SUB-NOTE 9.1 TEXT.\n\n10. NOTE 10. THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AGAIN AND AGAIN UNTIL\n    THE NOTES COLUMN IS FULL.\n    10.1. SUB-NOTE 10.1 TEXT.\n\n11. NOTE 11. THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AGAIN AND AGAIN UNTIL\n    THE NOTES COLUMN IS FULL.\n    11.1. SUB-NOTE 11.1 TEXT."
+		(at 20 26 0)
+		(layer "Eco1.User")
+		(uuid "7e740720-e806-525b-8bb8-8d38114f2e0b")
+		(effects
+			(font
+				(size 1.6 1.6)
+				(thickness 0.25)
+			)
+			(justify left top)
+		)
+	)
+	(embedded_files
+		(file
+			(name "500-PG-8700.2.5.kicad_wks")
+			(type worksheet)
+			(data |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
+				PdQ=|
+			)
+			(checksum "2AE8B66572017193D64DC3CA14BED171")
+		)
+	)
+)

@@ -1,0 +1,8 @@
+"Reference","Qty","Value","Footprint","Datasheet","Manufacturer","Package","Description","URL","MPN","Digikey","Part Type","Tolerance","Voltage Rating","Mounting Type","Power Rating","DNP"
+"C1","1","100nF","Capacitor_SMD:C_0603_1608Metric","","Acme","","CAP CER 0.1UF 0603","","CAP-100N","","","","","","",""
+"R1","1","10k","Resistor_SMD:R_0603_1608Metric","","Acme","","RES 10K OHM 0603","","RES-10K","","","","","","",""
+"R2","1","10k","Resistor_SMD:R_0603_1608Metric","","Acme","","RES 10K OHM 0603","","RES-10K","","","","","","",""
+"U1","1","TESTAMP","Package_SO:SOIC-8_3.9x4.9mm_P1.27mm","","Acme","","OP AMP 8-SOIC Ø 3.9 mm ±1% µ Ω","","AMP-8","","","","","","",""
+"D1","1","BAV99","Package_TO_SOT_SMD:SOT-23","","Acme","","DIODE DUAL","","DIO-99","","","","","","","DNP"
+"Q1","1","2N2222A","Package_TO_SOT_SMD:SOT-23","","Acme","","TRANS NPN TO-18 variant","","BJT-22","","","","","","",""
+"C9","1","1uF","Capacitor_SMD:C_0603_1608Metric","","Acme","","CAP CER 1UF 0603","","CAP-1U","","","","","","","DNP"

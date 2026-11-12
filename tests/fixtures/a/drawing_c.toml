@@ -1,0 +1,15 @@
+# Fixture C: one sheet, no notes, a [style] override, default paper.
+[title_block]
+title = "FIXTURE C"
+
+[style]
+THICK = 0.6
+
+[[sheet1]]
+type = "text"
+s = "ONE SHEET"
+at = [150, 30]
+[[sheet1]]
+type = "circle"
+c = "centre"
+r = 25

@@ -1,0 +1,1746 @@
+(kicad_wks
+	(version 20231118)
+	(generator "pl_editor")
+	(generator_version "10.0")
+	(setup
+		(textsize 1.5 1.5)
+		(linewidth 0.15)
+		(textlinewidth 0.15)
+		(left_margin 9.525)
+		(right_margin 9.525)
+		(top_margin 9.525)
+		(bottom_margin 9.525)
+	)
+	(rect
+		(name "border1")
+		(start 0 0 ltcorner)
+		(end 0 0 rbcorner)
+		(linewidth 0.5)
+	)
+	(line
+		(name "segm2")
+		(start 103.188 0 ltcorner)
+		(end 103.188 -4 ltcorner)
+	)
+	(line
+		(name "segm3")
+		(start 103.188 0 lbcorner)
+		(end 103.188 -4 lbcorner)
+	)
+	(line
+		(name "segm4")
+		(start 206.375 0 ltcorner)
+		(end 206.375 -4 ltcorner)
+	)
+	(line
+		(name "segm5")
+		(start 206.375 0 lbcorner)
+		(end 206.375 -4 lbcorner)
+	)
+	(line
+		(name "segm6")
+		(start 309.562 0 ltcorner)
+		(end 309.562 -4 ltcorner)
+	)
+	(line
+		(name "segm7")
+		(start 309.562 0 lbcorner)
+		(end 309.562 -4 lbcorner)
+	)
+	(line
+		(name "segm8")
+		(start 0 130.175 ltcorner)
+		(end -4 130.175 ltcorner)
+	)
+	(line
+		(name "segm9")
+		(start 0 130.175 rtcorner)
+		(end -4 130.175 rtcorner)
+	)
+	(tbtext "1"
+		(name "text10")
+		(pos 361.156 -4.763 ltcorner)
+		(font
+			(size 2.5 2.5)
+		)
+		(justify center)
+	)
+	(tbtext "1"
+		(name "text11")
+		(pos 361.156 -4.763 lbcorner)
+		(font
+			(size 2.5 2.5)
+		)
+		(justify center)
+	)
+	(tbtext "2"
+		(name "text12")
+		(pos 257.969 -4.763 ltcorner)
+		(font
+			(size 2.5 2.5)
+		)
+		(justify center)
+	)
+	(tbtext "2"
+		(name "text13")
+		(pos 257.969 -4.763 lbcorner)
+		(font
+			(size 2.5 2.5)
+		)
+		(justify center)
+	)
+	(tbtext "3"
+		(name "text14")
+		(pos 154.781 -4.763 ltcorner)
+		(font
+			(size 2.5 2.5)
+		)
+		(justify center)
+	)
+	(tbtext "3"
+		(name "text15")
+		(pos 154.781 -4.763 lbcorner)
+		(font
+			(size 2.5 2.5)
+		)
+		(justify center)
+	)
+	(tbtext "4"
+		(name "text16")
+		(pos 51.594 -4.763 ltcorner)
+		(font
+			(size 2.5 2.5)
+		)
+		(justify center)
+	)
+	(tbtext "4"
+		(name "text17")
+		(pos 51.594 -4.763 lbcorner)
+		(font
+			(size 2.5 2.5)
+		)
+		(justify center)
+	)
+	(tbtext "B"
+		(name "text18")
+		(pos -4.763 65.087 ltcorner)
+		(font
+			(size 2.5 2.5)
+		)
+		(justify center)
+	)
+	(tbtext "B"
+		(name "text19")
+		(pos -4.763 65.087 rtcorner)
+		(font
+			(size 2.5 2.5)
+		)
+		(justify center)
+	)
+	(tbtext "A"
+		(name "text20")
+		(pos -4.763 195.262 ltcorner)
+		(font
+			(size 2.5 2.5)
+		)
+		(justify center)
+	)
+	(tbtext "A"
+		(name "text21")
+		(pos -4.763 195.262 rtcorner)
+		(font
+			(size 2.5 2.5)
+		)
+		(justify center)
+	)
+	(rect
+		(name "rect22")
+		(start -0.5 75.4 rbcorner)
+		(end -7 128 rbcorner)
+		(linewidth 0.25)
+	)
+	(line
+		(name "segm23")
+		(start -0.5 84.4 rbcorner)
+		(end -7 84.4 rbcorner)
+	)
+	(tbtext "DWG NO."
+		(name "text24")
+		(pos -3.75 127 rbcorner)
+		(rotate -90)
+		(font
+			(size 1 1)
+		)
+		(justify left)
+	)
+	(tbtext "${COMMENT2}"
+		(name "text25")
+		(pos -3.75 119 rbcorner)
+		(rotate -90)
+		(font
+			(size 5 5)
+		)
+		(justify left)
+		(maxlen 33.6)
+	)
+	(tbtext "REV"
+		(name "text26")
+		(pos -3.75 83.4 rbcorner)
+		(rotate -90)
+		(font
+			(size 0.9 0.9)
+		)
+		(justify left)
+	)
+	(tbtext "${REVISION}"
+		(name "text27")
+		(pos -3.75 79.6 rbcorner)
+		(rotate -90)
+		(font
+			(size 2 2)
+		)
+		(justify left)
+	)
+	(rect
+		(name "rect28")
+		(start 61.2 46.4 rbcorner)
+		(end 0 0 rbcorner)
+		(linewidth 0.3)
+	)
+	(line
+		(name "segm29")
+		(start 61.2 41.2 rbcorner)
+		(end 0 41.2 rbcorner)
+	)
+	(tbtext "DRAWING INTERPRETED PER 500-PG-8700.2.5"
+		(name "text30")
+		(pos 30.6 43.8 rbcorner)
+		(font
+			(size 1.5 1.5)
+		)
+		(justify center)
+	)
+	(line
+		(name "segm31")
+		(start 61.2 11.4 rbcorner)
+		(end 0 11.4 rbcorner)
+	)
+	(line
+		(name "segm32")
+		(start 61.2 3.6 rbcorner)
+		(end 0 3.6 rbcorner)
+	)
+	(tbtext "TITLE"
+		(name "text33")
+		(pos 60.2 39.6 rbcorner)
+		(font
+			(size 1.1 1.1)
+		)
+		(justify left)
+	)
+	(tbtext "${TITLE}"
+		(name "text34")
+		(pos 30.6 32.2 rbcorner)
+		(font
+			(size 4.6 4.6)
+		)
+		(justify center)
+		(maxlen 58.2)
+	)
+	(tbtext "${COMPANY}"
+		(name "text35")
+		(pos 30.6 24.7 rbcorner)
+		(font
+			(size 4.6 4.6)
+		)
+		(justify center)
+		(maxlen 58.2)
+	)
+	(tbtext "${COMMENT1}"
+		(name "text36")
+		(pos 30.6 17.2 rbcorner)
+		(font
+			(size 4.6 4.6)
+		)
+		(justify center)
+		(maxlen 58.2)
+	)
+	(line
+		(name "segm37")
+		(start 55.68 11.4 rbcorner)
+		(end 55.68 3.6 rbcorner)
+	)
+	(line
+		(name "segm38")
+		(start 37.88 11.4 rbcorner)
+		(end 37.88 3.6 rbcorner)
+	)
+	(line
+		(name "segm39")
+		(start 5.6 11.4 rbcorner)
+		(end 5.6 3.6 rbcorner)
+	)
+	(line
+		(name "segm40")
+		(start 37.88 3.6 rbcorner)
+		(end 37.88 0 rbcorner)
+	)
+	(tbtext "SIZE"
+		(name "text41")
+		(pos 60.6 9.8 rbcorner)
+		(font
+			(size 1 1)
+		)
+		(justify left)
+	)
+	(tbtext "${PAPER}"
+		(name "text42")
+		(pos 58.44 6.2 rbcorner)
+		(font
+			(size 2.4 2.4)
+		)
+		(justify center)
+	)
+	(tbtext "CAGE CODE:"
+		(name "text43")
+		(pos 54.88 9.8 rbcorner)
+		(font
+			(size 1.1 1.1)
+		)
+		(justify left)
+	)
+	(tbtext "36FC1"
+		(name "text44")
+		(pos 46.78 6.2 rbcorner)
+		(font
+			(size 2.4 2.4)
+		)
+		(justify center)
+	)
+	(tbtext "DWG NO."
+		(name "text45")
+		(pos 37.08 9.8 rbcorner)
+		(font
+			(size 1.1 1.1)
+		)
+		(justify left)
+	)
+	(tbtext "${COMMENT2}"
+		(name "text46")
+		(pos 21.74 6.2 rbcorner)
+		(font
+			(size 4.5 4.5)
+		)
+		(justify center)
+		(maxlen 31.28)
+	)
+	(tbtext "REV"
+		(name "text47")
+		(pos 2.8 9.8 rbcorner)
+		(font
+			(size 1 1)
+		)
+		(justify center)
+	)
+	(tbtext "${REVISION}"
+		(name "text48")
+		(pos 2.8 6.2 rbcorner)
+		(font
+			(size 2.4 2.4)
+		)
+		(justify center)
+	)
+	(tbtext "SCALE:"
+		(name "text49")
+		(pos 60.4 1.8 rbcorner)
+		(font
+			(size 1.3 1.3)
+		)
+		(justify left)
+	)
+	(tbtext "${SCALE}"
+		(name "text50")
+		(pos 50 1.8 rbcorner)
+		(font
+			(size 1.6 1.6)
+		)
+		(justify left)
+	)
+	(tbtext "SHEET: ${#} OF ${##}"
+		(name "text51")
+		(pos 0.8 1.8 rbcorner)
+		(font
+			(size 1.6 1.6)
+		)
+		(justify right)
+	)
+	(rect
+		(name "rect52")
+		(start 110.2 0 rtcorner)
+		(end 0 13.8 rtcorner)
+		(linewidth 0.3)
+	)
+	(line
+		(name "segm53")
+		(start 110.2 4.6 rtcorner)
+		(end 0 4.6 rtcorner)
+	)
+	(line
+		(name "segm54")
+		(start 110.2 8 rtcorner)
+		(end 0 8 rtcorner)
+	)
+	(line
+		(name "segm55")
+		(start 103.2 8 rtcorner)
+		(end 103.2 13.8 rtcorner)
+	)
+	(line
+		(name "segm56")
+		(start 94.6 8 rtcorner)
+		(end 94.6 13.8 rtcorner)
+	)
+	(tbtext "REVISION"
+		(name "text57")
+		(pos 55.1 2.3 rtcorner)
+		(font
+			(size 1.8 1.8)
+			bold
+		)
+		(justify center)
+	)
+	(tbtext "REV"
+		(name "text58")
+		(pos 106.7 6.3 rtcorner)
+		(font
+			(size 1.2 1.2)
+			bold
+		)
+		(justify center)
+	)
+	(tbtext "ZONE"
+		(name "text59")
+		(pos 98.9 6.3 rtcorner)
+		(font
+			(size 1.2 1.2)
+			bold
+		)
+		(justify center)
+	)
+	(tbtext "DESCRIPTION"
+		(name "text60")
+		(pos 93.6 6.3 rtcorner)
+		(font
+			(size 1.2 1.2)
+			bold
+		)
+		(justify left)
+	)
+	(rect
+		(name "rect61")
+		(start 208 77 rbcorner)
+		(end 0 0 rbcorner)
+		(linewidth 0.3)
+	)
+	(line
+		(name "segm62")
+		(start 208 71.2 rbcorner)
+		(end 0 71.2 rbcorner)
+	)
+	(line
+		(name "segm63")
+		(start 208 65.6 rbcorner)
+		(end 0 65.6 rbcorner)
+	)
+	(line
+		(name "segm64")
+		(start 198.6 59.8 rbcorner)
+		(end 0 59.8 rbcorner)
+	)
+	(line
+		(name "segm65")
+		(start 208 53.9 rbcorner)
+		(end 0 53.9 rbcorner)
+		(linewidth 0.3)
+	)
+	(line
+		(name "segm66")
+		(start 198.6 77 rbcorner)
+		(end 198.6 53.9 rbcorner)
+	)
+	(line
+		(name "segm67")
+		(start 189.4 77 rbcorner)
+		(end 189.4 59.8 rbcorner)
+	)
+	(line
+		(name "segm68")
+		(start 179.8 77 rbcorner)
+		(end 179.8 59.8 rbcorner)
+	)
+	(line
+		(name "segm69")
+		(start 144.1 77 rbcorner)
+		(end 144.1 59.8 rbcorner)
+	)
+	(line
+		(name "segm70")
+		(start 69.72 77 rbcorner)
+		(end 69.72 59.8 rbcorner)
+	)
+	(line
+		(name "segm71")
+		(start 23.2 77 rbcorner)
+		(end 23.2 59.8 rbcorner)
+	)
+	(tbtext "ITEM\nNO."
+		(name "text72")
+		(pos 203.3 59.8 rbcorner)
+		(font
+			(size 1.3 1.3)
+		)
+		(justify center)
+	)
+	(tbtext "REQD"
+		(name "text73")
+		(pos 194 62.7 rbcorner)
+		(font
+			(size 1.3 1.3)
+		)
+		(justify center)
+	)
+	(tbtext "REQD"
+		(name "text74")
+		(pos 184.6 62.7 rbcorner)
+		(font
+			(size 1.3 1.3)
+		)
+		(justify center)
+	)
+	(tbtext "PART NO."
+		(name "text75")
+		(pos 161.95 62.7 rbcorner)
+		(font
+			(size 1.3 1.3)
+		)
+		(justify center)
+	)
+	(tbtext "DESCRIPTION"
+		(name "text76")
+		(pos 106.91 62.7 rbcorner)
+		(font
+			(size 1.3 1.3)
+		)
+		(justify center)
+	)
+	(tbtext "MATERIAL & MAT'L SPEC"
+		(name "text77")
+		(pos 46.46 62.7 rbcorner)
+		(font
+			(size 1.3 1.3)
+		)
+		(justify center)
+	)
+	(tbtext "CAGE CODE"
+		(name "text78")
+		(pos 11.6 62.7 rbcorner)
+		(font
+			(size 1.3 1.3)
+		)
+		(justify center)
+	)
+	(tbtext "LIST OF MATERIAL"
+		(name "text79")
+		(pos 99.3 56.85 rbcorner)
+		(font
+			(size 1.6 1.6)
+			bold
+		)
+		(justify center)
+	)
+	(line
+		(name "segm80")
+		(start 208 33.2 rbcorner)
+		(end 171.8 33.2 rbcorner)
+	)
+	(line
+		(name "segm81")
+		(start 208 24.8 rbcorner)
+		(end 153.4 24.8 rbcorner)
+		(linewidth 0.3)
+	)
+	(line
+		(name "segm82")
+		(start 179.8 53.9 rbcorner)
+		(end 179.8 24.8 rbcorner)
+	)
+	(line
+		(name "segm83")
+		(start 171.8 53.9 rbcorner)
+		(end 171.8 24.8 rbcorner)
+	)
+	(line
+		(name "segm84")
+		(start 153.4 53.9 rbcorner)
+		(end 153.4 0 rbcorner)
+		(linewidth 0.3)
+	)
+	(line
+		(name "segm85")
+		(start 179.8 45.4 rbcorner)
+		(end 153.4 45.4 rbcorner)
+	)
+	(line
+		(name "segm86")
+		(start 179.8 33.2 rbcorner)
+		(end 153.4 33.2 rbcorner)
+	)
+	(tbtext "INCH"
+		(name "text87")
+		(pos 162.6 49.65 rbcorner)
+		(font
+			(size 2.6 2.6)
+		)
+		(justify center)
+	)
+	(tbtext "${UNITS_INCH}"
+		(name "text88")
+		(pos 175.8 49.65 rbcorner)
+		(font
+			(size 2.2 2.2)
+		)
+		(justify center)
+	)
+	(tbtext "HYBRID"
+		(name "text89")
+		(pos 162.6 39.3 rbcorner)
+		(font
+			(size 2.6 2.6)
+		)
+		(justify center)
+	)
+	(tbtext "METRIC/INCH"
+		(name "text90")
+		(pos 162.6 35.4 rbcorner)
+		(font
+			(size 1.2 1.2)
+		)
+		(justify center)
+	)
+	(tbtext "${UNITS_HYBRID}"
+		(name "text91")
+		(pos 175.8 39.3 rbcorner)
+		(font
+			(size 2.2 2.2)
+		)
+		(justify center)
+	)
+	(tbtext "METRIC"
+		(name "text92")
+		(pos 162.6 29 rbcorner)
+		(font
+			(size 2.6 2.6)
+		)
+		(justify center)
+	)
+	(tbtext "${UNITS_METRIC}"
+		(name "text93")
+		(pos 175.8 29 rbcorner)
+		(font
+			(size 2.2 2.2)
+		)
+		(justify center)
+	)
+	(tbtext "THIRD ANGLE PROJECTION"
+		(name "text94")
+		(pos 193.9 51.4 rbcorner)
+		(font
+			(size 1 1)
+			bold
+		)
+		(justify center)
+	)
+	(line
+		(name "segm95")
+		(start 208 49.4 rbcorner)
+		(end 179.8 49.4 rbcorner)
+	)
+	(line
+		(name "segm96")
+		(start 197.2 41.2 rbcorner)
+		(end 197.32 40.132 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm97")
+		(start 197.32 40.132 rbcorner)
+		(end 197.675 39.117 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm98")
+		(start 197.675 39.117 rbcorner)
+		(end 198.247 38.207 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm99")
+		(start 198.247 38.207 rbcorner)
+		(end 199.007 37.447 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm100")
+		(start 199.007 37.447 rbcorner)
+		(end 199.917 36.875 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm101")
+		(start 199.917 36.875 rbcorner)
+		(end 200.932 36.52 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm102")
+		(start 200.932 36.52 rbcorner)
+		(end 202 36.4 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm103")
+		(start 202 36.4 rbcorner)
+		(end 203.068 36.52 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm104")
+		(start 203.068 36.52 rbcorner)
+		(end 204.083 36.875 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm105")
+		(start 204.083 36.875 rbcorner)
+		(end 204.993 37.447 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm106")
+		(start 204.993 37.447 rbcorner)
+		(end 205.753 38.207 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm107")
+		(start 205.753 38.207 rbcorner)
+		(end 206.325 39.117 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm108")
+		(start 206.325 39.117 rbcorner)
+		(end 206.68 40.132 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm109")
+		(start 206.68 40.132 rbcorner)
+		(end 206.8 41.2 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm110")
+		(start 206.8 41.2 rbcorner)
+		(end 206.68 42.268 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm111")
+		(start 206.68 42.268 rbcorner)
+		(end 206.325 43.283 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm112")
+		(start 206.325 43.283 rbcorner)
+		(end 205.753 44.193 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm113")
+		(start 205.753 44.193 rbcorner)
+		(end 204.993 44.953 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm114")
+		(start 204.993 44.953 rbcorner)
+		(end 204.083 45.525 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm115")
+		(start 204.083 45.525 rbcorner)
+		(end 203.068 45.88 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm116")
+		(start 203.068 45.88 rbcorner)
+		(end 202 46 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm117")
+		(start 202 46 rbcorner)
+		(end 200.932 45.88 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm118")
+		(start 200.932 45.88 rbcorner)
+		(end 199.917 45.525 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm119")
+		(start 199.917 45.525 rbcorner)
+		(end 199.007 44.953 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm120")
+		(start 199.007 44.953 rbcorner)
+		(end 198.247 44.193 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm121")
+		(start 198.247 44.193 rbcorner)
+		(end 197.675 43.283 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm122")
+		(start 197.675 43.283 rbcorner)
+		(end 197.32 42.268 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm123")
+		(start 197.32 42.268 rbcorner)
+		(end 197.2 41.2 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm124")
+		(start 199.6 41.2 rbcorner)
+		(end 199.66 40.666 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm125")
+		(start 199.66 40.666 rbcorner)
+		(end 199.838 40.159 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm126")
+		(start 199.838 40.159 rbcorner)
+		(end 200.124 39.704 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm127")
+		(start 200.124 39.704 rbcorner)
+		(end 200.504 39.324 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm128")
+		(start 200.504 39.324 rbcorner)
+		(end 200.959 39.038 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm129")
+		(start 200.959 39.038 rbcorner)
+		(end 201.466 38.86 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm130")
+		(start 201.466 38.86 rbcorner)
+		(end 202 38.8 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm131")
+		(start 202 38.8 rbcorner)
+		(end 202.534 38.86 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm132")
+		(start 202.534 38.86 rbcorner)
+		(end 203.041 39.038 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm133")
+		(start 203.041 39.038 rbcorner)
+		(end 203.496 39.324 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm134")
+		(start 203.496 39.324 rbcorner)
+		(end 203.876 39.704 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm135")
+		(start 203.876 39.704 rbcorner)
+		(end 204.162 40.159 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm136")
+		(start 204.162 40.159 rbcorner)
+		(end 204.34 40.666 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm137")
+		(start 204.34 40.666 rbcorner)
+		(end 204.4 41.2 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm138")
+		(start 204.4 41.2 rbcorner)
+		(end 204.34 41.734 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm139")
+		(start 204.34 41.734 rbcorner)
+		(end 204.162 42.241 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm140")
+		(start 204.162 42.241 rbcorner)
+		(end 203.876 42.696 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm141")
+		(start 203.876 42.696 rbcorner)
+		(end 203.496 43.076 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm142")
+		(start 203.496 43.076 rbcorner)
+		(end 203.041 43.362 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm143")
+		(start 203.041 43.362 rbcorner)
+		(end 202.534 43.54 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm144")
+		(start 202.534 43.54 rbcorner)
+		(end 202 43.6 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm145")
+		(start 202 43.6 rbcorner)
+		(end 201.466 43.54 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm146")
+		(start 201.466 43.54 rbcorner)
+		(end 200.959 43.362 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm147")
+		(start 200.959 43.362 rbcorner)
+		(end 200.504 43.076 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm148")
+		(start 200.504 43.076 rbcorner)
+		(end 200.124 42.696 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm149")
+		(start 200.124 42.696 rbcorner)
+		(end 199.838 42.241 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm150")
+		(start 199.838 42.241 rbcorner)
+		(end 199.66 41.734 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm151")
+		(start 199.66 41.734 rbcorner)
+		(end 199.6 41.2 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm152")
+		(start 208.4 41.2 rbcorner)
+		(end 195.6 41.2 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm153")
+		(start 202 47.6 rbcorner)
+		(end 202 34.8 rbcorner)
+		(linewidth 0.1)
+	)
+	(line
+		(name "segm154")
+		(start 192.6 44 rbcorner)
+		(end 181.4 46 rbcorner)
+		(linewidth 0.15)
+	)
+	(line
+		(name "segm155")
+		(start 181.4 46 rbcorner)
+		(end 181.4 36 rbcorner)
+		(linewidth 0.15)
+	)
+	(line
+		(name "segm156")
+		(start 181.4 36 rbcorner)
+		(end 192.6 38.4 rbcorner)
+		(linewidth 0.15)
+	)
+	(line
+		(name "segm157")
+		(start 192.6 38.4 rbcorner)
+		(end 192.6 44 rbcorner)
+		(linewidth 0.15)
+	)
+	(tbtext "HARDWARE CLASSIFICATION"
+		(name "text158")
+		(pos 193.9 31.4 rbcorner)
+		(font
+			(size 1 1)
+			bold
+		)
+		(justify center)
+	)
+	(tbtext "${COMMENT4}"
+		(name "text159")
+		(pos 193.9 27.8 rbcorner)
+		(font
+			(size 2.8 2.8)
+		)
+		(justify center)
+	)
+	(tbtext "SOFTWARE:"
+		(name "text160")
+		(pos 207 22.6 rbcorner)
+		(font
+			(size 1.2 1.2)
+			bold
+		)
+		(justify left)
+	)
+	(tbtext "${KICAD_VERSION}"
+		(name "text161")
+		(pos 189.6 22.6 rbcorner)
+		(font
+			(size 1.4 1.4)
+		)
+		(justify left)
+		(maxlen 35)
+	)
+	(tbtext "PROJECT:"
+		(name "text162")
+		(pos 207 18.5 rbcorner)
+		(font
+			(size 1.2 1.2)
+			bold
+		)
+		(justify left)
+	)
+	(tbtext "${PROJECTNAME}"
+		(name "text163")
+		(pos 189.6 18.5 rbcorner)
+		(font
+			(size 1.4 1.4)
+		)
+		(justify left)
+		(maxlen 35)
+	)
+	(tbtext "MODEL FILE:"
+		(name "text164")
+		(pos 207 14.4 rbcorner)
+		(font
+			(size 1.2 1.2)
+			bold
+		)
+		(justify left)
+	)
+	(tbtext "${FILENAME}"
+		(name "text165")
+		(pos 189.6 14.4 rbcorner)
+		(font
+			(size 1.4 1.4)
+		)
+		(justify left)
+		(maxlen 35)
+	)
+	(tbtext "DRAWING FILE:"
+		(name "text166")
+		(pos 207 10.3 rbcorner)
+		(font
+			(size 1.2 1.2)
+			bold
+		)
+		(justify left)
+	)
+	(tbtext "${COMMENT5}"
+		(name "text167")
+		(pos 189.6 10.3 rbcorner)
+		(font
+			(size 1.4 1.4)
+		)
+		(justify left)
+		(maxlen 35)
+	)
+	(tbtext "LAST MODIFIED:"
+		(name "text168")
+		(pos 207 6.2 rbcorner)
+		(font
+			(size 1.2 1.2)
+			bold
+		)
+		(justify left)
+	)
+	(tbtext "${COMMENT3}"
+		(name "text169")
+		(pos 189.6 6.2 rbcorner)
+		(font
+			(size 1.4 1.4)
+		)
+		(justify left)
+		(maxlen 35)
+	)
+	(tbtext "RELEASED STATE:"
+		(name "text170")
+		(pos 207 2.1 rbcorner)
+		(font
+			(size 1.2 1.2)
+			bold
+		)
+		(justify left)
+	)
+	(tbtext "${RELEASED_STATE}"
+		(name "text171")
+		(pos 189.6 2.1 rbcorner)
+		(font
+			(size 1.4 1.4)
+		)
+		(justify left)
+		(maxlen 35)
+	)
+	(line
+		(name "segm172")
+		(start 103.4 53.9 rbcorner)
+		(end 103.4 0 rbcorner)
+		(linewidth 0.3)
+	)
+	(line
+		(name "segm173")
+		(start 153.4 51.2 rbcorner)
+		(end 103.4 51.2 rbcorner)
+	)
+	(line
+		(name "segm174")
+		(start 153.4 45.2 rbcorner)
+		(end 103.4 45.2 rbcorner)
+	)
+	(line
+		(name "segm175")
+		(start 153.4 37 rbcorner)
+		(end 103.4 37 rbcorner)
+	)
+	(line
+		(name "segm176")
+		(start 153.4 34.4 rbcorner)
+		(end 103.4 34.4 rbcorner)
+	)
+	(line
+		(name "segm177")
+		(start 153.4 23 rbcorner)
+		(end 103.4 23 rbcorner)
+	)
+	(line
+		(name "segm178")
+		(start 153.4 15 rbcorner)
+		(end 103.4 15 rbcorner)
+		(linewidth 0.3)
+	)
+	(tbtext "INCH BLOCK TOLERANCE:        IN"
+		(name "text179")
+		(pos 128.4 52.55 rbcorner)
+		(font
+			(size 1 1)
+		)
+		(justify center)
+	)
+	(line
+		(name "segm180")
+		(start 137.2 51.2 rbcorner)
+		(end 137.2 45.2 rbcorner)
+	)
+	(line
+		(name "segm181")
+		(start 123.2 51.2 rbcorner)
+		(end 123.2 45.2 rbcorner)
+	)
+	(tbtext ".XX\n±.02"
+		(name "text182")
+		(pos 145.3 48.2 rbcorner)
+		(font
+			(size 1.5 1.5)
+		)
+		(justify center)
+	)
+	(tbtext ".XXX\n±.005"
+		(name "text183")
+		(pos 130.2 48.2 rbcorner)
+		(font
+			(size 1.5 1.5)
+		)
+		(justify center)
+	)
+	(tbtext "X/X\n±1/16"
+		(name "text184")
+		(pos 113.3 48.2 rbcorner)
+		(font
+			(size 1.5 1.5)
+		)
+		(justify center)
+	)
+	(tbtext "REMOVE ALL BURRS\nAND SHARP EDGES\nR.010 OR CHAMFER MAX."
+		(name "text185")
+		(pos 138.4 41.1 rbcorner)
+		(font
+			(size 1.2 1.2)
+		)
+		(justify center)
+	)
+	(line
+		(name "segm186")
+		(start 123.4 45.2 rbcorner)
+		(end 123.4 37 rbcorner)
+	)
+	(line
+		(name "segm187")
+		(start 113.4 45.2 rbcorner)
+		(end 113.4 37 rbcorner)
+	)
+	(tbtext "∠\n±.5°"
+		(name "text188")
+		(pos 118.4 41.1 rbcorner)
+		(font
+			(size 1.5 1.5)
+		)
+		(justify center)
+	)
+	(tbtext "125\n√\nµIN"
+		(name "text189")
+		(pos 108.4 41.1 rbcorner)
+		(font
+			(size 1.2 1.2)
+		)
+		(justify center)
+	)
+	(tbtext "METRIC BLOCK TOLERANCE:        MM"
+		(name "text190")
+		(pos 128.4 35.7 rbcorner)
+		(font
+			(size 1 1)
+		)
+		(justify center)
+	)
+	(line
+		(name "segm191")
+		(start 153.4 30.6 rbcorner)
+		(end 103.4 30.6 rbcorner)
+	)
+	(line
+		(name "segm192")
+		(start 153.4 26.6 rbcorner)
+		(end 103.4 26.6 rbcorner)
+	)
+	(line
+		(name "segm193")
+		(start 143 34.4 rbcorner)
+		(end 143 23 rbcorner)
+	)
+	(line
+		(name "segm194")
+		(start 133 34.4 rbcorner)
+		(end 133 23 rbcorner)
+	)
+	(line
+		(name "segm195")
+		(start 123 34.4 rbcorner)
+		(end 123 23 rbcorner)
+	)
+	(line
+		(name "segm196")
+		(start 113.4 34.4 rbcorner)
+		(end 113.4 23 rbcorner)
+	)
+	(tbtext "≥"
+		(name "text197")
+		(pos 148.2 32.5 rbcorner)
+		(font
+			(size 1.4 1.4)
+		)
+		(justify center)
+	)
+	(tbtext "0"
+		(name "text198")
+		(pos 138 32.5 rbcorner)
+		(font
+			(size 1.4 1.4)
+		)
+		(justify center)
+	)
+	(tbtext "100"
+		(name "text199")
+		(pos 128 32.5 rbcorner)
+		(font
+			(size 1.4 1.4)
+		)
+		(justify center)
+	)
+	(tbtext "500"
+		(name "text200")
+		(pos 118.2 32.5 rbcorner)
+		(font
+			(size 1.4 1.4)
+		)
+		(justify center)
+	)
+	(tbtext "1000"
+		(name "text201")
+		(pos 108.4 32.5 rbcorner)
+		(font
+			(size 1.4 1.4)
+		)
+		(justify center)
+	)
+	(tbtext "<"
+		(name "text202")
+		(pos 148.2 28.6 rbcorner)
+		(font
+			(size 1.4 1.4)
+		)
+		(justify center)
+	)
+	(tbtext "100"
+		(name "text203")
+		(pos 138 28.6 rbcorner)
+		(font
+			(size 1.4 1.4)
+		)
+		(justify center)
+	)
+	(tbtext "500"
+		(name "text204")
+		(pos 128 28.6 rbcorner)
+		(font
+			(size 1.4 1.4)
+		)
+		(justify center)
+	)
+	(tbtext "1000"
+		(name "text205")
+		(pos 118.2 28.6 rbcorner)
+		(font
+			(size 1.4 1.4)
+		)
+		(justify center)
+	)
+	(tbtext ">1000"
+		(name "text206")
+		(pos 108.4 28.6 rbcorner)
+		(font
+			(size 1.4 1.4)
+		)
+		(justify center)
+	)
+	(tbtext "±"
+		(name "text207")
+		(pos 148.2 24.8 rbcorner)
+		(font
+			(size 1.4 1.4)
+		)
+		(justify center)
+	)
+	(tbtext "0.3"
+		(name "text208")
+		(pos 138 24.8 rbcorner)
+		(font
+			(size 1.4 1.4)
+		)
+		(justify center)
+	)
+	(tbtext "0.4"
+		(name "text209")
+		(pos 128 24.8 rbcorner)
+		(font
+			(size 1.4 1.4)
+		)
+		(justify center)
+	)
+	(tbtext "0.5"
+		(name "text210")
+		(pos 118.2 24.8 rbcorner)
+		(font
+			(size 1.4 1.4)
+		)
+		(justify center)
+	)
+	(tbtext "1.5"
+		(name "text211")
+		(pos 108.4 24.8 rbcorner)
+		(font
+			(size 1.4 1.4)
+		)
+		(justify center)
+	)
+	(tbtext "REMOVE ALL BURRS\nAND SHARP EDGES\nR0.25 OR CHAMFER MAX."
+		(name "text212")
+		(pos 138.4 19 rbcorner)
+		(font
+			(size 1.2 1.2)
+		)
+		(justify center)
+	)
+	(line
+		(name "segm213")
+		(start 123.4 23 rbcorner)
+		(end 123.4 15 rbcorner)
+	)
+	(line
+		(name "segm214")
+		(start 113.4 23 rbcorner)
+		(end 113.4 15 rbcorner)
+	)
+	(tbtext "∠\n±0.5°"
+		(name "text215")
+		(pos 118.4 19 rbcorner)
+		(font
+			(size 1.5 1.5)
+		)
+		(justify center)
+	)
+	(tbtext "√\nµM"
+		(name "text216")
+		(pos 108.4 19 rbcorner)
+		(font
+			(size 1.2 1.2)
+		)
+		(justify center)
+	)
+	(line
+		(name "segm217")
+		(start 128.4 15 rbcorner)
+		(end 128.4 0 rbcorner)
+	)
+	(line
+		(name "segm218")
+		(start 153.4 10 rbcorner)
+		(end 103.4 10 rbcorner)
+	)
+	(line
+		(name "segm219")
+		(start 153.4 4.68 rbcorner)
+		(end 103.4 4.68 rbcorner)
+	)
+	(tbtext "${NEXT_ASSY}"
+		(name "text220")
+		(pos 140.9 12.5 rbcorner)
+		(font
+			(size 1.8 1.8)
+		)
+		(justify center)
+	)
+	(tbtext "${USED_ON}"
+		(name "text221")
+		(pos 115.9 12.5 rbcorner)
+		(font
+			(size 1.8 1.8)
+		)
+		(justify center)
+	)
+	(tbtext "NEXT ASSY"
+		(name "text222")
+		(pos 140.9 2.34 rbcorner)
+		(font
+			(size 1.4 1.4)
+		)
+		(justify center)
+	)
+	(tbtext "USED ON"
+		(name "text223")
+		(pos 115.9 2.34 rbcorner)
+		(font
+			(size 1.4 1.4)
+		)
+		(justify center)
+	)
+	(line
+		(name "segm224")
+		(start 103.4 46.4 rbcorner)
+		(end 0 46.4 rbcorner)
+	)
+	(tbtext "NATIONAL AERONAUTICS AND\nSPACE ADMINISTRATION"
+		(name "text225")
+		(pos 102.6 50.2 rbcorner)
+		(font
+			(size 1.1 1.1)
+		)
+		(justify left)
+	)
+	(tbtext "Goddard Space Flight Center"
+		(name "text226")
+		(pos 72.6 50.2 rbcorner)
+		(font
+			(size 1.7 1.7)
+		)
+		(justify left)
+	)
+	(tbtext "GREENBELT, MD"
+		(name "text227")
+		(pos 24.6 52.2 rbcorner)
+		(font
+			(size 1 1)
+		)
+		(justify left)
+	)
+	(tbtext "WALLOPS ISLAND, VA"
+		(name "text228")
+		(pos 24.6 48.2 rbcorner)
+		(font
+			(size 1 1)
+		)
+		(justify left)
+	)
+	(line
+		(name "segm229")
+		(start 4.2 53.9 rbcorner)
+		(end 4.2 46.4 rbcorner)
+	)
+	(line
+		(name "segm230")
+		(start 4.2 50.2 rbcorner)
+		(end 0 50.2 rbcorner)
+	)
+	(tbtext "X"
+		(name "text231")
+		(pos 2.1 52 rbcorner)
+		(font
+			(size 1.4 1.4)
+		)
+		(justify center)
+	)
+	(line
+		(name "segm232")
+		(start 103.4 35 rbcorner)
+		(end 61.2 35 rbcorner)
+	)
+	(tbtext "ELECTRONIC SIGNATURES ARE\nAVAILABLE ONLINE AT:"
+		(name "text233")
+		(pos 102.6 42.6 rbcorner)
+		(font
+			(size 1.5 1.5)
+		)
+		(justify left)
+	)
+	(tbtext "${CM_URL}"
+		(name "text234")
+		(pos 102.6 37 rbcorner)
+		(font
+			(size 1.2 1.2)
+		)
+		(justify left)
+		(maxlen 40)
+	)
+	(line
+		(name "segm235")
+		(start 61.2 46.4 rbcorner)
+		(end 61.2 0 rbcorner)
+		(linewidth 0.3)
+	)
+	(tbtext "DESIGNER"
+		(name "text236")
+		(pos 102.6 33.4 rbcorner)
+		(font
+			(size 1 1)
+			bold
+		)
+		(justify left)
+	)
+	(tbtext "${COMMENT6}"
+		(name "text237")
+		(pos 101.8 30.8 rbcorner)
+		(font
+			(size 1.8 1.8)
+		)
+		(justify left)
+		(maxlen 40)
+	)
+	(line
+		(name "segm238")
+		(start 103.4 28.86 rbcorner)
+		(end 61.2 28.86 rbcorner)
+	)
+	(tbtext "CHECKER"
+		(name "text239")
+		(pos 102.6 27.26 rbcorner)
+		(font
+			(size 1 1)
+			bold
+		)
+		(justify left)
+	)
+	(tbtext "${COMMENT7}"
+		(name "text240")
+		(pos 101.8 24.66 rbcorner)
+		(font
+			(size 1.8 1.8)
+		)
+		(justify left)
+		(maxlen 40)
+	)
+	(line
+		(name "segm241")
+		(start 103.4 23.08 rbcorner)
+		(end 61.2 23.08 rbcorner)
+	)
+	(tbtext "ENGINEER-MECH"
+		(name "text242")
+		(pos 102.6 21.48 rbcorner)
+		(font
+			(size 1 1)
+			bold
+		)
+		(justify left)
+	)
+	(tbtext "${COMMENT8}"
+		(name "text243")
+		(pos 101.8 18.88 rbcorner)
+		(font
+			(size 1.8 1.8)
+		)
+		(justify left)
+		(maxlen 40)
+	)
+	(line
+		(name "segm244")
+		(start 103.4 17.4 rbcorner)
+		(end 61.2 17.4 rbcorner)
+	)
+	(tbtext "ENGINEER-STRESS"
+		(name "text245")
+		(pos 102.6 15.8 rbcorner)
+		(font
+			(size 1 1)
+			bold
+		)
+		(justify left)
+	)
+	(tbtext "${ENGINEER_STRESS}"
+		(name "text246")
+		(pos 101.8 13.2 rbcorner)
+		(font
+			(size 1.8 1.8)
+		)
+		(justify left)
+		(maxlen 40)
+	)
+	(line
+		(name "segm247")
+		(start 103.4 11.4 rbcorner)
+		(end 61.2 11.4 rbcorner)
+	)
+	(tbtext "ENGINEER-THERM"
+		(name "text248")
+		(pos 102.6 9.8 rbcorner)
+		(font
+			(size 1 1)
+			bold
+		)
+		(justify left)
+	)
+	(tbtext "${ENGINEER_THERM}"
+		(name "text249")
+		(pos 101.8 7.2 rbcorner)
+		(font
+			(size 1.8 1.8)
+		)
+		(justify left)
+		(maxlen 40)
+	)
+	(line
+		(name "segm250")
+		(start 103.4 5.6 rbcorner)
+		(end 61.2 5.6 rbcorner)
+	)
+	(tbtext "PDL"
+		(name "text251")
+		(pos 102.6 4 rbcorner)
+		(font
+			(size 1 1)
+			bold
+		)
+		(justify left)
+	)
+	(tbtext "${COMMENT9}"
+		(name "text252")
+		(pos 101.8 1.4 rbcorner)
+		(font
+			(size 1.8 1.8)
+		)
+		(justify left)
+		(maxlen 40)
+	)
+	(line
+		(name "segm253")
+		(start 185.6 0 rbcorner)
+		(end 185.6 -5.5 rbcorner)
+	)
+	(tbtext "FOLD\nLINE"
+		(name "text254")
+		(pos 183.6 -4 rbcorner)
+		(font
+			(size 1 1)
+		)
+		(justify left)
+	)
+)

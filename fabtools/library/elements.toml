@@ -1,0 +1,61 @@
+# fabtools/library/elements.toml -- the drawing elements (the `group` of the items in a fab_drawing.toml)
+# as a tree: a child can only be drawn while its parent is on.  `help` is the hover text.
+# The Drawing elements page lists them in this file's order; see LIBRARY.md in the plugin folder.
+
+[[element]]
+id = "outline_dims"
+label = "Board outline dimensions"
+help = "Size, radius, chamfer, cut-out and bolt-circle dimensions of the board profile."
+
+[[element]]
+id = "view_titles"
+label = "View titles"
+help = "The caption under each board view, such as PRIMARY SIDE (LAYER 1) and SCALE 1:1."
+
+[[element]]
+id = "datums"
+label = "Datum feature symbols"
+help = "The datum A, B and C symbols that the position and profile tolerances refer to."
+
+[[element]]
+id = "fcf"
+label = "Feature control frames (GD&T)"
+parent = "datums"
+help = "The position and profile tolerance frames, and the hole-size callouts that go with them. Each frame refers to datums A, B and C."
+
+[[element]]
+id = "drill_table"
+label = "Drill table"
+help = "The table of hole sizes: tag, finished size, tolerance, plating and quantity."
+
+[[element]]
+id = "hole_tags"
+label = "Hole tags"
+parent = "drill_table"
+help = "The drill-table letters drawn at the holes in the view, with their leaders."
+
+[[element]]
+id = "stackup"
+label = "Stack-up diagram"
+help = "Cross-section of the layer build (copper, dielectric, mask, finish and thickness), not to scale."
+
+[[element]]
+id = "ddt"
+label = "Design data table"
+help = "The table of the data files the board is made from (Gerber, drill, schematic)."
+
+[[element]]
+id = "notes"
+label = "Fabrication notes"
+help = "The numbered notes column. While it is off, the Notes page is not drawn."
+
+[[element]]
+id = "list_of_material"
+label = "List of material"
+parent = "notes"
+help = "The list-of-material entry, which points to the material note (SEE NOTE n)."
+
+[[element]]
+id = "sheet2"
+label = "Sheet 2"
+help = "The second sheet. While it is off, every item on sheet 2 is left out."

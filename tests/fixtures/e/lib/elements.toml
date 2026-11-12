@@ -1,0 +1,25 @@
+[[element]]
+id = "outline"
+label = "Board outline"
+help = "The board outline."
+
+[[element]]
+id = "marking"
+label = "Marking"
+help = "The marking circle."
+
+[[element]]
+id = "datums"
+label = "Datums"
+help = "The datum symbols."
+
+[[element]]
+id = "fcf"
+label = "Feature control frames"
+parent = "datums"
+help = "Frames that refer to the datums."
+
+[[element]]
+id = "sheet2"
+label = "Second sheet"
+help = "The back-side sheet."

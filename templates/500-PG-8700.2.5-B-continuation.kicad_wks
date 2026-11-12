@@ -1,0 +1,364 @@
+(kicad_wks
+	(version 20231118)
+	(generator "pl_editor")
+	(generator_version "10.0")
+	(setup
+		(textsize 1.5 1.5)
+		(linewidth 0.15)
+		(textlinewidth 0.15)
+		(left_margin 9.525)
+		(right_margin 9.525)
+		(top_margin 9.525)
+		(bottom_margin 9.525)
+	)
+	(rect
+		(name "border255")
+		(start 0 0 ltcorner)
+		(end 0 0 rbcorner)
+		(linewidth 0.5)
+	)
+	(line
+		(name "segm256")
+		(start 103.188 0 ltcorner)
+		(end 103.188 -4 ltcorner)
+	)
+	(line
+		(name "segm257")
+		(start 103.188 0 lbcorner)
+		(end 103.188 -4 lbcorner)
+	)
+	(line
+		(name "segm258")
+		(start 206.375 0 ltcorner)
+		(end 206.375 -4 ltcorner)
+	)
+	(line
+		(name "segm259")
+		(start 206.375 0 lbcorner)
+		(end 206.375 -4 lbcorner)
+	)
+	(line
+		(name "segm260")
+		(start 309.562 0 ltcorner)
+		(end 309.562 -4 ltcorner)
+	)
+	(line
+		(name "segm261")
+		(start 309.562 0 lbcorner)
+		(end 309.562 -4 lbcorner)
+	)
+	(line
+		(name "segm262")
+		(start 0 130.175 ltcorner)
+		(end -4 130.175 ltcorner)
+	)
+	(line
+		(name "segm263")
+		(start 0 130.175 rtcorner)
+		(end -4 130.175 rtcorner)
+	)
+	(tbtext "1"
+		(name "text264")
+		(pos 361.156 -4.763 ltcorner)
+		(font
+			(size 2.5 2.5)
+		)
+		(justify center)
+	)
+	(tbtext "1"
+		(name "text265")
+		(pos 361.156 -4.763 lbcorner)
+		(font
+			(size 2.5 2.5)
+		)
+		(justify center)
+	)
+	(tbtext "2"
+		(name "text266")
+		(pos 257.969 -4.763 ltcorner)
+		(font
+			(size 2.5 2.5)
+		)
+		(justify center)
+	)
+	(tbtext "2"
+		(name "text267")
+		(pos 257.969 -4.763 lbcorner)
+		(font
+			(size 2.5 2.5)
+		)
+		(justify center)
+	)
+	(tbtext "3"
+		(name "text268")
+		(pos 154.781 -4.763 ltcorner)
+		(font
+			(size 2.5 2.5)
+		)
+		(justify center)
+	)
+	(tbtext "3"
+		(name "text269")
+		(pos 154.781 -4.763 lbcorner)
+		(font
+			(size 2.5 2.5)
+		)
+		(justify center)
+	)
+	(tbtext "4"
+		(name "text270")
+		(pos 51.594 -4.763 ltcorner)
+		(font
+			(size 2.5 2.5)
+		)
+		(justify center)
+	)
+	(tbtext "4"
+		(name "text271")
+		(pos 51.594 -4.763 lbcorner)
+		(font
+			(size 2.5 2.5)
+		)
+		(justify center)
+	)
+	(tbtext "B"
+		(name "text272")
+		(pos -4.763 65.087 ltcorner)
+		(font
+			(size 2.5 2.5)
+		)
+		(justify center)
+	)
+	(tbtext "B"
+		(name "text273")
+		(pos -4.763 65.087 rtcorner)
+		(font
+			(size 2.5 2.5)
+		)
+		(justify center)
+	)
+	(tbtext "A"
+		(name "text274")
+		(pos -4.763 195.262 ltcorner)
+		(font
+			(size 2.5 2.5)
+		)
+		(justify center)
+	)
+	(tbtext "A"
+		(name "text275")
+		(pos -4.763 195.262 rtcorner)
+		(font
+			(size 2.5 2.5)
+		)
+		(justify center)
+	)
+	(rect
+		(name "rect276")
+		(start -0.5 75.4 rbcorner)
+		(end -7 128 rbcorner)
+		(linewidth 0.25)
+	)
+	(line
+		(name "segm277")
+		(start -0.5 84.4 rbcorner)
+		(end -7 84.4 rbcorner)
+	)
+	(tbtext "DWG NO."
+		(name "text278")
+		(pos -3.75 127 rbcorner)
+		(rotate -90)
+		(font
+			(size 1 1)
+		)
+		(justify left)
+	)
+	(tbtext "${COMMENT2}"
+		(name "text279")
+		(pos -3.75 119 rbcorner)
+		(rotate -90)
+		(font
+			(size 5 5)
+		)
+		(justify left)
+		(maxlen 33.6)
+	)
+	(tbtext "REV"
+		(name "text280")
+		(pos -3.75 83.4 rbcorner)
+		(rotate -90)
+		(font
+			(size 0.9 0.9)
+		)
+		(justify left)
+	)
+	(tbtext "${REVISION}"
+		(name "text281")
+		(pos -3.75 79.6 rbcorner)
+		(rotate -90)
+		(font
+			(size 2 2)
+		)
+		(justify left)
+	)
+	(rect
+		(name "rect282")
+		(start 61.2 41.2 rbcorner)
+		(end 0 0 rbcorner)
+		(linewidth 0.3)
+	)
+	(line
+		(name "segm283")
+		(start 61.2 11.4 rbcorner)
+		(end 0 11.4 rbcorner)
+	)
+	(line
+		(name "segm284")
+		(start 61.2 3.6 rbcorner)
+		(end 0 3.6 rbcorner)
+	)
+	(tbtext "TITLE"
+		(name "text285")
+		(pos 60.2 39.6 rbcorner)
+		(font
+			(size 1.1 1.1)
+		)
+		(justify left)
+	)
+	(tbtext "${TITLE}"
+		(name "text286")
+		(pos 30.6 32.2 rbcorner)
+		(font
+			(size 4.6 4.6)
+		)
+		(justify center)
+		(maxlen 58.2)
+	)
+	(tbtext "${COMPANY}"
+		(name "text287")
+		(pos 30.6 24.7 rbcorner)
+		(font
+			(size 4.6 4.6)
+		)
+		(justify center)
+		(maxlen 58.2)
+	)
+	(tbtext "${COMMENT1}"
+		(name "text288")
+		(pos 30.6 17.2 rbcorner)
+		(font
+			(size 4.6 4.6)
+		)
+		(justify center)
+		(maxlen 58.2)
+	)
+	(line
+		(name "segm289")
+		(start 55.68 11.4 rbcorner)
+		(end 55.68 3.6 rbcorner)
+	)
+	(line
+		(name "segm290")
+		(start 37.88 11.4 rbcorner)
+		(end 37.88 3.6 rbcorner)
+	)
+	(line
+		(name "segm291")
+		(start 5.6 11.4 rbcorner)
+		(end 5.6 3.6 rbcorner)
+	)
+	(line
+		(name "segm292")
+		(start 37.88 3.6 rbcorner)
+		(end 37.88 0 rbcorner)
+	)
+	(tbtext "SIZE"
+		(name "text293")
+		(pos 60.6 9.8 rbcorner)
+		(font
+			(size 1 1)
+		)
+		(justify left)
+	)
+	(tbtext "${PAPER}"
+		(name "text294")
+		(pos 58.44 6.2 rbcorner)
+		(font
+			(size 2.4 2.4)
+		)
+		(justify center)
+	)
+	(tbtext "CAGE CODE:"
+		(name "text295")
+		(pos 54.88 9.8 rbcorner)
+		(font
+			(size 1.1 1.1)
+		)
+		(justify left)
+	)
+	(tbtext "36FC1"
+		(name "text296")
+		(pos 46.78 6.2 rbcorner)
+		(font
+			(size 2.4 2.4)
+		)
+		(justify center)
+	)
+	(tbtext "DWG NO."
+		(name "text297")
+		(pos 37.08 9.8 rbcorner)
+		(font
+			(size 1.1 1.1)
+		)
+		(justify left)
+	)
+	(tbtext "${COMMENT2}"
+		(name "text298")
+		(pos 21.74 6.2 rbcorner)
+		(font
+			(size 4.5 4.5)
+		)
+		(justify center)
+		(maxlen 31.28)
+	)
+	(tbtext "REV"
+		(name "text299")
+		(pos 2.8 9.8 rbcorner)
+		(font
+			(size 1 1)
+		)
+		(justify center)
+	)
+	(tbtext "${REVISION}"
+		(name "text300")
+		(pos 2.8 6.2 rbcorner)
+		(font
+			(size 2.4 2.4)
+		)
+		(justify center)
+	)
+	(tbtext "SCALE:"
+		(name "text301")
+		(pos 60.4 1.8 rbcorner)
+		(font
+			(size 1.3 1.3)
+		)
+		(justify left)
+	)
+	(tbtext "${SCALE}"
+		(name "text302")
+		(pos 50 1.8 rbcorner)
+		(font
+			(size 1.6 1.6)
+		)
+		(justify left)
+	)
+	(tbtext "SHEET: ${#} OF ${##}"
+		(name "text303")
+		(pos 0.8 1.8 rbcorner)
+		(font
+			(size 1.6 1.6)
+		)
+		(justify right)
+	)
+)

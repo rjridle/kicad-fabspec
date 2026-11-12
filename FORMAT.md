@@ -1,0 +1,188 @@
+# fab_drawing.toml format
+
+The owner of the `fabrication/fab_drawing.toml` format. `fabtools/drawing.py` reads it and
+writes the fabrication drawing into the board; `fabtools/package.py`, `fabtools/export.py`
+and `fabtools/assembly.py` read the `[spec]`, `[export]` and `[assembly]` tables.
+
+The file lives at `<board dir>/fabrication/fab_drawing.toml`. A board that has none is
+drafted from a preset first (Create draft in the FabSpec window, or `fab-package draft`).
+
+## Drawing data
+
+Everything below is the drawing description; drafted and hand-written files use
+the same format. Expressions are Python and the toml is trusted project data.
+
+```text
+What it changes in BOARD, and nothing else (every other byte is kept, line
+endings too):
+- every top-level gr_*/dimension item on the three drawing layers is removed
+  and regenerated: Dwgs.User = sheet 1 graphics, Cmts.User = sheet 1 notes
+  (so the User_Comments Gerber carries the notes), Eco1.User = sheet 2;
+- (paper ...) and (title_block ...).
+Re-running it is safe: the output depends only on DATA and the board, and the
+uuids are uuid5 of a fixed namespace and the item's sequence number.
+
+By default sheet 2 is plotted mirrored (kicad-cli --mirror flips the page
+about its centre, x -> PAGE_W - x), so it shows the secondary side as seen
+from there. Sheet-2 items are given in the reading frame of the plotted sheet;
+the drawing code writes them at the mirrored x with (justify ... mirror), and native
+dimension objects (whose text would read backwards) are never used: every
+dimension is drawn from lines, arrowheads and text. With [page] sheet2_view =
+"primary", sheet 2 is not mirrored: it shows the secondary side as seen from
+the primary side, like the Gerber data (for notes that say all layers are
+viewed from the primary side). The plot step reads which from the board.
+
+DATA (TOML) holds everything specific to the board; fabtools/drawing.py holds the
+drafting. Tables:
+  [page]        paper = "B" (B, C or D, landscape); sheet2_view =
+                "secondary" (default, mirrored) or "primary".
+  [title_block] title, company, comment1 (three title lines), date, rev,
+                comment2..comment9: DWG NO, last modified, hardware class,
+                drawing file, designer, checker, mechanical engineer, PDL,
+                as the drawing sheets print them.
+  [style]       optional overrides of STYLE below (text sizes in mm).
+  [geometry]    name = "expression", evaluated in order. Expressions are
+                Python, evaluated with the board facts and helpers below plus
+                every name defined before. DATA is trusted project data.
+  checks        list of expressions that must all be true, e.g. that a
+                diameter the notes quote matches the copper. Run first.
+  [notes]       text: one note per line, "LABEL|TEXT". LABEL "1." starts a
+                general note, "1.1." etc. a sub-note, "a." a list item.
+                sheet1 = {heading, heading_at, at, width, bottom}: the column
+                on sheet 1; notes that don't fit above `bottom` continue, from
+                the next general note, in sheet2 = {heading, heading_at, at,
+                width} (sheet 1 then ends "(NOTES CONTINUED ON SHEET 2)").
+                Or sheet1b = {at, width, bottom}, or a list of them: more
+                columns on sheet 1 (no heading), filled in order, so every
+                note stays on sheet 1 and in the User_Comments Gerber. A
+                general note goes whole into the first column with room; one
+                too tall for the next column is split between its entries.
+                Notes that don't fit all the columns stop the run.
+  [[sheet1]], [[sheet2]]
+                drawing items, written in the order given, after the board
+                outline (Edge.Cuts, copied at THICK width) that each sheet
+                gets first. No [[sheet2]] means a one-sheet drawing.
+Items (`type` = ...). Points are [x, y] page mm (each an expression or a
+number) or an expression giving a P; numbers may be expressions; text
+fields are Python f-strings ("Ø{inch(2 * R)}", "{D:.2f}"; {{ for a brace):
+  text     s, at, size ("txt" | "head" | "view" | mm), just ("left",
+           "right", plus "top"/"bottom"), rot
+  line     a, b, width, dash          circle   c, r, width, dash
+  leader   tip, knee, end (optional), arrow (default true)
+  callout  tip, knee, side ("left"|"right"), text (string or list): a leader
+           with a 3 mm shoulder and the text lines stacked at its end
+  tag      text, at: a lettered circle (hole tags)
+  fcf      at (top left), symbol ("position" | "profile"), tol, datums,
+           dia (default true): a feature control frame
+  datum    letter, box (centre), tip, base ("h" | "v"): datum feature symbol
+  vdim     x_feat, y0, y1, x_line, label, ext_from (optional)
+  hdim     x0, x1, y_feat, y_line, label
+  table    at, title, cols ([[header, width], ...]), rows, footer
+  stackup  at, title, width, layers ([{h, fill = "solid" | "cross_hatch" |
+           "hatch", labels}]), legend {labels}, thickness {label, from, to}
+           and datum {letter, at, label}: `from`, `to`, `at` are layer
+           indices whose top edge is meant (len(layers) = bottom edge)
+  notes    the notes column of this sheet ([notes] above)
+
+Board facts and helpers available to expressions:
+  P(x, y)           point with .x .y, + - and * by a number
+  polar(c, r, deg)  c + r at deg (KiCad screen angle: y down, clockwise)
+  m(p)              p mirrored for sheet 2 (PAGE_W - x; p itself when
+                    sheet2_view = "primary")
+  inch(mm, nd=3)    "0.116" -> ".116"; IN = 25.4
+  width(s, size)    text width in mm; fcf_width(tol, ndatums, dia=True)
+  PAGE_W, PAGE_H, PITCH (notes line pitch), TXT, HEAD, VIEW, math
+  origin            the aux (drill/plot) origin
+  centre            centre of the Edge.Cuts bounding box; edge_bbox
+                    (x0, y0, x1, y1); edge_arcs: [.c, .r] of Edge.Cuts arcs
+  fp(ref)           footprint: .pos, .rot, .pads [.num, .pos, .size, .drill]
+  vias              [.pos, .size, .drill], sorted by y then x
+  circles(layer)    gr_circles on a layer: [.c, .r, .w], smallest r first
+  zones(net)        zones of a net: [.name, .layer, .pts, .bbox, .c, .r]
+                    (.pts samples arcs every 5 degrees; .r = half the
+                    bounding-box width, the radius of a circular zone)
+```
+
+## `group` (any `[[sheet1]]` / `[[sheet2]]` item)
+
+An item may carry `group = "<name>"`. When the `[spec]` table switches that group off
+(`[spec.elements] off = ["marking"]`), the item is skipped. Items without `group` are always
+drawn, and `group` means nothing to the renderer otherwise. `"sheet2"` is a group name too:
+switching it off gives a one-sheet drawing.
+
+## Notes that continue on sheet 2
+
+If the notes overflow sheet 1 into `[notes.sheet2]`, a `[[sheet2]]` item with
+`type = "notes"` must exist, or the run stops with an error (the lines would vanish).
+
+## `[spec]`
+
+The spec tables replace `[notes].text` with the notes the preset and the board's facts resolve
+to. The `[notes]` layout keys (`sheet1`, `sheet1b`, `sheet2`) stay as written. The FabSpec
+window writes these tables; the ids they use (fields, choices, notes, elements, presets) are
+defined in the library, described in [LIBRARY.md](LIBRARY.md).
+
+| Key | Holds |
+|---|---|
+| `preset` | The preset id. |
+| `locked` | Field ids kept when the preset changes ("Keep on preset change"). |
+| `overrides` | Fields the preset requires that you chose to change anyway. |
+| `outputs` | What Generate makes (the Outputs page). |
+| `[spec.values]` | Field values that differ from what the preset, the board or the defaults give. |
+| `[spec.custom]` | The typed text of a field set to Custom…. |
+| `[spec.notes]` | `on` and `off`: note ids ticked or unticked by hand. `custom`: added notes, `{ after = "<note id>", label = "", text = "..." }` (an empty `label` is numbered automatically). |
+| `[spec.notes.edits]` | `<note id> = "..."`: replacement wording for one note on this board. |
+| `[spec.elements]` | `off`: the drawing element groups switched off (`"sheet2"` too). |
+
+**Where a field's value comes from,** first match wins:
+1. the board, for a field with `from_board` whose fact the board states (it can't be changed
+   here; change it in Board Setup);
+2. `[spec.values]` and `[spec.custom]`;
+3. the preset's values;
+4. a `sets` of another chosen choice;
+5. the field's `default`.
+
+**Which notes are shown:** a note is on when its `when` is true and it isn't `default = false`.
+Then the chosen choices' `notes_on`/`notes_off` apply, then the preset's, then
+`[spec.notes] on`/`off`. A note whose drawing elements aren't drawn is switched off, and a
+sub-note is shown only with its parent. A spec that contradicts itself (a `requires` not met,
+a note ticked on whose `when` is false, a `{note:id}` that points at a hidden note) is refused,
+with the list of conflicts.
+
+With `[spec]`, an item's text (a table's cells and a stack-up's labels too) can cite a note by id: `"SEE NOTE {note['material']}"` prints the
+number the note has in this drawing, so the citation follows when notes are switched on or off.
+A note that is not shown cannot be cited (the spec refuses it), and a literal `NOTE 2` in any of
+them is reported as a warning in the run's summary. Without `[spec]` there is no `note` name.
+
+## `[export]`
+
+Optional. Without it the Gerbers, drills and schematic PDF are exported with the defaults
+below (`fabtools/export.py`); `--drill-origin plot` is used exactly when the board has
+`(useauxorigin yes)`.
+
+```toml
+[export]
+gerbers = ["--board-plot-params"]      # replaces the gerber flags
+drills = [["--format","excellon","--excellon-separate-th","--generate-map","--map-format","gerberx2"],
+          ["--format","gerber","--excellon-separate-th"]]
+drill_origin = "plot"                  # "plot" | "absolute"; default from useauxorigin
+schematic = true                       # also export the schematic PDF (default true)
+zip = "{name}_fab_{date}.zip"          # {name} board name, {date} YYYY-MM-DD
+```
+
+`gerbers` is the argument list given to `kicad-cli pcb export gerbers` (after `-o` and before
+the board); `drills` is a list of argument lists, one `kicad-cli pcb export drill` call each
+(the output dir, `--drill-origin` and the board are added). The whole Gerber set is rewritten
+on every run.
+
+## `[assembly]`
+
+Optional; passed as is to `fabtools/assembly.py`, which documents its keys.
+
+## The zip
+
+`package` zips the files listed in `fabrication/README.txt`'s FILES section: the lines
+indented two spaces whose first token starts with the board name and ends in `.gbr`, `.drl`,
+`.gbrjob` or `.pdf`, up to the first blank line. Each is looked up in `fabrication/gerbers/`,
+then `fabrication/`; `README.txt` goes last. Without a `README.txt` the Design Data Table's
+file cells are used and a message says so.

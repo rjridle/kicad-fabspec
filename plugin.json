@@ -1,0 +1,30 @@
+{
+  "$schema": "https://go.kicad.org/api/schemas/v1",
+  "identifier": "com.github.rjridle.kicad-fabspec",
+  "name": "FabSpec",
+  "description": "One window to set the fabrication drawing spec, write the drawing into a board, plot it, export Gerbers and drills, zip the fab package and build an assembly drawing.",
+  "runtime": {
+    "type": "python",
+    "min_version": "3.11"
+  },
+  "actions": [
+    {
+      "identifier": "fabspec",
+      "name": "FabSpec...",
+      "description": "Open the FabSpec window: edit the fabrication drawing spec (fabrication/fab_drawing.toml), choose the outputs and generate them.",
+      "show-button": true,
+      "scopes": [
+        "pcb"
+      ],
+      "entrypoint": "action_fabspec.py",
+      "icons-light": [
+        "icons/spec-light-24.png",
+        "icons/spec-light-48.png"
+      ],
+      "icons-dark": [
+        "icons/spec-dark-24.png",
+        "icons/spec-dark-48.png"
+      ]
+    }
+  ]
+}

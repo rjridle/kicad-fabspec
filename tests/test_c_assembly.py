@@ -1,0 +1,281 @@
+"""test_c_assembly.py -- tests for fabtools/assembly.py: settings, notes, tables, glyphs, BOM export, build
+
+Tests for fabtools/assembly.py (WP-C): settings, notes, tables, glyphs, BOM export, build
+
+Unit tests need only reportlab and pypdf; the build and BOM-export tests also need
+kicad-cli. The regression against real boards is skipped unless FABTOOLS_ASSEMBLY_BOARDS
+(a folder of board copies) and FABTOOLS_ASSEMBLY_REFS (the reference *_ASSEMBLY.pdf made
+by the original script, same names) are set, and needs pdftoppm and pdftotext.
+
+Usage:
+  python3 -m unittest tests.test_c_assembly      (from the plugin tree root, PYTHONPATH=.)
+  tests/run.sh                        (runs every test file by discovery)
+
+Outputs:
+  unittest's report; scratch files only in temporary directories, removed afterwards.
+
+Library: imported by tests/run.sh (unittest discovery)
+"""
+import csv
+import os
+import shutil
+import subprocess
+import tempfile
+import tomllib
+import unittest
+from pathlib import Path
+
+from fabtools import FabError
+
+try:
+    import pypdf
+    import reportlab
+    from fabtools import assembly
+except ImportError as e:   # pragma: no cover
+    raise unittest.SkipTest(f"needs pypdf and reportlab: {e}")
+
+FIX = Path(__file__).resolve().parent / "fixtures" / "c"
+BOARD = FIX / "board"
+CLI = shutil.which("kicad-cli")
+
+
+def pdf_text(path):
+    return "\n".join(p.extract_text() for p in pypdf.PdfReader(str(path)).pages)
+
+
+class Settings(unittest.TestCase):
+    def test_defaults_are_generic(self):
+        s = assembly.settings({})
+        self.assertEqual((s["paper"], s["scale"], s["min_ref_mm"]), ("A3", 3, 0.7))
+        self.assertEqual((s["high_z_parts"], s["high_z_note"], s["workmanship"]), ([], "", ""))
+
+    def test_no_project_wording_in_the_defaults(self):
+        text = repr(assembly.DEFAULTS)
+        for word in ("OPA", "AD8627", "J-STD", "Trailblazer"):
+            self.assertNotIn(word, text)
+
+    def test_toml_table_overrides(self):
+        with open(FIX / "assembly_hz.toml", "rb") as f:
+            cfg = tomllib.load(f)["assembly"]
+        s = assembly.settings(cfg)
+        self.assertEqual(s["high_z_parts"], ["TESTAMP"])
+        self.assertEqual(s["paper"], "A3")
+
+    def test_bad_values_are_fab_errors(self):
+        for cfg in ({"nope": 1}, {"paper": "A9"}, {"scale": "big"}, {"polarized": "("}):
+            with self.assertRaises(FabError, msg=cfg):
+                assembly.settings(cfg)
+
+
+class Notes(unittest.TestCase):
+    def lines(self, cfg):
+        # notes() takes (fit, side, frames, overrides, s); no parts at all is enough here
+        return assembly.notes([], {}, {}, {}, assembly.settings(cfg))
+
+    def test_no_high_z_or_workmanship_note_unless_configured(self):
+        text = "\n".join(self.lines({}))
+        self.assertNotIn("HIGH", text.upper().replace("HIGH-", "HIGH_"))
+        self.assertNotIn("Class 3", text)
+
+    def test_workmanship_line_when_configured(self):
+        with open(FIX / "assembly_hz.toml", "rb") as f:
+            cfg = tomllib.load(f)["assembly"]
+        self.assertIn("Workmanship target: Class 3.", self.lines(cfg))
+
+
+def part(refs, value="10k", desc="RES 10K OHM 0603", pkg="R_0603_1608Metric", mpn="RES-10K", side="top"):
+    """A row as bom_groups() makes them."""
+    return {"dnp": False, "refs": refs, "qty": len(refs), "value": value, "desc": desc, "mfr": "Acme",
+            "mpn": mpn, "pkg": pkg, "fp": f"Lib:{pkg}", "side": side}
+
+
+def build_table(rows, dnp=False):
+    from reportlab.lib.pagesizes import A3
+    from reportlab.platypus import SimpleDocTemplate
+    out = Path(tempfile.mkdtemp(prefix="fabtools-c-")) / "t.pdf"
+    doc = SimpleDocTemplate(str(out), pagesize=A3)
+    doc.build([assembly._table(rows, dnp, doc.width, assembly._styles())])
+    return out
+
+
+class Tables(unittest.TestCase):
+    def test_long_table_splits_across_pages_with_a_repeated_header(self):
+        out = build_table([part([f"R{i}"]) for i in range(200)])
+        self.addCleanup(shutil.rmtree, out.parent, True)
+        pages = pypdf.PdfReader(str(out)).pages
+        self.assertGreater(len(pages), 1)
+        for page in pages:
+            self.assertIn("Manufacturer", page.extract_text())   # the header row repeats
+
+    def test_long_package_names_are_not_cut_mid_word(self):
+        name = "DSUB-9_Socket_Horizontal_P2.77x2.84mm_EdgePinOffset9.40mm"
+        out = build_table([part(["J1"], value="DB9", pkg=name), part(["U1"], value="X", pkg="SOIC-8")])
+        self.addCleanup(shutil.rmtree, out.parent, True)
+        self.assertIn(name, pdf_text(out).replace("\n", ""))
+
+
+class Glyphs(unittest.TestCase):
+    def test_the_shipped_font_draws_the_special_characters(self):
+        """Ø ± — µ Ω must be in the PDF's text (the built-in Helvetica has no Ω)."""
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "p1.pdf"
+            desc = "Ø 3.9 mm ± 1 % — 10 µF 50 Ω"
+            tb = {"title": "T", "rev": "-", "date": "2026-11-11"}
+            assembly.write_page1(out, "A3", "demo", tb, [desc], [part(["C1"], desc=desc)], [])
+            text = pdf_text(out)
+            for ch in "Ø±—µΩ":
+                self.assertIn(ch, text, f"{ch!r} missing from the page text")
+            fonts = {str(f.get("/BaseFont")) for page in pypdf.PdfReader(str(out)).pages
+                     for f in (x.get_object() for x in page["/Resources"]["/Font"].values())}
+            self.assertTrue(any("DejaVuSans" in f for f in fonts), fonts)
+
+
+@unittest.skipUnless(CLI, "kicad-cli not found")
+class WithKicad(unittest.TestCase):
+    """Each build takes about half a minute (several kicad-cli runs), so two are shared."""
+
+    @staticmethod
+    def make_board(bom=True):
+        d = Path(tempfile.mkdtemp(prefix="fabtools-c-"))
+        board = d / "board"
+        shutil.copytree(BOARD, board)
+        if not bom:
+            (board / "fabrication" / "demo_BOM.csv").unlink()
+        return board
+
+    @staticmethod
+    def build(board, cfg=None, messages=None):
+        from fabtools import runner
+        return assembly.build(runner.Cli(), board / "demo.kicad_pcb", cfg or {},
+                              (messages if messages is not None else []).append)
+
+    @classmethod
+    def setUpClass(cls):
+        cls.board = cls.make_board()
+        cls.pcb_before = (cls.board / "demo.kicad_pcb").read_bytes()
+        cls.out = cls.build(cls.board)
+        cls.plain = pdf_text(cls.out)
+        with open(FIX / "assembly_hz.toml", "rb") as f:
+            cfg = tomllib.load(f)["assembly"]
+        cls.configured = pdf_text(cls.build(cls.board, cfg)).replace("\n", " ")
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.board.parent, True)
+
+    def test_build_makes_four_pages_and_leaves_the_project_clean(self):
+        self.assertEqual(self.out, self.board / "fabrication" / "demo_ASSEMBLY.pdf")
+        self.assertEqual(len(pypdf.PdfReader(str(self.out)).pages), 4)
+        self.assertEqual((self.board / "demo.kicad_pcb").read_bytes(), self.pcb_before,
+                         "the board file must not change")
+        self.assertEqual(list(self.board.glob(".fabtools-*")), [], "temporary folder left behind")
+
+    def test_page_text(self):
+        flat = self.plain.replace("\n", " ")
+        for word in ("INSTALL (6 parts)", "DO NOT INSTALL (1 parts)", "C9", "R1, R2"):
+            self.assertIn(word, flat)
+        for ch in "Ø±µΩ":
+            self.assertIn(ch, self.plain)
+
+    def test_overrides_csv_installs_a_dnp_part_and_adds_its_note(self):
+        self.assertIn("Install D1 (build deviation).", self.plain.replace("\n", " "))
+
+    def test_pnp_file_decides_the_side(self):
+        self.assertIn("Bottom-side parts: U1.", self.plain.replace("\n", " "))
+
+    def test_high_z_and_workmanship_notes_only_when_configured(self):
+        self.assertNotIn("High-impedance input", self.plain)
+        self.assertNotIn("Workmanship target", self.plain)
+        self.assertIn("High-impedance input (U1)", self.configured)
+        self.assertIn("Workmanship target: Class 3.", self.configured)
+
+    def test_export_bom_matches_the_layout_the_drawing_reads(self):
+        d = Path(tempfile.mkdtemp(prefix="fabtools-c-"))
+        self.addCleanup(shutil.rmtree, d, True)
+        shutil.copy(BOARD / "demo.kicad_sch", d)
+        shutil.copy(BOARD / "demo.kicad_pro", d)
+        from fabtools import runner
+        assembly.export_bom(runner.Cli(), d, "demo", "bom.csv")
+        with open(d / "bom.csv", newline="", encoding="utf-8") as f:
+            rows = list(csv.DictReader(f))
+        self.assertEqual([r["Reference"] for r in rows], ["R1", "R2"])
+        self.assertEqual(rows[0]["Qty"], "1")
+        self.assertEqual(rows[0]["MPN"], "RES-10K")
+        self.assertEqual((rows[0]["DNP"], rows[1]["DNP"]), ("", "DNP"))
+        self.assertEqual(list(rows[0]), ["Reference", "Qty", "Value", "Footprint", "Datasheet",
+                                         "Manufacturer", "Package", "Description", "URL", "MPN",
+                                         "Digikey", "Part Type", "Tolerance", "Voltage Rating",
+                                         "Mounting Type", "Power Rating", "DNP"])
+
+    def test_missing_bom_is_exported_not_an_error(self):
+        board = self.make_board(bom=False)
+        self.addCleanup(shutil.rmtree, board.parent, True)
+        msgs = []
+        out = self.build(board, messages=msgs)
+        self.assertTrue(out.exists())
+        self.assertTrue(any("exporting a BOM" in m for m in msgs), msgs)
+        self.assertFalse((board / "fabrication" / "demo_BOM.csv").exists(),
+                         "the exported BOM is used for the run, not left among the project's files")
+        self.assertIn("R1", pdf_text(out))
+
+    def test_no_bom_and_no_schematic_says_so(self):
+        board = self.make_board(bom=False)
+        self.addCleanup(shutil.rmtree, board.parent, True)
+        (board / "demo.kicad_sch").unlink()
+        with self.assertRaisesRegex(FabError, "no fabrication/demo_BOM.csv"):
+            self.build(board)
+
+    def test_bad_config_is_a_fab_error_before_any_work(self):
+        with self.assertRaises(FabError):
+            self.build(self.board, {"paper": "A9"})
+        self.assertEqual(list(self.board.glob(".fabtools-*")), [])
+
+
+def _tool(name):
+    return shutil.which(name)
+
+
+@unittest.skipUnless(os.environ.get("FABTOOLS_ASSEMBLY_BOARDS") and os.environ.get("FABTOOLS_ASSEMBLY_REFS")
+                     and CLI and _tool("pdftoppm") and _tool("pdftotext"),
+                     "set FABTOOLS_ASSEMBLY_BOARDS and FABTOOLS_ASSEMBLY_REFS (see the module docstring)")
+class Regression(unittest.TestCase):
+    """New output against the original script's: pages 2-3 pixel-identical at 150 dpi,
+    pages 1 and 4 the same words in the same order."""
+
+    def test_boards(self):
+        from fabtools import runner
+        boards, refs = Path(os.environ["FABTOOLS_ASSEMBLY_BOARDS"]), Path(os.environ["FABTOOLS_ASSEMBLY_REFS"])
+        for ref in sorted(refs.glob("*_ASSEMBLY.pdf")):
+            name = ref.name[:-len("_ASSEMBLY.pdf")]
+            with self.subTest(board=name):
+                with tempfile.TemporaryDirectory() as d:
+                    work = Path(d) / name
+                    shutil.copytree(boards / name, work)
+                    new = assembly.build(runner.Cli(), work / f"{name}.kicad_pcb", self.cfg(work), lambda s: None)
+                    for page in (2, 3):
+                        a = self.ppm(ref, page, Path(d) / "a")
+                        b = self.ppm(new, page, Path(d) / "b")
+                        self.assertEqual(a, b, f"page {page} differs")
+                    for page in (1, 4):
+                        self.assertEqual(self.words(ref, page), self.words(new, page), f"page {page} words")
+
+    @staticmethod
+    def cfg(work):
+        toml = work / "fabrication" / "fab_drawing.toml"
+        with open(toml, "rb") as f:
+            return tomllib.load(f).get("assembly", {})
+
+    @staticmethod
+    def ppm(pdf, page, prefix):
+        subprocess.run(["pdftoppm", "-r", "150", "-f", str(page), "-l", str(page), "-singlefile",
+                        str(pdf), str(prefix)], check=True)
+        return Path(f"{prefix}.ppm").read_bytes()
+
+    @staticmethod
+    def words(pdf, page):
+        return subprocess.run(["pdftotext", "-raw", "-f", str(page), "-l", str(page), str(pdf), "-"],
+                              check=True, capture_output=True, text=True).stdout.split()
+
+
+if __name__ == "__main__":
+    unittest.main()

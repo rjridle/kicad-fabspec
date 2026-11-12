@@ -1,0 +1,436 @@
+"""ui.py -- the FabSpec plugin's user interface and flow (kipy + wx)
+
+Library module imported by action_fabspec.py, the one entry point plugin.json names; KiCad
+starts it with its API socket in the environment.
+
+Flow (docs: README.md "The FabSpec window"):
+  1. KiCad() -> get_board(); the board file is
+     Path(board.get_project().path) / board.name.
+  2. Pre-flight, before anything is touched: fabrication/fab_drawing.toml, if there is one,
+     parses; pypdf and reportlab import; KiCad reports a kicad-cli binary.
+  3. gui.fabspec_window(parent, pcb, toml, facts=..., cli_exe=..., generate=..., create_draft=...)
+     is the only dialog. It edits the spec, chooses the outputs and, on its Generate button,
+     calls generate(outputs, report) in a worker thread: generate saves the board in KiCad
+     (kicad-cli reads the file on disk), runs fabtools.package.run, asks KiCad to reload the
+     board when the drawing step changed the file (board.revert), and returns the summary text
+     (warnings and files written). create_draft(preset) is given only when the board has no
+     fab_drawing.toml; it writes one and never overwrites. kipy's save and revert need no
+     marshalling to the main thread: see _run_package's note. generate also appends the
+     run's lines to fabrication/fabtools.log before it returns or raises, because the
+     window's "Open log" button opens it right then.
+  4. Errors: FabError text goes in a message box as is; anything else shows its
+     last traceback line. Everything reported goes to fabrication/fabtools.log
+     (appended), which opens after a failure. Without wx the message goes to a
+     Windows MessageBox, else to stderr.
+
+Unverified kipy behaviour this relies on is listed in README.md ("Notes for
+developers"); the run is written so that a "no" on any of it fails visibly rather
+than silently.
+
+Usage:
+  import ui; ui.run_action("fabspec")    as action_fabspec.py does, after putting its own folder on sys.path
+  run_action(kind)    kind: "fabspec" (the only one)
+  board_facts_ipc(board, pcb=None, log=None)
+                      the board facts (spec.board_facts keys) read from the open board through kipy
+
+Outputs:
+  fabrication/fabtools.log (append); whatever the chosen action writes (see the
+  fabtools modules). Never prints to stdout (pythonw has none).
+
+Library: imported by action_fabspec.py
+"""
+import datetime
+import os
+import subprocess
+import sys
+import time
+import traceback
+from pathlib import Path
+
+from fabtools import FabError
+
+ACTIONS = ("fabspec",)
+TITLE = "FabSpec"
+MAX_LISTED = 14
+
+
+# --- small helpers (no wx, no KiCad: unit-tested) -----------------------------------
+
+def board_path(board):
+    """The board file: the project folder plus the board's file name."""
+    return Path(board.get_project().path) / board.name
+
+
+def log_path(pcb):
+    return pcb.parent / "fabrication" / "fabtools.log"
+
+
+def write_log(pcb, lines):
+    """Append the run's lines to fabrication/fabtools.log. Returns the path (None on failure)."""
+    path = log_path(pcb)
+    try:
+        path.parent.mkdir(exist_ok=True)
+        with open(path, "a", encoding="utf-8", newline="") as f:
+            f.write(f"=== {datetime.datetime.now().isoformat(timespec='seconds')} ===\n")
+            f.write("".join(line.rstrip("\n") + "\n" for line in lines))
+        return path
+    except OSError:
+        return None
+
+
+def open_path(path):
+    """Open a file with the system's default program."""
+    path = str(path)
+    if sys.platform.startswith("win"):
+        os.startfile(path)  # noqa: S606  (Windows only)
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", path])
+    else:
+        subprocess.Popen(["xdg-open", path])
+
+
+def steps_for(chosen=None):
+    """package.run steps for the outputs chosen in the window (no "drawing" in them: the
+    drawing is always written first), in package.STEPS order."""
+    from fabtools import package
+    return ["drawing"] + [s for s in package.STEPS if s in (chosen or []) and s != "drawing"]
+
+
+def preflight(pcb, kicad_binary):
+    """Everything that can fail before the board is touched. Returns the kicad-cli path."""
+    toml = pcb.parent / "fabrication" / "fab_drawing.toml"
+    if toml.exists():
+        from fabtools import drawing
+        drawing.load_data(toml)  # FabError on a parse error
+    for mod, why in (("pypdf", "merging PDFs"), ("reportlab", "the assembly drawing")):
+        try:
+            __import__(mod)
+        except ImportError:
+            raise FabError(f"Python package {mod} ({why}) is not installed in the plugin's "
+                           "environment. Restart KiCad with internet access so it can install "
+                           "the plugin's requirements, or see Troubleshooting in README.md.")
+    try:
+        exe = kicad_binary("kicad-cli")
+    except Exception as e:
+        raise FabError(f"KiCad would not say where kicad-cli is ({e}).")
+    if not exe or not Path(exe).exists():
+        raise FabError(f"kicad-cli not found at {exe!r}. Reinstall KiCad 10, or see Troubleshooting "
+                       "in README.md.")
+    return exe
+
+
+def changed_files(pcb, since):
+    """Files under fabrication/ written since `since` (epoch seconds), as posix relative paths."""
+    root = pcb.parent / "fabrication"
+    found = []
+    for p in sorted(root.rglob("*")):
+        if p.is_file() and p.name != "fabtools.log" and p.stat().st_mtime >= since - 1:
+            found.append(p.relative_to(pcb.parent).as_posix())
+    return found
+
+
+def summary_text(warnings, files):
+    parts = []
+    if warnings:
+        parts.append("Warnings:\n" + "\n".join(f"  - {w}" for w in warnings))
+    if files:
+        shown = [f"  {f}" for f in files[:MAX_LISTED]]
+        if len(files) > MAX_LISTED:
+            shown.append(f"  ... and {len(files) - MAX_LISTED} more")
+        parts.append("Written:\n" + "\n".join(shown))
+    return "\n\n".join(parts) or "Done."
+
+
+# --- messages -----------------------------------------------------------------------
+
+def _message(text, title=TITLE, error=False):
+    try:
+        import wx
+        wx.MessageBox(text, title, wx.OK | (wx.ICON_ERROR if error else wx.ICON_INFORMATION))
+        return
+    except Exception:
+        pass
+    if sys.platform.startswith("win"):
+        try:
+            import ctypes
+            ctypes.windll.user32.MessageBoxW(0, text, title, 0x10 if error else 0x40)
+            return
+        except Exception:
+            pass
+    sys.stderr.write(f"{title}: {text}\n")
+
+
+def _connect():
+    """KiCad(), the open board and the board file. FabError when there is none."""
+    try:
+        from kipy import KiCad
+    except ImportError as e:
+        raise FabError(f"kicad-python (kipy) is not installed in the plugin's environment ({e}). "
+                       "See Troubleshooting in README.md.")
+    try:
+        kicad = KiCad()
+        board = kicad.get_board()
+        return kicad, board, board_path(board)
+    except Exception as e:
+        raise FabError("Could not reach the open board in KiCad. Open the board in the PCB editor "
+                       f"and enable Preferences -> Plugins -> Enable KiCad API ({e}).")
+
+
+def _layer_name(enum_name):
+    """kipy's 'BL_In1_Cu' -> the file's 'In1.Cu'."""
+    return enum_name[3:].replace("_", ".") if enum_name.startswith("BL_") else enum_name
+
+
+def _stackup_rows(stackup):
+    """The enabled stackup layers as board_facts' rows: {name, type, thickness (mm), material,
+    epsilon_r, loss_tangent}, named and typed the way the .kicad_pcb file does."""
+    from kipy.proto.board import board_pb2, board_types_pb2
+    layer_name, ltype = board_types_pb2.BoardLayer.Name, board_pb2.BoardStackupLayerType
+    dtype = board_pb2.BoardStackupDielectricType
+    rows, ndiel = [], 0
+    for lay in stackup.layers:
+        if not lay.enabled:
+            continue
+        kind, name, sub = lay.type, _layer_name(layer_name(lay.layer)), None
+        if kind == ltype.BSLT_DIELECTRIC:
+            ndiel += 1
+            name = f"dielectric {ndiel}"
+            d = lay.dielectric
+            sub = d.layers[0] if d is not None and d.layers else None
+            rtype = {dtype.BSDT_CORE: "core", dtype.BSDT_PREPREG: "prepreg"}.get(
+                d.type if d is not None else None, "dielectric")
+        elif kind == ltype.BSLT_COPPER:
+            rtype = "copper"
+        else:
+            if kind == ltype.BSLT_SOLDERMASK:
+                sub = lay.soldermask
+            side = "Top" if name.startswith("F.") else "Bottom"
+            rtype = {ltype.BSLT_SOLDERMASK: f"{side} Solder Mask", ltype.BSLT_SILKSCREEN: f"{side} Silk Screen",
+                     ltype.BSLT_SOLDERPASTE: f"{side} Solder Paste"}.get(kind)
+        rows.append({"name": name, "type": rtype, "thickness": lay.thickness / 1e6,
+                     "material": lay.material_name or (sub.material_name if sub is not None else "") or None,
+                     "epsilon_r": (sub.epsilon_r or None) if sub is not None else None,
+                     "loss_tangent": (sub.loss_tangent or None) if sub is not None else None})
+    return rows
+
+
+_COLOUR_KEYS = {"F.Mask": "mask_colour", "B.Mask": "mask_colour_bottom",
+                "F.SilkS": "legend_colour", "B.SilkS": "legend_colour_bottom"}
+# KiCad 10 gbrjobColors (pcbnew/board_stackup_manager/stackup_predefined_prms.cpp, 10.0 branch);
+# "Not specified" means unset
+_KICAD_COLOURS = {(60, 150, 80): "Green", (128, 0, 0): "Red", (0, 0, 128): "Blue", (80, 0, 80): "Purple",
+                  (20, 20, 20): "Black", (200, 200, 200): "White", (128, 128, 0): "Yellow",
+                  (80, 80, 80): None}
+
+
+def board_facts_ipc(board, pcb=None, log=None):
+    """The board facts of fabtools.spec.board_facts, built from the *open* board through kipy
+    0.8.0, so Board Setup changes not yet saved are seen.
+
+    Keys kipy cannot give come from spec.board_facts(pcb), the saved file: castellated_pads (no
+    kipy property) and any colour (mask_colour, legend_colour, mask_colour_bottom,
+    legend_colour_bottom) whose RGB is not exactly one of KiCad 10's named colours (kipy has a
+    colour as RGBA only; "Not specified", 80,80,80, gives None). A kipy call that fails (the
+    finish, impedance and edge settings need KiCad 10.0.6) leaves its keys from the file too.
+    `log.append` is told which.
+
+    Shapes of the new keys: impedance_controlled and edge_plating are bool; edge_connector is
+    None, "yes" or "bevelled" (the file's words); blind_buried_vias (blind, buried and
+    blind/buried vias) and micro_vias are counts."""
+    from fabtools import spec
+    pcb = pcb if pcb is not None else board_path(board)
+    try:
+        facts = spec.board_facts(pcb)
+    except FabError as e:
+        facts = {}
+        if log is not None:
+            log.append(f"facts: the saved board file could not be read ({e}); using the open board only")
+    got, bad = set(), []
+
+    def merge(part):
+        facts.update(part)
+        got.update(part)
+
+    def attempt(group, fn):
+        try:
+            return fn()
+        except Exception as e:
+            bad.append(f"{group} ({type(e).__name__}: {e})")
+            return None
+
+    def stackup_facts(st):
+        rows = _stackup_rows(st)
+        ct = {r["name"]: r["thickness"] for r in rows if r["type"] == "copper" and r["thickness"]}
+        oz = lambda mm: round(mm / spec.COPPER_OZ_MM * 2) / 2
+        outer = [v for k, v in ct.items() if k in ("F.Cu", "B.Cu")]
+        inner = [v for k, v in ct.items() if k not in ("F.Cu", "B.Cu")]
+        total = sum(r["thickness"] for r in rows)
+        out = {"stackup": rows, "copper_thickness": ct,
+               "copper_oz": oz(outer[0]) if outer else (oz(next(iter(ct.values()))) if ct else None),
+               "copper_oz_inner": oz(inner[0]) if inner else None,
+               "material": next((r["material"] for r in rows
+                                 if r["type"] in ("core", "prepreg") and r["material"]), None)}
+        if total > 0:
+            out["thickness"], out["thickness_in"] = total, round(total / 25.4, 4)
+        return out
+
+    def finish(st):
+        name = (st.finish.type_name or "").strip()
+        return {"copper_finish": None if name.lower() in ("", "none", "not specified") else name}
+
+    def impedance(st):
+        return {"impedance_controlled": bool(st.impedance.is_controlled)}
+
+    def edge(st):
+        from kipy.proto.board import board_pb2
+        kinds = board_pb2.BoardEdgeConnectorType
+        conn = {kinds.BECT_PLAIN: "yes", kinds.BECT_BEVELED: "bevelled"}.get(st.edge.connector.type)
+        return {"edge_plating": bool(st.edge.plating.has_edge_plating), "edge_connector": conn}
+
+    def colours(st):
+        from kipy.proto.board import board_types_pb2
+        # the stackup layer's RGB, scaled to 0..255, against KiCad 10's named colours (gbrjobColors in
+        # stackup_predefined_prms.cpp); a layer whose colour matches none keeps the file's value
+        out = {}
+        for lay in st.layers:
+            key = _COLOUR_KEYS.get(_layer_name(board_types_pb2.BoardLayer.Name(lay.layer)))
+            if key is None or not lay.enabled:
+                continue
+            rgb = tuple(int(round(c * 255)) for c in (lay.color.red, lay.color.green, lay.color.blue))
+            if rgb in _KICAD_COLOURS:
+                out[key] = _KICAD_COLOURS[rgb]
+        return out
+
+    def layers_and_vias():
+        from kipy.proto.board import board_types_pb2
+        kinds = board_types_pb2.ViaType
+        vias = list(board.get_vias())
+        return {"copper_layers": int(board.get_copper_layer_count()),
+                "blind_buried_vias": sum(1 for v in vias if v.type in
+                                         (kinds.VT_BLIND_BURIED, kinds.VT_BLIND, kinds.VT_BURIED)),
+                "micro_vias": sum(1 for v in vias if v.type == kinds.VT_MICRO)}
+
+    st = attempt("stackup", board.get_stackup)
+    if st is not None:
+        for group, fn in (("stackup", stackup_facts), ("finish", finish), ("impedance", impedance),
+                          ("edge", edge), ("colours", colours)):
+            part = attempt(group, lambda: fn(st))
+            if part is not None:
+                merge(part)
+    part = attempt("layers and vias", layers_and_vias)
+    if part is not None:
+        merge(part)
+    if {"copper_layers", "blind_buried_vias", "micro_vias"} <= got:
+        # spec.board_facts' ipc_type rule: 1 and 2 layers are types 1 and 2; more is 3, or 4 with
+        # blind, buried or micro vias
+        n = facts["copper_layers"]
+        facts["ipc_type"] = str(n) if n <= 2 else ("4" if facts["blind_buried_vias"] or facts["micro_vias"] else "3")
+    if log is not None:
+        log.append("facts: built from the open board through kipy")
+        log += [f"facts: kipy failed for {g}; those keys come from the saved file" for g in bad]
+        log.append("facts: from the saved file: " + ", ".join(
+            k for k in (*_COLOUR_KEYS.values(), "castellated_pads") if k not in got))
+    return facts
+
+
+def _run_package(kicad, exe, pcb, steps, log, report):
+    """Save the board in KiCad, run the steps, reload the board if the drawing changed it.
+    Returns the summary text (warnings and files written); FabError when a step fails.
+
+    Runs in the window's worker thread. kipy needs no marshalling for that: it talks over one
+    pynng Req0 socket with no thread affinity and no locks, and only this thread uses the
+    socket while the window is busy (every window button is disabled; the main thread only
+    runs wx). board.revert already ran in a worker thread before the window existed."""
+    from fabtools import package
+    from fabtools.runner import Cli
+
+    def say(line):
+        log.append(line)
+        report(line)
+
+    say("Saving the board in KiCad...")
+    kicad.get_board().save()
+    start = time.time()
+    warnings = package.run(pcb, Cli(exe), steps, on_board_written=lambda: kicad.get_board().revert(),
+                           report=say)
+    files = changed_files(pcb, start)
+    log.append("Done.")
+    log += [f"warning: {w}" for w in warnings or []]
+    return summary_text(warnings, files)
+
+
+def _create_draft(pcb, toml, preset, log):
+    """Write a starter fab_drawing.toml for `pcb` from the preset id; never overwrites."""
+    from fabtools import draft
+    text = draft.draft(pcb, preset, datetime.date.today().isoformat(), log.append)
+    toml.parent.mkdir(exist_ok=True)
+    try:
+        with open(toml, "x", encoding="utf-8", newline="") as f:
+            f.write(text)
+    except FileExistsError:
+        raise FabError(f"{toml.parent.name}/{toml.name} already exists; the draft will not "
+                       "overwrite it. Move or delete it to start again.")
+    log.append(f"wrote {toml}")
+
+
+_APP = None  # keeps the wx.App alive for the whole run
+
+
+def _action(kind, log, ctx):
+    global _APP
+    import wx
+    from fabtools import gui
+    _APP = wx.App.Get() or gui.make_app()
+    kicad, board, pcb = _connect()
+    ctx["pcb"] = pcb
+    log.append(f"action {kind} on {pcb}")
+    exe = preflight(pcb, kicad.get_kicad_binary_path)
+    toml = pcb.parent / "fabrication" / "fab_drawing.toml"
+    facts = board_facts_ipc(board, pcb, log)
+
+    def generate(outputs, report):
+        # the window's "Open log" button opens fabtools.log as soon as this returns or raises,
+        # so this run's lines are written here, not at the end of the whole action
+        try:
+            return _run_package(kicad, exe, pcb, steps_for(outputs), log, report)
+        except FabError as e:
+            log.append(f"error: {e}")
+            raise
+        except Exception:
+            log.append(traceback.format_exc())
+            raise
+        finally:
+            write_log(pcb, log)
+            del log[:]                  # written: run_action must not write them again
+
+    create_draft = None if toml.exists() else (lambda preset: _create_draft(pcb, toml, preset, log))
+    gui.fabspec_window(None, pcb, toml, facts=facts, cli_exe=exe, generate=generate, create_draft=create_draft)
+
+
+def run_action(kind):
+    """Entry point for action_fabspec.py. Never raises: problems become a message box."""
+    log, ctx = [], {"pcb": None}
+    try:
+        if kind not in ACTIONS:
+            raise FabError(f"unknown action {kind!r}")
+        _action(kind, log, ctx)
+        if ctx["pcb"] and log:          # nothing left if generate() already wrote it
+            write_log(ctx["pcb"], log)
+    except FabError as e:
+        log.append(f"error: {e}")
+        _fail(str(e), log, ctx["pcb"])
+    except Exception as e:
+        log.append(traceback.format_exc())
+        _fail(f"Unexpected error: {type(e).__name__}: {e}\n\nDetails are in fabrication/fabtools.log.",
+              log, ctx["pcb"])
+
+
+def _fail(text, log, pcb):
+    """Show the error, log everything and open the log."""
+    path = write_log(pcb, log) if pcb else None
+    _message(text, error=True)
+    if path:
+        try:
+            open_path(path)
+        except Exception:
+            pass

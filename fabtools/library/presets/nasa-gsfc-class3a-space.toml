@@ -1,0 +1,21 @@
+# Built-in preset: a GSFC flight board, IPC-6012F Class 3/A with the IPC-6012FS addendum.
+id = "nasa-gsfc-class3a-space"
+name = "NASA GSFC Class 3/A space (IPC-6012F + IPC-6012FS)"
+description = "GSFC-STD-8001 flight board: IPC-2221 Class 3 design, IPC-6012F Class 3/A with the space addendum, polyimide, IPC-SM-840 Class H mask, white epoxy legend, NASA low outgassing (ASTM E595), GSFC marking and coupons."
+cite = "GSFC-STD-8001 5.1.1, 5.1.2, 5.4.1, 6.2.3, 6.3.3, 6.3.4.1; IPC-6012F with IPC-6012FS"
+required = ["qual_class", "design_class", "outgassing"]
+notes_on = []
+notes_off = []
+
+[values]
+qual_rev = "f"
+qual_class = "3A"
+design_class = "3"
+acceptability = "ipc_a_600"
+drafting = "gsfc_500_pg_8700_2_5"
+base_material = "polyimide"
+mask_class = "H"
+legend_colour = "white"
+outgassing = "nasa_low"
+marking = "space"
+coupons = "gsfc"

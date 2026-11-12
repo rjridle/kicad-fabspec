@@ -1,0 +1,25 @@
+id = "general-pcb"
+name = "General PCB (no IPC standard)"
+description = "A commercial board built to the vendor's standard practice. No IPC or other performance, design, drafting or acceptance standard and no class is invoked. Defaults: FR-4 with a 150 °C minimum Tg, ENIG finish, green LPI solder mask, white legend, vias covered by solder mask."
+cite = "Common commercial fabrication defaults (no standard invoked)"
+notes_on = []
+notes_off = []
+
+[values]
+qual_class = "none"
+design_class = "none"
+drafting = "none"
+acceptability = "none"
+base_material = "fr4"
+laminate_sheet = "none"
+laminate_tg = 150
+material_layout = "inline"
+finish = "enig"
+finish_spec = "none"
+mask_class = "none"
+mask_colour = "green"
+legend_colour = "white"
+via_protection = "mask_over"
+outgassing = "none"
+marking = "none"
+coupons = "none"

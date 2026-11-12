@@ -1,0 +1,83 @@
+# Fixture B: sheet2_view = "primary", paper C, notes continued on sheet 2.
+[page]
+paper = "C"
+sheet2_view = "primary"
+
+[title_block]
+title = "FIXTURE BOARD B"
+company = "TEST CO"
+comment1 = "RECTANGLE"
+date = "2026-02-03"
+rev = "-"
+
+[geometry]
+BB = "edge_bbox"
+W = "BB[2] - BB[0]"
+H = "BB[3] - BB[1]"
+U1 = "fp('U1').pos"
+
+[notes]
+text = """
+1.|NOTE 1. THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AGAIN AND AGAIN UNTIL THE NOTES COLUMN IS FULL.
+1.1.|SUB-NOTE 1.1 TEXT.
+2.|NOTE 2. THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AGAIN AND AGAIN UNTIL THE NOTES COLUMN IS FULL.
+2.1.|SUB-NOTE 2.1 TEXT.
+3.|NOTE 3. THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AGAIN AND AGAIN UNTIL THE NOTES COLUMN IS FULL.
+3.1.|SUB-NOTE 3.1 TEXT.
+4.|NOTE 4. THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AGAIN AND AGAIN UNTIL THE NOTES COLUMN IS FULL.
+4.1.|SUB-NOTE 4.1 TEXT.
+5.|NOTE 5. THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AGAIN AND AGAIN UNTIL THE NOTES COLUMN IS FULL.
+5.1.|SUB-NOTE 5.1 TEXT.
+6.|NOTE 6. THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AGAIN AND AGAIN UNTIL THE NOTES COLUMN IS FULL.
+6.1.|SUB-NOTE 6.1 TEXT.
+7.|NOTE 7. THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AGAIN AND AGAIN UNTIL THE NOTES COLUMN IS FULL.
+7.1.|SUB-NOTE 7.1 TEXT.
+8.|NOTE 8. THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AGAIN AND AGAIN UNTIL THE NOTES COLUMN IS FULL.
+8.1.|SUB-NOTE 8.1 TEXT.
+9.|NOTE 9. THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AGAIN AND AGAIN UNTIL THE NOTES COLUMN IS FULL.
+9.1.|SUB-NOTE 9.1 TEXT.
+10.|NOTE 10. THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AGAIN AND AGAIN UNTIL THE NOTES COLUMN IS FULL.
+10.1.|SUB-NOTE 10.1 TEXT.
+11.|NOTE 11. THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG AGAIN AND AGAIN UNTIL THE NOTES COLUMN IS FULL.
+11.1.|SUB-NOTE 11.1 TEXT.
+"""
+sheet1 = { heading = "NOTES:", heading_at = [20, 20], at = [20, 26], width = 80, bottom = 90 }
+sheet2 = { heading = "NOTES (CONTINUED):", heading_at = [20, 20], at = [20, 26], width = 120 }
+
+[[sheet1]]
+type = "text"
+s = "BOARD {W:.1f} X {H:.1f}"
+at = [150, 30]
+[[sheet1]]
+type = "hdim"
+x0 = "BB[0]"
+x1 = "BB[2]"
+y_feat = "BB[3]"
+y_line = "BB[3] + 10"
+label = "{inch(W)}"
+[[sheet1]]
+type = "vdim"
+x_feat = "BB[2]"
+y0 = "BB[1]"
+y1 = "BB[3]"
+x_line = "BB[2] + 10"
+label = "{inch(H)}"
+[[sheet1]]
+type = "callout"
+tip = "U1"
+knee = ["U1.x + 10", "U1.y - 15"]
+text = "U1"
+[[sheet1]]
+type = "notes"
+
+[[sheet2]]
+type = "text"
+s = "SECONDARY SIDE, SEEN FROM THE PRIMARY SIDE"
+at = [150, 30]
+just = "left"
+[[sheet2]]
+type = "tag"
+text = "1"
+at = ["U1.x", "U1.y"]
+[[sheet2]]
+type = "notes"

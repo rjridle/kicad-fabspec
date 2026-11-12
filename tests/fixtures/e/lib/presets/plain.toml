@@ -1,0 +1,4 @@
+id = "plain"
+name = "Plain (test)"
+[values]
+qual_class = "2"

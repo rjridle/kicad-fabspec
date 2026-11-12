@@ -1,0 +1,166 @@
+# A small schema-correct library for the WP-E tests (not the real one).
+[[option]]
+id = "qual_class"
+label = "Class"
+tab = "standards"
+type = "choice"
+default = "2"
+help = "IPC class."
+  [[option.choice]]
+  value = "2"
+  label = "Class 2"
+  text = "2"
+  [[option.choice]]
+  value = "3"
+  label = "Class 3"
+  text = "3"
+  [[option.choice]]
+  value = "3A"
+  label = "Class 3/A"
+  text = "3/A"
+  sets = { outgassing = true }
+
+[[option]]
+id = "outgassing"
+label = "NASA low outgassing"
+tab = "standards"
+type = "bool"
+default = false
+
+[[option]]
+id = "finish"
+label = "Surface finish"
+tab = "materials"
+type = "choice"
+default = "hasl_snpb"
+from_board = "copper_finish"
+  [[option.choice]]
+  value = "hasl_snpb"
+  label = "HASL, tin/lead"
+  text = "TIN/LEAD (63/37)"
+  board = ["HAL SnPb"]
+  [[option.choice]]
+  value = "enig"
+  label = "ENIG"
+  text = "ENIG"
+  board = ["ENIG", "Electroless Nickel Immersion Gold"]
+  notes_on = ["enig_thickness"]
+
+[[option]]
+id = "base_material"
+label = "Base material"
+tab = "materials"
+type = "choice"
+default = "fr4"
+from_board = "material"
+custom = false
+  [[option.choice]]
+  value = "fr4"
+  label = "FR-4"
+  text = "FR-4"
+  board = ["FR4"]
+  sets = { laminate_sheet = "21" }
+  [[option.choice]]
+  value = "polyimide"
+  label = "Polyimide"
+  text = "POLYIMIDE"
+  board = ["Polyimide"]
+  sets = { laminate_sheet = "41" }
+
+[[option]]
+id = "thickness"
+label = "Board thickness"
+tab = "materials"
+type = "number"
+unit = "in"
+default = 0.062
+from_board = "thickness_in"
+
+[[option]]
+id = "via_type"
+label = "Via protection"
+tab = "vias"
+type = "choice"
+default = "open"
+  [[option.choice]]
+  value = "open"
+  label = "Open"
+  text = "OPEN"
+  [[option.choice]]
+  value = "tented"
+  label = "Tented"
+  text = "TENTED"
+  notes_off = ["coupons"]
+
+[[option]]
+id = "marking_ink"
+label = "Marking ink"
+tab = "other"
+type = "text"
+default = "WHITE"
+
+[[option]]
+id = "material_layout"
+label = "Material note layout"
+tab = "materials"
+type = "choice"
+default = "list"
+  [[option.choice]]
+  value = "list"
+  label = "List"
+  text = "list"
+  [[option.choice]]
+  value = "inline"
+  label = "One line"
+  text = "inline"
+
+[[option]]
+id = "laminate_sheet"
+label = "Laminate slash sheet"
+tab = "materials"
+type = "choice"
+default = "21"
+  [[option.choice]]
+  value = "21"
+  label = "/21 (FR-4)"
+  text = "21"
+  requires = { base_material = "fr4" }
+  [[option.choice]]
+  value = "41"
+  label = "/41 (polyimide)"
+  text = "41"
+  requires = { base_material = "polyimide" }
+
+[[option]]
+id = "thick_tol"
+label = "Thickness tolerance"
+tab = "materials"
+type = "bool"
+default = false
+
+[[option]]
+id = "cert_no"
+label = "Certificate number"
+tab = "other"
+type = "text"
+default = ""
+custom = false
+
+[[option]]
+id = "colour"
+label = "Mask colour"
+tab = "materials"
+type = "choice"
+default = "green"
+from_board = "mask_colour"
+suggest = ["green", "black"]
+  [[option.choice]]
+  value = "green"
+  label = "Green"
+  text = "GREEN"
+  board = ["Green"]
+  [[option.choice]]
+  value = "black"
+  label = "Black"
+  text = "BLACK"
+  board = ["Black"]

@@ -1,0 +1,21 @@
+# a drawing toml for the GUI smoke test
+[title_block]
+title = "TEST"
+
+[page]
+paper = "B"
+
+[[sheet1]]
+type = "circle"
+c = "C"
+r = "R"
+group = "outline"
+
+[[sheet1]]
+type = "circle"
+c = "C"
+r = "R2"
+group = "marking"
+
+[[sheet2]]
+type = "notes"
