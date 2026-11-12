@@ -73,6 +73,11 @@ Planned work, not started. Each item says why it is needed and where it lands.
     the user anything.
 13. **A native crash in KiCad's wx** at a screenshot taken on a page's first show, in one smoke
     run only; not root-caused (the screenshot was dropped).
+14. **Two tests reach outside the tree.** `test_e_conflicts`'s
+    `test_the_cli_refuses_a_contradicting_spec` and `test_the_note_hook_does_not_change_the_board`
+    run `../bin/fab-drawing-edit.py`, so they fail in the tree on its own (at the split, or a
+    `git archive` of `kicad/fabtools-plugin`). Run the CLI from inside the tree, or skip when it
+    isn't there, as `test_a_templates` does for `gen_wks.py`.
 
 ## At the split into its own repo
 
