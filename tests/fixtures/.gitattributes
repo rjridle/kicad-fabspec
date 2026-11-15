@@ -1,0 +1,2 @@
+# The tests cover CRLF and LF handling, so the exact bytes of every fixture matter: never converted.
+* -text
