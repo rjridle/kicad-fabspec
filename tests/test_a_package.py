@@ -62,6 +62,8 @@ class FakeCli:
             (Path(cwd) / out / n).write_bytes(f"; DRILL file KiCad 10.0.8 date {stamp}\r\nholes\r\n".encode())
         elif args[:3] == ["pcb", "export", "ipcd356"]:
             (Path(cwd) / out).write_bytes(b"P  JOB   bd\r\n")
+        elif args[:3] == ["pcb", "export", "pos"]:
+            (Path(cwd) / out).write_bytes(b"Ref,Val,PosX\r\nC1,100nF,110\r\n")
         elif args[:3] == ["sch", "export", "pdf"]:
             (Path(cwd) / out).write_bytes(b"%PDF-" + stamp.encode())
         return ""
@@ -223,6 +225,54 @@ class TestZip(Scratch):
         package.build_zip(self.pcb, data, self.dir / "z.zip", msgs.append)
         self.assertEqual(zipfile.ZipFile(self.dir / "z.zip").namelist(), ["bd-F_Cu.gbr", "bd.pdf", "bd_FAB_DRAWING.pdf"])
         self.assertTrue(any("README" in m for m in msgs))
+
+    def test_the_zip_takes_a_csv_line_in_a_subfolder_flat(self):
+        self.make_outputs()
+        (self.fab / "PnP").mkdir()
+        (self.fab / "PnP" / "bd-all-pos.csv").write_text("pos", encoding="utf-8")
+        readme = README.replace("  bd.pdf  ", "  PnP/bd-all-pos.csv     Pick and place\n  bd.pdf  ", 1)
+        (self.fab / "README.txt").write_text(readme, encoding="utf-8")
+        dst = self.dir / "z.zip"
+        package.build_zip(self.pcb, {}, dst, lambda s: None)
+        self.assertEqual(zipfile.ZipFile(dst).namelist(),
+                         ["bd-F_Cu.gbr", "bd-PTH.drl", "bd-job.gbrjob", "bd-all-pos.csv", "bd.pdf",
+                          "bd_FAB_DRAWING.pdf", "README.txt"])
+        (self.fab / "README.txt").write_text(README, encoding="utf-8")      # no CSV line: as before
+        package.build_zip(self.pcb, {}, dst, lambda s: None)
+        self.assertNotIn("bd-all-pos.csv", zipfile.ZipFile(dst).namelist())
+
+    def test_a_listed_file_of_a_type_the_zip_does_not_take_is_named(self):
+        self.make_outputs()
+        readme = README.replace("  bd.pdf  ", "  bd-pos.xyz            Odd\n  bd.pdf  ", 1)
+        (self.fab / "README.txt").write_text(readme, encoding="utf-8")
+        with self.assertRaises(FabError) as cm:
+            package.build_zip(self.pcb, {}, self.dir / "z.zip", lambda s: None)
+        self.assertIn("bd-pos.xyz", str(cm.exception))
+
+
+class TestPickAndPlace(Scratch):
+    POS = ["pcb", "export", "pos", "--format", "csv", "--units", "mm", "--side", "both",
+           "--use-drill-file-origin"]
+
+    def test_off_by_default(self):
+        cli = FakeCli()
+        export.export_data(cli, self.pcb, {}, lambda s: None)
+        self.assertFalse(any(c[:3] == ["pcb", "export", "pos"] for c in cli.calls))
+        self.assertFalse((self.fab / "PnP").exists())
+
+    def test_option_writes_the_position_file_with_lf_and_a_second_run_is_identical(self):
+        cli, msgs = FakeCli(), []
+        export.export_data(cli, self.pcb, {"pnp": True}, msgs.append)
+        pos = [c for c in cli.calls if c[:3] == ["pcb", "export", "pos"]]
+        self.assertEqual(len(pos), 1)
+        self.assertEqual(pos[0][:len(self.POS)], self.POS)
+        self.assertIn("exporting the pick-and-place file", msgs)
+        f = self.fab / "PnP" / "bd-all-pos.csv"
+        first = f.read_bytes()
+        self.assertEqual(first, b"Ref,Val,PosX\nC1,100nF,110\n")
+        export.export_data(FakeCli(start=50), self.pcb, {"pnp": True}, lambda s: None)
+        self.assertEqual(f.read_bytes(), first)
+        self.assertEqual(self.leftovers(), [])
 
 
 class TestRun(Scratch):

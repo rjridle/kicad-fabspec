@@ -12,9 +12,12 @@ Defaults (the [export] table of fab_drawing.toml overrides them, see FORMAT.md):
   kicad-cli pcb export drill --format gerber --excellon-separate-th
             [--drill-origin plot] -o fabrication/gerbers/ BOARD
   kicad-cli pcb export ipcd356 -o fabrication/gerbers/<name>.d356 BOARD
+  kicad-cli pcb export pos --format csv --units mm --side both --use-drill-file-origin
+            -o fabrication/PnP/<name>-all-pos.csv BOARD            (only with [export] pnp = true)
 `--drill-origin plot` is used exactly when the board has (useauxorigin yes).  The IPC-D-356
 netlist (the bare-board electrical test reference, IPC-9252) goes with the Gerbers, unless
-[export] netlist = false.
+[export] netlist = false.  The position file (pick-and-place) is written only with
+[export] pnp = true, to fabrication/PnP/<name>-all-pos.csv with LF line endings.
 
 Usage:
   from fabspec import export
@@ -100,6 +103,16 @@ def stage_data(cli, pcb, cfg, tmp, report, gerbers=True, schematic=True):
         if cfg.get("netlist", True):
             report("exporting the IPC-D-356 netlist")
             cli.run(["pcb", "export", "ipcd356", "-o", _rel(gdir, bdir) + f"/{name}.d356", pcb.name], bdir)
+        if cfg.get("pnp", False):
+            report("exporting the pick-and-place file")
+            raw = tmp / "PnP" / f"{name}-all-pos.csv"
+            raw.parent.mkdir(parents=True, exist_ok=True)
+            cli.run(["pcb", "export", "pos", "--format", "csv", "--units", "mm", "--side", "both",
+                     "--use-drill-file-origin", "-o", _rel(raw, bdir), pcb.name], bdir)
+            if not raw.is_file():
+                raise FabError("kicad-cli wrote no position file")
+            raw.write_bytes(raw.read_bytes().replace(b"\r\n", b"\n"))     # boards store .csv as LF
+            st.pairs.append((raw, fab / "PnP" / raw.name))
         staged = sorted(p for p in gdir.iterdir() if p.is_file())
         if not staged:
             raise FabError("kicad-cli wrote no Gerber files")
