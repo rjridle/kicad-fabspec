@@ -242,6 +242,23 @@ class TestDimLabel(unittest.TestCase):
         self.assertEqual(self.texts("v", label=""), [])
         self.assertEqual(self.texts("h", label=""), [])
 
+    def test_toml_item_to_label(self):
+        class Data:                               # the evaluator render_item needs, with one name
+            ns = {"K": 2.0}
+            ev = drawing.Data.ev
+            num = drawing.Data.num
+            fmt = drawing.Data.fmt
+            pt = drawing.Data.pt
+        def label(**kw):
+            draw = drawing.Draw(drawing.Out(432.0, dict(drawing.STYLE)))
+            it = dict(type="vdim", x_feat=10, y0=20, y1=40, x_line=30, label="L", **kw)
+            drawing.render_item(draw, Data(), None, 1, it)
+            (_, x, y), = re.findall(r'\(gr_text "(.*?)"\s+\(at ([-\d.]+) ([-\d.]+)', "".join(draw.o.items))
+            return float(x), float(y)
+        self.assertEqual(label(), (28.4, 30.0))
+        self.assertEqual(label(label_dx=-1.5), (26.9, 30.0))
+        self.assertEqual(label(label_dx="-K * 0.75", label_dy="K"), (26.9, 32.0))
+
 
 class TestShim(Scratch):
     def run_shim(self, *args):
