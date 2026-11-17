@@ -1,0 +1,16 @@
+#!/bin/sh
+# pre-commit -- block restricted documents before they are committed
+#
+# Runs .githooks/export-control-scan.py --staged over what is staged (see
+# README.md in this directory). Takes no arguments and reads no input.
+# Copied from dotfiles/.githooks/pre-commit (2026-11-17), unchanged but for this header.
+#
+# Usage:
+#   pre-commit
+#
+# Outputs:
+#   The scanner's messages on stderr. Exit 0 lets the commit go ahead, 1 blocks it.
+#
+# Run by: git pre-commit (core.hooksPath = .githooks, set once per clone: see CONTRIBUTING.md)
+
+exec python3 "$(dirname "$0")/export-control-scan.py" --staged

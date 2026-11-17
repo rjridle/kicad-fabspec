@@ -1,0 +1,22 @@
+# Adapted from dotfiles/.gitattributes (its master copy), keeping the rules for files this repo has.
+# Rule: every text file is stored LF and checked out LF, so a flip between editors never shows as a whole-file rewrite.
+* text=auto eol=lf
+
+# KiCad s-expression files: stored LF, checked out CRLF (what KiCad writes).
+*.kicad_sch text eol=crlf
+*.kicad_pcb text eol=crlf
+*.kicad_wks text eol=crlf
+
+# 3D models and CAD exchange files: never converted.
+*.step -text
+*.stp -text
+*.wrl -text
+*.wrz -text
+*.stl -text
+
+# Binary files git does not detect itself: never converted.
+*.png -text
+*.ttf -text
+
+# tests/fixtures/.gitattributes sets "* -text": the tests cover CRLF and LF handling, so
+# every fixture keeps its exact bytes whatever the rules above say.
