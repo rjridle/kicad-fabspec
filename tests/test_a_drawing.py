@@ -13,6 +13,7 @@ Outputs:
 
 Library: imported by tests/run.sh (unittest discovery)
 """
+import re
 import shutil
 import subprocess
 import sys
@@ -200,6 +201,46 @@ class TestHooks(Scratch):
         plain, _ = drawing.edit_text(drawing.load_data(FX / "drawing_b.toml"), raw)
         self.assertLess(len(new), len(plain))
         self.assertTrue(data["notes"]["text"].startswith("1.|NOTE 1."))       # the input dict is untouched
+
+
+class TestDimLabel(unittest.TestCase):
+    """label_dx / label_dy move a vdim / hdim label from its default; an empty label writes no text."""
+
+    def texts(self, kind, label="L", **kw):
+        draw = drawing.Draw(drawing.Out(432.0, dict(drawing.STYLE)))
+        if kind == "v":
+            draw.vdim(1, 10, 20, 40, 30, label, **kw)
+        else:
+            draw.hdim(1, 20, 40, 10, 30, label, **kw)
+        return [m for m in re.findall(r'\(gr_text "(.*?)"\s+\(at ([-\d.]+) ([-\d.]+)', "".join(draw.o.items))]
+
+    def test_vdim_offset(self):
+        (_, x, y), = [t for t in self.texts("v")]
+        self.assertEqual((float(x), float(y)), (28.4, 30.0))
+        (_, x, y), = self.texts("v", label_dx=-1.516)
+        self.assertEqual((float(x), float(y)), (28.4 - 1.516, 30.0))
+        (_, x, y), = self.texts("v", label_dy=2)
+        self.assertEqual((float(x), float(y)), (28.4, 32.0))
+
+    def test_hdim_offset(self):
+        (_, x, y), = self.texts("h")
+        self.assertEqual((float(x), float(y)), (30.0, 28.2))
+        (_, x, y), = self.texts("h", label_dx=-1.516)
+        self.assertEqual((float(x), float(y)), (30.0 - 1.516, 28.2))
+        (_, x, y), = self.texts("h", label_dy=2)
+        self.assertEqual((float(x), float(y)), (30.0, 30.2))
+
+    def test_offset_moves_only_the_label(self):
+        for kind in "vh":
+            a, b = (drawing.Draw(drawing.Out(432.0, dict(drawing.STYLE))) for _ in "ab")
+            for d, kw in ((a, {}), (b, dict(label_dx=3, label_dy=-2))):
+                (d.vdim(1, 10, 20, 40, 30, "L", **kw) if kind == "v" else d.hdim(1, 20, 40, 10, 30, "L", **kw))
+            strip = lambda d: [i for i in d.o.items if "gr_text" not in i]
+            self.assertEqual(strip(a), strip(b))
+
+    def test_empty_label_writes_no_text(self):
+        self.assertEqual(self.texts("v", label=""), [])
+        self.assertEqual(self.texts("h", label=""), [])
 
 
 class TestShim(Scratch):
