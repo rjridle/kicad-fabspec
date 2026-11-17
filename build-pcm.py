@@ -33,8 +33,9 @@ import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SKIP_DIRS = {"tests", "dist", "__pycache__", ".git"}
-SKIP_FILES = {"build-pcm.py", "metadata.json", "icons/make-icons.py", "icons/icon-64.png"}   # same list as kicad/plugin-install.py
+SKIP_DIRS = {"tests", "dist", "__pycache__", ".git", ".githooks", ".github"}
+SKIP_FILES = {"build-pcm.py", "metadata.json", "icons/make-icons.py", "icons/icon-64.png",
+              ".git", ".gitignore", ".gitattributes", "CLAUDE.md", "CONTRIBUTING.md", "RELEASING.md"}   # S4 replaces both lists with package-exclude.txt
 STAMP = (2026, 1, 1, 0, 0, 0)
 
 
