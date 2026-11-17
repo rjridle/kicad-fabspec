@@ -22,6 +22,7 @@ from pathlib import Path
 
 from fabtools import FabError
 from fabtools import spec
+from tests import boardfill
 
 FX = Path(__file__).resolve().parent / "fixtures" / "e"
 LIB = FX / "lib"
@@ -33,10 +34,12 @@ class Base(unittest.TestCase):
         self.tmp = Path(self._tmp.name)
         self.addCleanup(self._tmp.cleanup)
         self.lib = spec.load_library(self.tmp, builtin=LIB)
-        self.facts = spec.board_facts(FX / "board.kicad_pcb")
+        self.facts = boardfill.filled(spec.board_facts(FX / "board.kicad_pcb"))   # the fixture leaves two colours unset
 
-    def res(self, table=None, facts=None):
-        return spec.resolve(self.lib, table or {}, self.facts if facts is None else facts)
+    def res(self, table=None, facts=None, strict=True):
+        """`facts`: None = the fixture board's; {} = none (library only); else those laid over the board's."""
+        use = self.facts if facts is None else ({**self.facts, **facts} if facts else {})
+        return spec.resolve(self.lib, table or {}, use, strict=strict)
 
     def lines(self, table=None, facts=None):
         return spec.render_notes(self.res(table, facts)).splitlines()
@@ -59,12 +62,14 @@ class TestResolution(Base):
         self.assertEqual((s.values["finish"], s.source["finish"], s.custom["finish"]),
                          ("custom", "board", "GOLD LEAF"))
         # an option with custom = false falls back to the default and says so
-        s = self.res({}, facts={"material": "Unobtainium"})
-        self.assertEqual(s.source["base_material"], "default")
+        s = self.res({}, facts={"material": "Unobtainium"}, strict=False)
+        self.assertEqual((s.source["base_material"], s.unset), ("unset", ["base_material"]))
         self.assertTrue(any("Unobtainium" in w for w in s.warnings))
-        # a fact KiCad leaves unstated does not count
-        s = self.res({}, facts={"copper_finish": "None", "mask_colour": "Not specified"})
-        self.assertEqual((s.source["finish"], s.source["colour"]), ("default", "default"))
+        # a fact KiCad leaves unstated does not count: the option is unset (nothing else fills it)
+        with self.assertRaises(FabError):
+            self.res({}, facts={"copper_finish": "None", "mask_colour": "Not specified"})
+        s = self.res({}, facts={"copper_finish": "None", "mask_colour": "Not specified"}, strict=False)
+        self.assertEqual((s.source["finish"], s.source["colour"]), ("unset", "unset"))
 
     def test_sets_beat_board_and_default(self):
         s = self.res({"values": {"qual_class": "3A"}})
@@ -288,7 +293,7 @@ class TestInlineAndRequires(Base):
 
 class TestWarnings(Base):
     def test_warnings_are_not_repeated(self):
-        s = self.res({"values": {"nonesuch": 1}}, facts={"material": "Unobtainium", "mask_colour": "Pink"})
+        s = self.res({"values": {"nonesuch": 1}}, facts={"material": "Unobtainium", "mask_colour": "Pink"}, strict=False)
         self.assertGreaterEqual(len(s.warnings), 2)
         self.assertEqual(len(s.warnings), len(set(s.warnings)), s.warnings)
         self.assertEqual(sum("Base material" in w for w in s.warnings), 1, s.warnings)

@@ -23,6 +23,7 @@ import unittest
 from pathlib import Path
 
 from fabtools import FabError, drawing, spec
+from tests import boardfill
 
 HERE = Path(__file__).resolve().parent
 FX = HERE / "fixtures" / "e"
@@ -143,9 +144,12 @@ class TestBoardFirst(Base):
         self.assertIn("thickness", s.board_hint)
         self.assertTrue(any("thickness" in w.lower() for w in s.warnings), s.warnings)
 
-    def test_an_unstated_fact_leaves_the_field_to_the_user(self):
+    def test_an_unstated_fact_is_unset_and_a_value_does_not_fill_it(self):
         s = self.res({"values": {"colour": "black"}}, {"mask_colour": None})
-        self.assertEqual((s.values["colour"], s.source["colour"]), ("black", "values"))
+        self.assertEqual(s.source["colour"], "unset")
+        self.assertEqual(s.values["colour"], "green", "the default stands in; the value is ignored")
+        self.assertIn("colour", s.unset)
+        self.assertTrue(any("'black' in the drawing file is ignored" in w for w in s.warnings), s.warnings)
 
     def test_an_unknown_board_text_becomes_custom_upper_case(self):
         s = self.res({}, {"copper_finish": "Electrolytic gold + ENIG"})
@@ -154,6 +158,10 @@ class TestBoardFirst(Base):
 
 class TestConflicts(Base):
     GROUPS = {"datums": {1}, "outline": {1}}
+
+    def setUp(self):
+        super().setUp()
+        self.enterContext(boardfill.patch())
 
     def test_requires(self):
         self.assertEqual(self.kinds({"values": {"base_material": "fr4", "laminate_sheet": "41"}}), ["requires"])
@@ -198,6 +206,7 @@ class TestConflicts(Base):
         board = self.tmp / "b" / "b.kicad_pcb"
         board.parent.mkdir()
         shutil.copy(FX / "board.kicad_pcb", board)
+        boardfill.fill_file(board)
         lib = spec.load_library(board.parent)
         facts = spec.board_facts(board)
         table = None
@@ -276,6 +285,10 @@ class TestElementsAndLocks(Base):
 
 
 class TestNoteNumbersInItems(Base):
+    def setUp(self):
+        super().setUp()
+        self.enterContext(boardfill.patch())
+
     def test_note_numbers_map_ids_to_printed_numbers(self):
         n = spec.note_numbers(self.res({"preset": "plain"}))
         self.assertEqual((n["qualification"], n["material"], n["finish"]), ("1", "2", "4"))
@@ -469,7 +482,9 @@ class TestRealBoards(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.tmp = Path(self._tmp.name)
 
-    def scratch(self, glob):
+    def scratch(self, glob, fill=True):
+        """A scratch copy of a Trailblazer board; `fill` patches the COPY's stackup to state what Board Setup
+        leaves unset (finish, mask and legend colour); the refusal test asks for the copy as it is."""
         hits = sorted(h for h in Path(BOARDS).glob(glob) if (h / "fabrication" / "fab_drawing.toml").exists())
         if not hits:
             self.skipTest(f"no board matching {glob}")
@@ -480,6 +495,8 @@ class TestRealBoards(unittest.TestCase):
         toml = hits[0] / "fabrication" / "fab_drawing.toml"
         if toml.exists():
             shutil.copy(toml, dst / "fab_drawing.toml")
+        if fill:
+            boardfill.fill_file(dst / pcb.name)
         return dst / pcb.name, dst / "fab_drawing.toml"
 
     def test_a_board_with_no_spec_opens_without_conflicts(self):
@@ -500,14 +517,29 @@ class TestRealBoards(unittest.TestCase):
         self.assertEqual(s.source["thickness"], "board")
         self.assertAlmostEqual(s.values["thickness"], facts["thickness_in"], places=3)
 
-    def test_a_board_without_mask_colour_leaves_it_editable(self):
+    def test_a_board_without_mask_colour_is_unset_and_refused(self):
         for glob in ("*SQ*", "*SPH*"):
-            pcb, toml = self.scratch(glob)
+            pcb, toml = self.scratch(glob, fill=False)
             lib = spec.load_library(pcb.parent)
             data = tomllib.loads(toml.read_text(encoding="utf-8"))
-            s = spec.resolve(lib, data["spec"], spec.board_facts(pcb), strict=False)
-            self.assertIsNone(spec.board_facts(pcb)["mask_colour"])
-            self.assertNotEqual(s.source["mask_colour"], "board")
+            facts = boardfill.raw(pcb)
+            self.assertIsNone(facts["mask_colour"])
+            s = spec.resolve(lib, data["spec"], facts, strict=False)
+            self.assertEqual(s.source["mask_colour"], "unset")
+            self.assertIn("mask_colour", s.unset)
+            with self.assertRaises(FabError) as cm:
+                spec.resolve(lib, data["spec"], facts)
+            self.assertIn("Solder mask color", str(cm.exception))
+            with self.assertRaises(FabError):                  # Generate's drawing step reads the same saved board
+                drawing.edit_file(toml, pcb)
+
+    def test_the_same_copy_with_its_stackup_filled_in_is_not_refused(self):
+        for glob in ("*SQ*", "*SPH*"):
+            pcb, toml = self.scratch(glob)
+            data = tomllib.loads(toml.read_text(encoding="utf-8"))
+            s = spec.resolve(spec.load_library(pcb.parent), data["spec"], spec.board_facts(pcb))
+            self.assertEqual((s.source["mask_colour"], s.source["legend_colour"], s.source["finish"]),
+                             ("board", "board", "board"))
 
     def test_a_finish_the_library_lacks_becomes_custom(self):
         pcb, _ = self.scratch("*LANGMUIR*")

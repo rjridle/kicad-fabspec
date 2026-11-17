@@ -178,12 +178,14 @@ class TestHooks(Scratch):
         stub.resolve = lambda lib, tbl, facts, groups=None: ("spec", tbl)
         stub.item_groups = lambda d: {}
         stub.note_numbers = lambda s: {}
+        stub.board_words = lambda s, facts: {}
         stub.render_notes = lambda s: "1.|SPEC NOTE ONE.\n2.|SPEC NOTE TWO."
         stub.elements_off = lambda s: {"marking", "sheet2"}
         import fabtools
+        from fabtools import spec as real          # put the real module back afterwards: others hold it
         sys.modules["fabtools.spec"] = stub
         fabtools.spec = stub
-        self.addCleanup(lambda: (sys.modules.pop("fabtools.spec", None), delattr(fabtools, "spec")))
+        self.addCleanup(lambda: (sys.modules.__setitem__("fabtools.spec", real), setattr(fabtools, "spec", real)))
         data = drawing.load_data(FX / "drawing_b.toml")
         data["spec"] = {"preset": "p"}
         data["sheet1"] = [dict(it, group="marking") if it["type"] == "hdim" else it for it in data["sheet1"]]

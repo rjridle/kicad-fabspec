@@ -190,6 +190,19 @@ a window you can resize and maximise: zoom with the buttons or the mouse wheel, 
 move, **Fit to window** to go back, Escape to close. A problem shows as one line under
 the preview.
 
+**Board Setup.** Ten settings come from KiCad's Board Setup and nowhere else: the layer
+count, thickness, outer and inner copper weight, surface finish, solder mask and legend
+colour, base material, impedance control and the IPC board type (see
+[Spec and presets](#spec-and-presets)). The window reads the board again whenever you come
+back to it from KiCad and before Refresh preview and Generate, from the open board when
+KiCad is running, else from the saved file, so a change in Board Setup shows at once. The
+sheet preview and Generate draw from the saved file: after changing Board Setup, save the
+board in KiCad (the window says so when the saved file still lacks a setting).
+
+**Hover text.** Every control has hover text. It stays while the pointer is on the control
+and goes when the pointer leaves it: it is drawn by the window, not by Windows, whose own
+tooltips disappear after about 30 seconds.
+
 **Buttons.** **Generate** and **Open PDF** are on the left; **OK**, **Cancel** and
 **Apply** are on the right.
 
@@ -244,8 +257,9 @@ draws.
 - the title block, with TBD for what the board doesn't say;
 - `[spec]`: the preset, plus what the board says that differs from it. The datum and
   tolerance notes are switched off there (`[spec.notes] off`, named in the summary), because
-  the draft only has the datum symbols and frames as commented-out TODO items; switch them
-  back on in the Notes page once you have drawn them;
+  the draft only has the datum symbols and frames as commented-out TODO items. Tick Datum
+  feature symbols on the Drawing elements page (or the note "Datums A, B and C") and the window
+  uncomments those sample items, switches the notes back on and says what is still TBD;
 - the overall dimensions, and radius, chamfer and cut-out callouts;
 - the drill table. Vias are tagged V, or V1, V2… for several sizes. Holes are tagged
   D, E, F…, skipping I, O and Q, because A, B and C are the datums. Every quantity is
@@ -287,8 +301,11 @@ itself:
 
 - The commented-out TODO items at the end of sheet 1: datums B and C (on two sample
   mounting holes), the position and profile feature control frames, and a hole tag with
-  its leader per drill-table row. Uncomment them, check the positions, and fill the TBD
-  values in `[spec.values]`.
+  its leader per drill-table row. Switch the element on in the window (Drawing elements page,
+  or tick its note) to uncomment them, or uncomment them by hand. Either way, check the
+  positions by eye and fill the TBD values in `[spec.values]`. The frames take the
+  position and profile tolerances from the spec when it has them. An element with no items and
+  no sample (an old or hand-made toml) shows off and locked, with the reason.
 - The TBD title-block fields.
 - The drill table's REMARKS, which are guessed from the reference prefix.
 - The `# TODO` comments for slots and blind vias.
@@ -346,6 +363,28 @@ spec (you see the old and new notes side by side first).
   folder in the board's folder or any folder above it, up to the repository root. Copy a
   built-in preset from `fabtools/library/presets/` and change `id`, `name`, `values` and
   `required`. A project preset with the same `id` as a built-in one replaces it.
+- **Board Setup is the only source for ten settings** (the options with `from_board` in
+  `options.toml`): `layers`, `thickness`, `copper_outer_oz`, `copper_inner_oz`, `finish`,
+  `mask_colour`, `legend_colour`, `base_material`, `impedance` and `ipc_type`. They are
+  always locked in the window, with no Override, and show the board's value; hover text
+  names the Board Setup page and field. When Board Setup leaves one unspecified, the field
+  says "Not set in Board Setup" and stays locked, and **Refresh preview** and **Generate**
+  refuse, and so does `fab-package`, with one message listing each setting to fill in. The
+  value order is therefore: Board Setup for those ten; for every other option the
+  `[spec.values]` entry, the preset, what a choice sets, then the default. A `[spec.values]`
+  entry for one of the ten (from an older file) is ignored, with a warning, and is left in
+  the file untouched. `IPC type` has no field of its own in Board Setup: FabSpec works it out from the
+  copper layer count and the via types the board uses (1 or 2 layers: type 1 or 2; more:
+  type 3, or type 4 with blind, buried or micro vias), shows it locked, and its hover text
+  says how it was worked out. It never causes the refusal unless it cannot be worked out
+  (a board with no copper layers). Types 5 and 6 (metal core) cannot be chosen, because
+  KiCad's stackup cannot show a metal core.
+- **A drawing element and its note go together.** `elements.toml` can pair an element with
+  the notes that belong to it (`notes = [...]`): Datum feature symbols with "Datums A, B
+  and C", Feature control frames with the basic-dimension note, the Drill table with the
+  hole-size note, the Design data table with the design-data note. Switching either one
+  on or off switches the other; a toml that has a pair out of step is not rewritten, the
+  window warns naming both, and the next change of either one saves them in step.
 - **Rigid boards only** for now (IPC-6012); flex and rigid-flex (IPC-6013) are not covered.
 
 ## Troubleshooting

@@ -246,11 +246,11 @@ def run_window(wx, gui, out, pcb, src, shot):
     check("Generate is left of OK (the Plot dialog's row)", d.btn_gen.GetScreenPosition().x < d.btn_ok.GetScreenPosition().x)
     check("Open PDF is next to Generate, off with a hover that says why, on a board with no PDFs",
           d.btn_pdf.GetScreenPosition().x > d.btn_gen.GetScreenPosition().x and not d.btn_pdf.IsEnabled()
-          and "No PDF has been generated" in d.btn_pdf.GetToolTipText())
+          and "No PDF has been generated" in gui.tip_text(d.btn_pdf))
     d.book.SetSelection(n - 1)
     pump(wx, 0.5)
     check("five output boxes, each with hover text and a description",
-          list(d.out_boxes) == list(spec.OUTPUTS) and all(cb.GetToolTipText() and d.out_why[o].GetLabel()
+          list(d.out_boxes) == list(spec.OUTPUTS) and all(gui.tip_text(cb) and d.out_why[o].GetLabel()
                                                            for o, cb in d.out_boxes.items()))
     check("by default every output is ticked and the zip's three inputs are greyed",
           all(cb.GetValue() for cb in d.out_boxes.values())
@@ -263,7 +263,7 @@ def run_window(wx, gui, out, pcb, src, shot):
     d.out_boxes["zip"].SetValue(True)
     d.on_output()
     check("the zip on turns its inputs back on and greys them", d.out_boxes["gerbers"].GetValue()
-          and not d.out_boxes["gerbers"].IsEnabled() and "needs this one" in d.out_boxes["gerbers"].GetToolTipText())
+          and not d.out_boxes["gerbers"].IsEnabled() and "needs this one" in gui.tip_text(d.out_boxes["gerbers"]))
     shot(d, "window-outputs.png")
     bad = clipped(d) + window_clipped(d)
     check(f"nothing is cut off in the window at the default size ({bad or 'nothing'})", not bad)
@@ -376,6 +376,39 @@ def run_window(wx, gui, out, pcb, src, shot):
     bad = clipped(dd) + window_clipped(dd)
     check(f"after Create draft: nothing is cut off ({bad or 'nothing'})", not bad)
     dd.Destroy()
+
+    # a real draft: GD&T is switched on from the window by ticking its note (round 3)
+    from fabtools import draft as draftmod, spec as specmod
+    from tests import boardfill
+    gdir = wdir / "gdt"
+    gdir.mkdir(exist_ok=True)
+    gpcb, gtoml = gdir / "rect.kicad_pcb", gdir / "fab_drawing.toml"
+    shutil.copy(TREE / "tests" / "fixtures" / "b" / "rect" / "rect.kicad_pcb", gpcb)
+    with boardfill.patch():
+        gtext = draftmod.draft(gpcb, "nasa-gsfc-class3a-space", "2026-01-02", [].append)
+    with open(gtoml, "w", encoding="utf-8", newline="") as fh:
+        fh.write(gtext)
+    g = gui.SpecDialog(None, gtoml, gpcb, facts=boardfill.filled(specmod.board_facts(gpcb)))
+    g.Show()
+    g.Raise()
+    pump(wx, 0.5)
+    note, el = g.note_rows["datum_frame"], g.element_rows["datums"]
+    check("a fresh draft: the datums element shows off and can be ticked, its note too",
+          not el["cb"].GetValue() and el["cb"].IsEnabled() and not note["cb"].GetValue() and note["cb"].IsEnabled()
+          and not el["reason"].GetLabel() and not note["reason"].GetLabel())
+    note["cb"].SetValue(True)
+    g.on_note_check("datum_frame")
+    pump(wx, 0.5)
+    check("ticking the note switches the element on and adds the samples, one message",
+          note["cb"].GetValue() and el["cb"].GetValue() and g.draw.changed and "samples" in g.msg.GetValue()
+          and "Datum A" in g.msg.GetValue())
+    check("the toml on disk is not touched until Apply", specmod.sample_groups(gtoml.read_text(encoding="utf-8")) >= {"datums"})
+    g.on_apply()
+    saved = gtoml.read_text(encoding="utf-8")
+    check("Apply writes the sample items live and keeps the rest", "\n[[sheet1]]\ntype = \"datum\"" in saved
+          and "datums" not in specmod.sample_groups(saved) and not g.draw.changed)
+    shot(g, "window-gdt-on.png")
+    g.Destroy()
 
     # draft mode: the draft fails
     def bad_draft(preset):
@@ -566,6 +599,52 @@ def choose(row, value):
     row.on_choice()
 
 
+def hover_checks(wx, gui, d, out):
+    """Hover text (finding 4): it comes after a short rest, stays for as long as the pointer is on the
+    control (no 32-second cap as with a native tooltip) and goes when the pointer leaves.  The pointer
+    is simulated by HoverTips.look; the real timer is stopped meanwhile.  Saves the popup as hover-<theme>.png."""
+    d.book.SetSelection(0)
+    pump(wx, 0.4)
+    ctl = next((c for r in d.rows.values() for c in r.ctls if gui.tip_text(c) and c.IsShownOnScreen()), None)
+    check("a control with hover text is on the first page", ctl is not None)
+    if ctl is None:
+        return
+    hv = gui._hover
+    hv.Stop()
+    hv.hide()
+    pos = ctl.ClientToScreen(wx.Point(ctl.GetSize().width // 2, ctl.GetSize().height // 2))
+    ms = wx.MouseState()
+    if hv.find(pos) is not ctl:       # another program's window is over the control: the desktop decides
+        print("note  hover: something else is on top of the window at the control, so the pointer position is simulated")
+        hv.find = lambda at: ctl if at == pos else None
+    hv.look(pos, 100.0, True, ms)
+    check("no hover text at the first look", not (hv.pop and hv.pop.IsShown()))
+    hv.look(pos, 100.2, True, ms)
+    check("none before the rest time is over", not (hv.pop and hv.pop.IsShown()))
+    hv.look(pos, 100.0 + gui.TIP_DELAY + 0.1, True, ms)
+    check("hover text shows after the pointer has rested", bool(hv.pop and hv.pop.IsShown()))
+    check("it holds the control's text", hv.shown == gui.tip_text(ctl) and hv.label.GetLabel() == hv.shown)
+    pump(wx, 0.3)
+    x, y = hv.pop.GetScreenPosition()
+    w, h = hv.pop.GetSize()
+    bmp = wx.Bitmap(w, h)
+    mdc = wx.MemoryDC(bmp)
+    mdc.Blit(0, 0, w, h, wx.ScreenDC(), x, y)
+    mdc.SelectObject(wx.NullBitmap)
+    bmp.SaveFile(str(out / ("hover-dark.png" if gui.is_dark() else "hover-light.png")), wx.BITMAP_TYPE_PNG)
+    hv.look(pos, 100.0 + 3600.0, True, ms)
+    check("it is still there an hour later (no timeout)", bool(hv.pop.IsShown()) and hv.owner is ctl)
+    hv.look(pos, 100.0 + 7200.0, False, ms)
+    check("it goes when the app is not the one in front", not hv.pop.IsShown())
+    hv.look(pos, 200.0, True, ms)
+    hv.look(pos, 200.0 + gui.TIP_DELAY + 0.1, True, ms)
+    check("and comes back after a rest", bool(hv.pop.IsShown()))
+    hv.look(wx.Point(-5000, -5000), 300.0, True, ms)
+    check("it goes when the pointer leaves the control", not hv.pop.IsShown() and hv.owner is None)
+    hv.__dict__.pop("find", None)
+    hv.Start(gui.TIP_POLL)
+
+
 def run_fixture(wx, gui, out, shot, pages):
     import tomllib as _t
     from fabtools import spec
@@ -592,6 +671,7 @@ def run_fixture(wx, gui, out, shot, pages):
           and not cert.keep.IsShown() and "No note uses it" in cert.reason.GetLabel())
     check("OK, Cancel and Apply", all(b.IsShown() for b in (d.btn_ok, d.btn_cancel, d.btn_apply)))
     pages(d, "initial")
+    hover_checks(wx, gui, d, out)
 
     # 1. a preset switch with one field locked
     choose(d.rows["finish"], "hasl_snpb")
@@ -678,8 +758,24 @@ def run_fixture(wx, gui, out, shot, pages):
     check("a board field is disabled and shows the board's value", not f.choice.IsEnabled()
           and f.items[f.choice.GetSelection()][0] == "enig")
     check("its source is on an enabled label that says where to change it", f.src.IsEnabled()
-          and "Change it in Board Setup" in f.src.GetToolTipText() and not f.keep.IsShown())
+          and "Only Board Setup sets this" in gui.tip_text(f.src) and "Board Setup >" in gui.tip_text(f.src) and not f.keep.IsShown())
     pages_one(d, shot, "board-sourced")
+    d.Destroy()
+
+    # 6b. Board Setup changes while the window is open: the facts are read again (finding 9a)
+    d = dialog(facts={"copper_finish": None, "mask_colour": "Black"})
+    check("an unset Board Setup field says so and stays locked", d.spec.source["finish"] == "unset"
+          and not d.rows["finish"].choice.IsEnabled() and d.feed.refuse)
+    d.read_facts = lambda: {"copper_finish": "ENIG", "mask_colour": "Black"}
+    check("re-reading the board changes the fields", d.reload_facts() and d.spec.source["finish"] == "board"
+          and not d.rows["finish"].choice.IsEnabled() and "finish" not in d.spec.unset)
+    check("the same facts again change nothing", not d.reload_facts())
+
+    def broken():
+        raise OSError("no KiCad")
+    d.read_facts = broken
+    check("a reader that fails leaves the settings and says so", not d.reload_facts()
+          and d.spec.source["finish"] == "board" and "could not be read again" in d.note)
     d.Destroy()
 
     # 7. a contradicting spec cannot be saved

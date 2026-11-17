@@ -28,7 +28,7 @@ and the window then loads the file it wrote.
 Usage:
   from fabtools import gui
   app = gui.make_app()                                  # once, before any window
-  gui.fabspec_window(parent, pcb, toml, facts=None, cli_exe=None, generate=fn, create_draft=fn)  # returns when closed
+  gui.fabspec_window(parent, pcb, toml, facts=None, cli_exe=None, generate=fn, create_draft=fn, read_facts=fn)  # returns when closed
   with gui.progress(parent, "Packaging") as p: p.run(work, report=p.report)
 
 Outputs:
@@ -67,8 +67,27 @@ DRAFT_BANNER = "This board has no fabrication drawing yet. Choose a preset, then
 DRAFTED_BANNER = ("The draft is made. Look for the TODO items in the drawing (datums, feature control frames, "
                   "hole tags) and fill them in; FORMAT.md in the FabSpec plugin folder describes the drawing file.")
 SOURCE_LABEL = {"values": "Set by you", "preset": "From the preset", "sets": "Follows another choice",
-                "board": "From the board", "default": "Default"}
-SOURCE_SHORT = {"values": "Set", "preset": "Preset", "sets": "Linked", "board": "Board", "default": "Default"}
+                "board": "From Board Setup", "unset": "Not set in Board Setup", "default": "Default"}
+SOURCE_SHORT = {"values": "Set", "preset": "Preset", "sets": "Linked", "board": "Board Setup",
+                "unset": "Not set", "default": "Default"}
+NOT_SET = "Not set in Board Setup"
+CHECK_FAILED = "check failed: "
+
+
+def plain_error(err):
+    """An error from drawing the sheet or running Generate, in words the window's user can act on.
+    A failed `checks` entry of the drawing file (the draft writes one that freezes a value read from
+    Board Setup, such as the thickness) says what failed and what to do about it."""
+    if err.startswith(CHECK_FAILED):
+        return (f"A check in the drawing file fails: {err[len(CHECK_FAILED):]}. The drawing was made for a board "
+                "that said something else (Board Setup changed since). Put Board Setup back, or edit that check "
+                "and the labels that repeat the old value in fabrication/fab_drawing.toml.")
+    return err
+
+
+UNSET_PREVIEW = "Board Setup leaves settings unset (the messages under the pages list them)."
+SAVE_FIRST = ("Board Setup has changes that are not saved in the board file. Save the board in KiCad, then press "
+              "Refresh preview.")
 OUTPUT_LABEL = {
     "fab_pdf": "Fab drawing PDF (the plotted drawing sheets)",
     "gerbers": "Gerbers and drill files",
@@ -152,12 +171,151 @@ def _bold(widget, on=True):
     widget.SetFont(f)
 
 
+TIP_DELAY = 0.45        # seconds the pointer rests on a control before its hover text shows
+TIP_WIDTH = 520         # widest hover text, in pixels
+TIP_POLL = 70           # milliseconds between looks at the pointer
+
+
+class HoverTips(wx.Timer):
+    """The hover text of every control, drawn here instead of by Windows.  A native tooltip is
+    taken down by the system after at most 32.767 s (its auto-pop time is a 16-bit number), whatever
+    wx asks for; this one stays while the pointer is on the control and goes when the pointer leaves
+    it, with no timeout.  A look at the pointer every `TIP_POLL` ms decides: the control under it
+    (`tip_text` of it, or of the native control it is part of), how long the pointer has rested there,
+    and whether a button is down (a click hides the text until the pointer has left the control).
+    The popup is a window of its own that never takes the focus, coloured like a KiCad (Windows)
+    tooltip in the light and the dark theme."""
+
+    def __init__(self):
+        super().__init__()
+        self.pop = self.label = self.inner = self.owner = None
+        self.shown = ""                                  # the text on show
+        self.cand = self.last = None                     # the control the pointer rests on, and where
+        self.since = 0.0
+        self.hold = None                                 # a click hid this one's text; back after the pointer leaves
+
+    # -- what is under the pointer
+    @staticmethod
+    def find(pos):
+        """-> the control with hover text that the pointer at `pos` is on, else None.  A native
+        part of a control (a spin box's text field) counts as the control; a panel does not pass
+        its text on to the controls on it."""
+        w = wx.FindWindowAtPoint(pos)
+        while w:
+            if isinstance(w, wx.PopupWindow):
+                return None
+            if tip_text(w):
+                return w
+            if isinstance(w, (wx.Panel, wx.TopLevelWindow)):
+                return None
+            w = w.GetParent()
+        return None
+
+    # -- the look at the pointer
+    def Notify(self):
+        if not [t for t in wx.GetTopLevelWindows() if t is not self.pop]:
+            self.hide()
+            self.Stop()                                  # the next hover text started starts it again
+            return
+        self.look(wx.GetMousePosition(), time.monotonic(),
+                  wx.GetActiveWindow() is not None, wx.GetMouseState())
+
+    def look(self, pos, now, active, mouse):
+        """One look: `pos` the pointer, `now` the time, `active` whether the app is the one in front,
+        `mouse` the wx.MouseState."""
+        under = self.find(pos) if active else None
+        if self.hold is not None:
+            if under is self.hold:
+                under = None
+            else:
+                self.hold = None
+        if under is not None and (mouse.LeftIsDown() or mouse.RightIsDown() or mouse.MiddleIsDown()):
+            self.hold, under = under, None
+        if under is not self.owner:
+            self.hide()
+        if under is None:
+            self.cand = None
+            return
+        text = tip_text(under)
+        if under is self.owner:
+            if text != self.shown:
+                self.show(under, text, pos)
+            return
+        if under is not self.cand or max(abs(pos.x - self.last.x), abs(pos.y - self.last.y)) > 3:
+            self.cand, self.since, self.last = under, now, pos
+        elif now - self.since >= TIP_DELAY:
+            self.show(under, text, pos)
+
+    # -- the popup
+    def colours(self):
+        if is_dark():
+            return wx.Colour(43, 43, 43), wx.Colour(255, 255, 255), wx.Colour(96, 96, 96)
+        return wx.Colour(255, 255, 255), wx.Colour(0, 0, 0), wx.Colour(118, 118, 118)
+
+    def show(self, w, text, pos):
+        try:
+            top = wx.GetTopLevelParent(w)
+            if self.pop is not None and (not self.pop or self.pop.GetParent() is not top):
+                if self.pop:
+                    self.pop.Destroy()
+                self.pop = None
+            bg, fg, edge = self.colours()
+            if self.pop is None:
+                self.pop = wx.PopupWindow(top, wx.BORDER_NONE)
+                self.inner = wx.Panel(self.pop, pos=(1, 1))
+                self.label = wx.StaticText(self.inner, label="", pos=(7, 5))
+            self.pop.SetBackgroundColour(edge)
+            self.inner.SetBackgroundColour(bg)
+            self.label.SetBackgroundColour(bg)
+            self.label.SetForegroundColour(fg)
+            self.label.SetFont(w.GetFont())
+            self.label.SetLabel(text)
+            self.label.Wrap(TIP_WIDTH)
+            size = self.label.GetBestSize()
+            self.label.SetSize(size)
+            inner = wx.Size(size.width + 14, size.height + 10)
+            self.inner.SetSize(inner)
+            full = wx.Size(inner.width + 2, inner.height + 2)
+            self.pop.SetSize(full)
+            area = wx.Display(max(wx.Display.GetFromPoint(pos), 0)).GetClientArea()
+            x, y = pos.x + 14, pos.y + 22
+            if x + full.width > area.right:
+                x = max(area.left, area.right - full.width)
+            if y + full.height > area.bottom:
+                y = max(area.top, pos.y - 8 - full.height)
+            self.pop.SetPosition((x, y))
+            self.pop.Show()
+            self.pop.Raise()
+        except RuntimeError:                              # the window it hung on is gone
+            self.pop = None
+            self.owner = None
+            return
+        self.owner, self.shown = w, text
+
+    def hide(self):
+        if self.pop:
+            self.pop.Hide()
+        self.owner, self.shown = None, ""
+
+
+_hover = None
+
+
+def tip_text(widget):
+    """The hover text set on `widget` by `_tip`, "" if none."""
+    return getattr(widget, "_hover_tip", "") if widget else ""
+
+
 def _tip(text, *widgets):
+    """Set the hover text of each widget (none when `text` is empty).  It stays while the pointer is
+    on the widget; see HoverTips."""
+    global _hover
     for w in widgets:
-        if text:
-            w.SetToolTip(text)
-        else:
-            w.UnsetToolTip()
+        w._hover_tip = str(text or "")
+    if _hover is None:
+        _hover = HoverTips()
+    if not _hover.IsRunning():
+        _hover.Start(TIP_POLL)
 
 
 def _l(s):
@@ -353,13 +511,21 @@ class OptionRow:
     def sync(self):
         d, s, oid = self.dlg, self.dlg.spec, self.oid
         val = s.values[oid]
-        board = s.source[oid] == "board"
+        board = s.source[oid] in spec.BOARD_OWNED          # Board Setup is its only source: always locked
+        unset = s.source[oid] == "unset"
         required = oid in s.required
         free = not required or oid in s.overridden or oid in s.locked
         why = "" if board else s.unused.get(oid, "")           # no shown note uses it
         enabled = free and not board and not why
         hidden = []
-        if self.kind == "bool":
+        if unset:                                              # shown as such, never editable
+            if self.choice is not None:
+                self._set_items([("unset", NOT_SET)], "unset")
+                self._show_text(False, "")
+            else:
+                self._show_text(True, NOT_SET)
+                self.text.SetBackgroundColour(wx.NullColour)
+        elif self.kind == "bool":
             self.check.SetValue(bool(val))
         elif self.kind == "choice":
             opts = ([dict(value=c["value"], label=str(c.get("label", c["value"])), ok=True, reason="")
@@ -405,7 +571,16 @@ class OptionRow:
         self.src.SetLabel("Not used" if why else SOURCE_SHORT.get(s.source[oid], ""))
         tip = self._tip_text(hidden)
         if board:
-            full = f"{hint[:1].upper()}{hint[1:]}.\nChange it in Board Setup; this field follows the board."
+            if self.opt.get("from_board") in spec.DERIVED_FACTS:
+                full = (f"{NOT_SET}. " if unset else "") + \
+                    f"FabSpec works this out and it cannot be changed here: {hint}.\n" + \
+                    ("Generate and Refresh preview stop until the board has copper layers." if unset else
+                     "Change the copper layer count or the via types and it follows.")
+            else:
+                full = (f"{NOT_SET}. " if unset else "") + \
+                    f"Only Board Setup sets this: change it at {hint}, then save the board.\n" + \
+                    ("Generate and Refresh preview stop until it is set." if unset else
+                     "FabSpec shows what Board Setup says and cannot change it.")
             _tip(f"{full}\n\n{tip}", self.src)
         else:
             if why:
@@ -571,7 +746,7 @@ def _short(msg):
     """The last line of an error message (a kicad-cli failure has the command first), cut to fit."""
     lines = [ln.strip() for ln in str(msg).splitlines() if ln.strip()]
     text = lines[-1] if lines else "unknown error"
-    return text if len(text) <= 170 else text[:169] + "…"
+    return text if len(text) <= 300 else text[:299] + "…"
 
 
 class PreviewFeed:
@@ -580,8 +755,10 @@ class PreviewFeed:
     for a sheet replacing a queued one; keeps the last image of each sheet; tells the views
     (`.sheet`, `.update()`).  Nothing is drawn until `start()` (the page is first shown)."""
 
-    def __init__(self, snapshot, exe=None):
+    def __init__(self, snapshot, exe=None, before=None):
         self.snapshot, self.exe = snapshot, exe
+        self.before = before                 # called first by a press on "Refresh preview" (the dialog re-reads the board)
+        self.refuse = ""                     # why nothing is drawn now (Board Setup leaves settings unset), else ""
         self.views = []
         self.gen, self.images, self.sheets = 0, {}, 1        # images: sheet -> (gen, svg bytes)
         self.error = ""
@@ -594,13 +771,17 @@ class PreviewFeed:
         changed = self.last is not None and key != self.last
         self.last = key
         if changed:
-            self.gen += 1
-            if self.active:
-                if self.timer is None:
-                    self.timer = wx.CallLater(PREVIEW_DELAY, self.refresh_now)
-                else:
-                    self.timer.Restart(PREVIEW_DELAY)
-                self.notify()
+            self.stale()
+
+    def stale(self):
+        """The images are out of date (the settings or the board facts changed): draw again soon."""
+        self.gen += 1
+        if self.active:
+            if self.timer is None:
+                self.timer = wx.CallLater(PREVIEW_DELAY, self.refresh_now)
+            else:
+                self.timer.Restart(PREVIEW_DELAY)
+            self.notify()
 
     def start(self):
         if not self.active:
@@ -615,14 +796,19 @@ class PreviewFeed:
         return bool(img) and img[0] == self.gen
 
     def status(self):
+        if self.refuse:
+            return "Not drawn: " + self.refuse
         if self.error:
             return "The preview could not be drawn: " + _short(self.error)
         if self.active and (self.running or self.queued or any(not self.current(s) for s in self.wanted())):
             return "Updating preview…"
         return ""
 
-    def refresh_now(self):
-        """Draw every sheet that is shown again, now."""
+    def refresh_now(self, pressed=False):
+        """Draw every sheet that is shown again, now.  `pressed`: the user pressed the button, so the
+        board is read again first."""
+        if pressed and self.before:
+            self.before()
         if self.timer:
             self.timer.Stop()
         for sheet in self.wanted():
@@ -630,6 +816,10 @@ class PreviewFeed:
 
     def want(self, sheet, force=False):
         if not self.active or self.closed or self.paused or (self.current(sheet) and not force):
+            return
+        if self.refuse:                      # nothing is drawn while Board Setup leaves settings unset
+            self.error = ""
+            self.notify()
             return
         self.queued[sheet] = (self.gen,) + tuple(self.snapshot())
         self.error = ""
@@ -667,7 +857,8 @@ class PreviewFeed:
             return
         self.running, self.sheets = None, n
         if err:
-            self.error = err
+            self.error = SAVE_FIRST if err.startswith(spec.UNSET_START) else plain_error(err)
+            self.images.pop(sheet, None)    # never leave the last good drawing up as if it were the current one
         elif data is not None:
             self.images[sheet] = (gen, data)
             self.error = ""
@@ -734,7 +925,7 @@ class SheetPane(wx.Panel):
         else:
             for label, tip, fn in (("Refresh preview", "Draw the sheet again now with the current settings. It also "
                                     "refreshes by itself about a second and a half after the last change.",
-                                    lambda e: self.feed.refresh_now()),
+                                    lambda e: self.feed.refresh_now(pressed=True)),
                                    ("Enlarge", "Open the sheet in a larger window that can be zoomed and moved "
                                     "(a double click on the sheet does the same)", lambda e: on_enlarge())):
                 b = wx.Button(self, label=label)
@@ -844,17 +1035,20 @@ class SpecDialog(wx.Dialog):
     facts (from the open board), else they are read from the saved file."""
 
     def __init__(self, parent, toml_path, pcb, library=None, facts=None, cli_exe=None,
-                 generate=None, create_draft=None):
+                 generate=None, create_draft=None, read_facts=None):
         super().__init__(parent, title="FabSpec", size=(1240, 780),
                          style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
-        wx.ToolTip.SetMaxWidth(520)
-        wx.ToolTip.SetAutoPop(30000)
         self.toml_path, self.pcb = Path(toml_path), Path(pcb)
         self.data, orig = ({}, None) if not self.toml_path.exists() else spec.read_spec_table(self.toml_path)
         self.legacy = orig is None and bool(str(self.data.get("notes", {}).get("text", "")).strip())
         self.lib = spec.load_library(self.pcb.parent, builtin=library)
         self.facts = spec.board_facts(self.pcb) if facts is None else facts
-        self.groups = spec.item_groups(self.data) or None
+        # Board Setup can change while this window is open: `read_facts()` reads the board's facts again
+        # (the live board through kipy when the caller has it, else the saved file), on activation and
+        # before Refresh preview and Generate.  Facts given without a reader stay as given (tests).
+        self.read_facts = read_facts or (None if facts is not None else (lambda: spec.board_facts(self.pcb)))
+        self.draw = spec.DrawText(self._toml_text())   # the drawing file; the draft's samples switched on wait here
+        self.groups = self.draw.groups
         self.table = spec.copy_table(orig)
         self.saved_table = spec.copy_table(orig)
         self.saved = False
@@ -866,7 +1060,7 @@ class SpecDialog(wx.Dialog):
         self.sel_note = None
         self._custom_n = -1
         self.presets = self.lib.preset_list()
-        self.feed = PreviewFeed(self._drawing_now, cli_exe)
+        self.feed = PreviewFeed(self._drawing_now, cli_exe, before=self.reload_facts)
         self.big = None                        # the enlarged window, while it is open
         self.generate_fn, self.draft_fn = generate, create_draft
         self.mode = spec.window_mode(self.toml_path.exists(), create_draft is not None)
@@ -887,6 +1081,7 @@ class SpecDialog(wx.Dialog):
         self.book.Bind(wx.EVT_TREEBOOK_PAGE_CHANGING, self.on_changing)
         self.Bind(wx.EVT_WINDOW_DESTROY, self.on_destroy)
         self.Bind(wx.EVT_CLOSE, self.on_close)
+        self.Bind(wx.EVT_ACTIVATE, self.on_activate)
         if generate:
             self.banner = self._banner()
             root.Add(self.banner, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 6)
@@ -941,9 +1136,38 @@ class SpecDialog(wx.Dialog):
             self.note = f"Not changed: {e}"
         self.refresh()
 
+    def reload_facts(self):
+        """Read the board facts again, since Board Setup may have changed since they were last read.
+        -> True when they changed (the fields and the preview then follow).  A reader that fails
+        leaves the facts as they were; the reason is shown."""
+        if self.read_facts is None or self.closed or self.running:
+            return False
+        try:
+            facts = self.read_facts()
+        except Exception as e:                      # kipy / the file: the window must not die on it
+            self.note = f"The board could not be read again ({e}); the settings shown may be out of date."
+            self.refresh()
+            return False
+        if facts == self.facts:
+            return False
+        self.facts = facts
+        self.refresh()
+        self.feed.stale()
+        return True
+
+    def on_activate(self, evt):
+        evt.Skip()
+        if evt.GetActive() and self.spec is not None and not self.busy:
+            self.reload_facts()
+
     def refresh(self):
         """Resolve the working table and bring every widget in line with it."""
-        self.spec = s = spec.resolve(self.lib, self.table, self.facts, strict=False, groups=self.groups)
+        self.spec = s = spec.resolve(self.lib, self.table, self.facts, strict=False, groups=self.groups,
+                                     samples=self.draw.samples)
+        refuse = UNSET_PREVIEW if s.unset else ""
+        if refuse != self.feed.refuse:
+            self.feed.refuse = refuse
+            self.feed.stale()
         self.busy = True
         try:
             for row in self.rows.values():
@@ -952,6 +1176,8 @@ class SpecDialog(wx.Dialog):
             self._sync_notes()
             self._sync_elements()
             lines = [self.note] if self.note else []
+            if s.unset:
+                lines.append(spec.unset_message(s))
             if s.conflicts:
                 lines.append("The specification contradicts itself, so it cannot be saved yet:")
                 lines += [f"- {c.message}. {c.fix}." for c in s.conflicts]
@@ -965,7 +1191,7 @@ class SpecDialog(wx.Dialog):
                 self.msg.ShowPosition(self.msg.GetLastPosition())     # the end: the summary or the error
             self.msg.SetBackgroundColour(_error_tint() if self.run_err else wx.NullColour)
             self.msg.Refresh()
-            dirty = spec.copy_table(self.table) != self.saved_table
+            dirty = spec.copy_table(self.table) != self.saved_table or self.draw.changed
             free = not self.running and self.mode != "draft"
             self.btn_ok.Enable(not s.conflicts and free)
             self.btn_apply.Enable(not s.conflicts and dirty and free)
@@ -1223,8 +1449,9 @@ class SpecDialog(wx.Dialog):
         if self.busy:
             return
         want = self.note_rows[nid]["cb"].GetValue()
-        self.table = spec.toggle_note(self.table, self.spec, nid, want)
-        self.note = ""
+        self.table, msgs = spec.note_change(self.lib, self.table, self.facts, nid, want, self.groups, draw=self.draw)
+        self.note = " ".join(msgs)
+        self._drawing_changed()
         self.refresh()
 
     def on_edit(self, _evt=None):
@@ -1315,13 +1542,24 @@ class SpecDialog(wx.Dialog):
             self.element_rows[e["id"]] = {"cb": cb, "reason": reason, "line": line, "e": e}
         left.SetSizer(box)
 
-    def _drawing_now(self):
-        """What the preview draws: the board, the drawing file as saved, the settings as they are now."""
+    def _toml_text(self):
+        """The drawing file as it is on disk, line endings untouched ("" when there is none)."""
         try:
-            text = self.toml_path.read_text(encoding="utf-8")
+            with open(self.toml_path, encoding="utf-8", newline="") as fh:
+                return fh.read()
         except OSError:
-            text = ""
-        return self.pcb, text, spec.copy_table(self.table)
+            return ""
+
+    def _drawing_now(self):
+        """What the preview draws: the board, the drawing file as it will be saved (with the draft's samples
+        switched on in the window), the settings as they are now."""
+        return self.pcb, self.draw.text, spec.copy_table(self.table)
+
+    def _drawing_changed(self):
+        """The window added items to the drawing: use them for the lists and the preview."""
+        if self.draw.groups != self.groups:
+            self.data, self.groups = self.draw.data, self.draw.groups
+            self.feed.stale()
 
     def on_page(self, evt):
         evt.Skip()
@@ -1356,19 +1594,23 @@ class SpecDialog(wx.Dialog):
         s = self.spec
         for eid, r in self.element_rows.items():
             reason = spec.element_lock(s, eid)
-            r["cb"].SetValue(eid not in s.elements_off)
+            r["cb"].SetValue(spec.element_on(s, eid))
             r["cb"].Enable(not reason)
             e = r["e"]
             _set_wrapped(r["reason"], reason, max(120, 340 - 26 * e["depth"] - 24))
             r["line"].Show(r["reason"], bool(reason))
-            _tip(f"{e['help']}\n\nName in the toml file: {eid}", r["cb"], r["reason"])
+            more = ("\n\nNot drawn yet. Ticking it adds the draft's sample items for it to fab_drawing.toml; "
+                    "check their positions by eye.") if (s.drawn is not None and eid not in s.drawn
+                                                        and eid in s.samples and not reason) else ""
+            _tip(f"{e['help']}{more}\n\nName in the toml file: {eid}", r["cb"], r["reason"])
 
     def on_element(self, eid):
         if self.busy:
             return
         self.table, msgs = spec.element_change(self.lib, self.table, self.facts, eid,
-                                               self.element_rows[eid]["cb"].GetValue(), self.groups)
+                                               self.element_rows[eid]["cb"].GetValue(), self.groups, draw=self.draw)
         self.note = " ".join(msgs)
+        self._drawing_changed()
         self.refresh()
 
     # ------------------------------------------------------------ outputs page
@@ -1544,9 +1786,12 @@ class SpecDialog(wx.Dialog):
         self.Layout()
 
     def on_generate(self, _evt=None):
-        if self.running or not self.generate_fn or spec.generate_blocked(self.spec, self._ticks(), self.mode):
+        if self.running or not self.generate_fn:
             return
-        if spec.copy_table(self.table) != self.saved_table or not self.toml_path.exists() or self.legacy:
+        self.reload_facts()                                  # Board Setup may have changed since the last read
+        if spec.generate_blocked(self.spec, self._ticks(), self.mode):
+            return
+        if spec.copy_table(self.table) != self.saved_table or self.draw.changed or not self.toml_path.exists() or self.legacy:
             if not self.write():
                 return
         if not self.confirmed:
@@ -1561,7 +1806,7 @@ class SpecDialog(wx.Dialog):
 
     def _generated(self, text, err):
         if err:
-            self.run_lines += ["", "Generate failed: " + err]
+            self.run_lines += ["", "Generate failed: " + plain_error(err)]
             self.run_err = True
             self.btn_log.Show(True)
         else:
@@ -1611,7 +1856,8 @@ class SpecDialog(wx.Dialog):
             return
         self.data, orig = spec.read_spec_table(self.toml_path)
         self.legacy = False
-        self.groups = spec.item_groups(self.data) or None
+        self.draw = spec.DrawText(self._toml_text())
+        self.groups = self.draw.groups
         self.table = spec.copy_table(orig)
         self.saved_table = spec.copy_table(orig)
         self.mode = spec.window_mode(True, True, drafted=True)
@@ -1645,7 +1891,7 @@ class SpecDialog(wx.Dialog):
     def write(self):
         """Write the [spec] table; False when nothing was written."""
         try:
-            s = spec.resolve(self.lib, self.table, self.facts, groups=self.groups)
+            s = spec.resolve(self.lib, self.table, self.facts, groups=self.groups, samples=self.draw.samples)
         except FabError as e:
             wx.MessageBox(str(e), "FabSpec", wx.OK | wx.ICON_ERROR, self)
             return False
@@ -1654,8 +1900,12 @@ class SpecDialog(wx.Dialog):
             if not self.ask_replace(old, spec.render_notes(s).strip("\n").split("\n")):
                 return False
         try:
+            if self.draw.changed:                   # the sample items first: write_spec keeps every other byte
+                with open(self.toml_path, "w", encoding="utf-8", newline="") as fh:
+                    fh.write(self.draw.text)
             spec.write_spec(self.toml_path, self.table)
-        except FabError as e:
+            self.draw = spec.DrawText(self._toml_text())       # what is on disk now
+        except (FabError, OSError) as e:
             wx.MessageBox(str(e), "FabSpec", wx.OK | wx.ICON_ERROR, self)
             return False
         self.saved_table = spec.copy_table(self.table)
@@ -1670,20 +1920,20 @@ class SpecDialog(wx.Dialog):
     def on_ok(self, _evt=None):
         if self.spec.conflicts:
             return
-        if spec.copy_table(self.table) != self.saved_table or not self.toml_path.exists() or self.legacy:
+        if spec.copy_table(self.table) != self.saved_table or self.draw.changed or not self.toml_path.exists() or self.legacy:
             if not self.write():
                 return
         self.EndModal(wx.ID_OK)
 
 
-def fabspec_window(parent, pcb, toml, *, facts=None, cli_exe=None, generate, create_draft=None):
+def fabspec_window(parent, pcb, toml, *, facts=None, cli_exe=None, generate, create_draft=None, read_facts=None):
     """The one FabSpec window: the spec pages with the sheet preview, the Outputs page, Generate and
     OK, Cancel and Apply.  `generate(outputs, report) -> summary text` runs in a worker thread (it
     raises FabError on failure; `report(line)` may be called from it).  `create_draft(preset_id)`
     is given when the board has no drawing file: the window then waits on the Standard and preset
     page for "Create draft", which calls it and loads the file it wrote.  Returns when closed."""
     dlg = SpecDialog(parent, toml, pcb, facts=facts, cli_exe=cli_exe, generate=generate,
-                     create_draft=create_draft)
+                     create_draft=create_draft, read_facts=read_facts)
     try:
         dlg.ShowModal()
     finally:

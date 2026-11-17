@@ -29,7 +29,7 @@ from pathlib import Path
 from unittest import mock
 
 from fabtools import FabError, draft, drawing, facts
-from tests import boardmove
+from tests import boardfill, boardmove
 
 FX = Path(__file__).resolve().parent / "fixtures" / "b"
 BOARDS = os.environ.get("FABTOOLS_TEST_BOARDS", "")
@@ -70,6 +70,11 @@ def draw(data, raw, pcb):
 
 
 class Scratch(unittest.TestCase):
+    def setUp(self):
+        # the fixture boards are read in place or rewritten after the copy, so their unset Board Setup
+        # settings are filled by the mock; the Trailblazer copies are patched in their stackup (folder())
+        self.enterContext(boardfill.patch())
+
     def folder(self, src, name, pcb_name=None):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -81,7 +86,7 @@ class Scratch(unittest.TestCase):
                         dst / "fabrication" / draft.WKS)
         for t in (dst / "fabrication").glob("fab_drawing.toml"):
             t.unlink()
-        return dst / (pcb_name or name + ".kicad_pcb")
+        return boardfill.fill_file(dst / (pcb_name or name + ".kicad_pcb"))   # the copy states what Board Setup leaves unset
 
 
 def trailblazer():
@@ -273,7 +278,7 @@ class Follows(Scratch):
         self.assertIn('sheet2_view = "primary"', text)
         head, tail = text.split("[[sheet2]]", 1)
         text = head.replace('sheet2_view = "primary"', 'sheet2_view = "secondary"') + \
-            "[[sheet2]]" + tail.replace('"C.x"', '"m(C).x"')
+            "[[sheet2]]" + tail.replace('"C.x"', '"m(C).x"').replace('"VT"', '"m(C).x"')
         data = tomllib.loads(text)
         a, groups = draw(data, raw, pcb)
         self.assertRegex(a, r"\(justify[^)]*mirror")                       # sheet 2 really is the mirrored view

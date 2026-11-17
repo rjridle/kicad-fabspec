@@ -27,6 +27,7 @@ from pathlib import Path
 
 from fabtools import FabError
 from fabtools import draft, drawing, facts
+from tests import boardfill
 
 TREE = Path(__file__).resolve().parent.parent
 FX = Path(__file__).resolve().parent / "fixtures" / "b"
@@ -94,6 +95,9 @@ class Facts(unittest.TestCase):
 
 
 class Drafts(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(boardfill.patch())     # the fixtures leave Board Setup settings unset; read in place
+
     def test_good_fixtures_edit_clean(self):
         for name in GOOD:
             with self.subTest(name):

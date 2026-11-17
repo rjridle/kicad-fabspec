@@ -49,6 +49,8 @@ STYLE = {
 }
 CH = 0.92        # KiCad stroke font: character advance / size (measured)
 LINE = 1.62      # KiCad multi-line text pitch / size (measured)
+TABLE_ROW_H = 5.5   # Draw.table row height
+TABLE_FOOTER = 3.0  # Draw.table: the footer text sits this far under the last row
 
 
 # ---------------------------------------------------------------- geometry
@@ -413,7 +415,7 @@ class Draw:
 
     def table(self, sh, at, title, cols, rows, footer=""):
         x0, y0 = at
-        rh, n = 5.5, len(rows) + 1
+        rh, n = TABLE_ROW_H, len(rows) + 1
         total = sum(w for _, w in cols)
         self.text(sh, title, (x0 + total / 2, y0 - 3.5), self.S["HEAD"], self.S["HEAD_W"])
         self.rect(sh, (x0, y0), (x0 + total, y0 + rh * n))
@@ -428,7 +430,7 @@ class Draw:
                 self.text(sh, r[ci], (x + cw / 2, y0 + rh * (ri + 1.5)))
             x += cw
         if footer:
-            self.text(sh, footer, (x0, y0 + rh * n + 3.0), just="left")
+            self.text(sh, footer, (x0, y0 + rh * n + TABLE_FOOTER), just="left")
 
     def stackup(self, sh, at, title, w, layers, legend=None, thickness=None, datum=None, legend_primary=None):
         """Stack-up section, NOT TO SCALE. at = top left of the layer boxes."""
@@ -572,7 +574,7 @@ class Notes:
             raise FabError(f"notes need {len(flat)} lines, sheet 1 holds {cap}: add [notes.sheet2] or [notes.sheet1b]")
         brk = max(i for i in range(cap - 2) if flat[i] == "")     # break between general notes
         self.col1 = flat[:brk] + ["", "    (NOTES CONTINUED ON SHEET 2)"]
-        self.col2 = self.rest(flat, brk, self.cfg["sheet2"]["width"])
+        self.col2 = self.rest(flat, brk, c1["width"])      # sheet 2's column is as wide as sheet 1's
 
     def fill(self, cols, size, pitch):
         """The notes into the sheet-1 columns, in order. A general note goes whole into the space
@@ -616,8 +618,17 @@ class Notes:
 
 
 # ---------------------------------------------------------------- data evaluation
+class NoteNumbers(dict):
+    """`note` in an expression: note id -> printed number.  A note that is not printed (switched off,
+    or off with the drawing element it belongs to) says so, instead of a bare KeyError."""
+
+    def __missing__(self, nid):
+        raise FabError(f"cites note {nid!r}, which is not printed (it is switched off, perhaps with the "
+                       "drawing element it belongs to): switch it on, or take the citation out of this item")
+
+
 class Data:
-    def __init__(self, board, d, page, draw, note=None):
+    def __init__(self, board, d, page, draw, note=None, words=None):
         self.ns = {
             "P": P, "polar": polar, "inch": inch, "IN": IN, "math": math,
             "m": lambda p: P(page[0] - p[0], p[1]) if draw.o.mirror2 else P(p[0], p[1]),
@@ -629,14 +640,24 @@ class Data:
             "circles": board.circles, "zones": board.zones,
         }
         if note is not None:                         # with [spec]: note id -> printed number
-            self.ns["note"] = note
-        for k, v in facts.extra(board).items():      # names the board facts add (never replace one)
+            self.ns["note"] = NoteNumbers(note)
+        self.ns["table_bottom"] = lambda group, sheet=1: self.table_bottom(d, group, sheet)
+        for k, v in {**facts.extra(board), **(words or {})}.items():   # names the board facts add (never replace one)
             self.ns.setdefault(k, v)
         if "checks" in d.get("geometry", {}):     # TOML puts a key after [geometry] inside it
             raise FabError("`checks` is under [geometry], where it never runs: "
                            "move it to the top level, before the first table")
         for k, v in d.get("geometry", {}).items():
             self.ns[k] = self.ev(v, k)
+
+    def table_bottom(self, d, group, sheet=1):
+        """y (mm) of the bottom of the first table of `group` on `sheet`: its last row, plus the footer's
+        line when it has a footer.  The table's `at` may use geometry names defined before the caller's."""
+        for it in d.get(f"sheet{sheet}", []):
+            if it.get("type") == "table" and it.get("group") == group:
+                y = self.pt(it["at"]).y + TABLE_ROW_H * (len(it["rows"]) + 1)
+                return y + TABLE_FOOTER if it.get("footer") else y
+        raise FabError(f"table_bottom: sheet {sheet} has no table with group {group!r}")
 
     def ev(self, v, what="value"):
         if isinstance(v, str):
@@ -709,11 +730,31 @@ def render_item(draw, data, notes, sh, it):
         c = notes.cfg[f"sheet{sh}"]
         draw.text(sh, c["heading"], Pt(c["heading_at"]), draw.S["HEAD"], draw.S["HEAD_W"], "left", notes=(sh == 1))
         draw.text(sh, "\n".join(notes.lines(sh)), Pt(c["at"]), just="left top", notes=(sh == 1))
+        if sh == 2:
+            check_notes_clear(draw, data, c, notes.lines(2))
         for col, ls in (notes.col1b if sh == 1 else []):
             if ls:
                 draw.text(1, "\n".join(ls), Pt(col["at"]), just="left top", notes=True)
     else:
         raise FabError(f"unknown item type {t!r}")
+
+
+def check_notes_clear(draw, data, c, lines):
+    """FabError when the notes continued on sheet 2 (column `c`, the lines `lines`) would be drawn over the
+    board view there.  The view's outline is in the sheet's reading frame (mirrored with sheet2_view
+    "secondary"); the gap kept clear is one line pitch."""
+    x0, y0, x1, y1 = data.ns["edge_bbox"]
+    if draw.o.mirror2:
+        x0, x1 = draw.o.W - x1, draw.o.W - x0
+    gap = LINE * draw.S["TXT"]
+    nx0, ny0 = c["at"]
+    nx1 = nx0 + max((draw.width(ln) for ln in lines), default=0.0)
+    ny1 = ny0 + len(lines) * gap
+    if nx1 + gap > x0 and nx0 < x1 + gap and ny1 + gap > y0 and ny0 < y1 + gap:
+        raise FabError(f"the notes continued on sheet 2 (x {nx0:g} to {nx1:g} mm, y {ny0:g} to {ny1:g} mm) "
+                       f"would be drawn over the board view there (x {x0:g} to {x1:g} mm, y {y0:g} to {y1:g} mm): "
+                       "narrow sheet 1's notes column, give [notes] more sheet1b columns so the notes stay on "
+                       "sheet 1, or move the board")
 
 
 # ---------------------------------------------------------------- file edit
@@ -787,30 +828,145 @@ def _item_texts(it):
     return out
 
 
-def literal_note_refs(d):
-    """-> the drawing item texts that cite a note by its literal number ("SEE NOTE 2")."""
+def literal_note_items(d, off=(), two=True):
+    """-> [(group, text)]: the item texts that cite a note by its literal number ("SEE NOTE 2") and will
+    print: the item's group is not in `off`, and an item on sheet 2 only when sheet 2 is drawn (`two`)."""
     out = []
     for sh in ("sheet1", "sheet2"):
+        if sh == "sheet2" and not two:
+            continue
         for it in d.get(sh, []):
+            if it.get("group") in off:
+                continue
             for t in _item_texts(it):
-                if isinstance(t, str) and _LITERAL_NOTE.search(t) and t not in out:
-                    out.append(t)
+                if isinstance(t, str) and _LITERAL_NOTE.search(t) and (it.get("group"), t) not in out:
+                    out.append((it.get("group"), t))
     return out
+
+
+def literal_note_refs(d):
+    """-> the drawing item texts that cite a note by its literal number ("SEE NOTE 2"), whether or not
+    they print."""
+    return list(dict.fromkeys(t for _, t in literal_note_items(d)))
+
+
+def literal_note_warning(refs, labels):
+    """-> one warning, in the window's words, for `refs` (literal_note_items); `labels` maps a group to the
+    name the Drawing elements page gives it."""
+    by = {}
+    for g, t in refs:
+        by.setdefault(labels.get(g) or (g if g else "Items without an element"), []).append(t)
+    what = "; ".join(f"{el}: " + ", ".join(repr(t) for t in ts) for el, ts in by.items())
+    return ("these drawing elements print a note's number as typed, so if the notes are renumbered "
+            f"(a note switched on or off, or one added) the label points at the wrong note. {what}. "
+            "Change each label to follow its note. To fix it, in fab_drawing.toml replace the number with "
+            "the note's id, for example NOTE {note['material']} for the material note")
+
+
+_BRACES = re.compile(r"\{[^{}]*\}")
+_OZ = re.compile(r"(?<![\d./])(\d/\d|\d(?: \d/\d)?)\s+OZ\b")
+_MM = re.compile(r"^\s*(\.?\d*\.?\d+)\s*\[(\d+(?:\.\d+)?)\]")
+
+
+def stackup_disagreements(d, off, two, ctx):
+    """-> [(group, label, says)]: the stack-up labels whose typed words plainly disagree with Board Setup:
+    a colour word (solder mask, legend), a finish, an ounce weight (an "L<n>" label), a thickness (the
+    thickness label and a layer's NOM label).  A label is judged by its typed text only: the parts in {}
+    follow the board.  A label with nothing to compare is not judged.  `ctx` is what resolve_spec returns;
+    `label` is as printed, each {} part an ellipsis."""
+    from . import spec
+    if not any(it.get("type") == "stackup" and it.get("group") not in off
+               for sh in ("sheet1", "sheet2") for it in d.get(sh, [])):
+        return []                                       # nothing that prints a stack-up: nothing to judge
+    s, lib, bf, words = ctx.s, ctx.lib, ctx.bfacts, ctx.words
+    opt = lib._opt.get("mask_colour")
+    colours = {c["text"] for c in (opt or {}).get("choice", []) if c.get("text")}
+    board = [x for x in bf["stackup"] if not any(w in (x["type"] or "").lower() for w in ("silk", "paste"))]
+    coppers = [x for x in board if x["type"] == "copper"]
+    fin = None if "finish" in s.unset or "finish" not in lib._opt else s.values.get("finish")
+    out = []
+
+    def judge(g, text, said, is_):
+        row = (g, _BRACES.sub("…", text), (f"says {said}, but Board Setup says " if said
+                                           else "does not match Board Setup, which says ") + is_)
+        if row not in out:               # the same label on both sides of the stack-up is one finding
+            out.append(row)
+
+    def thickness(g, text, up, mm, what):
+        m = _MM.match(up.strip())
+        if m and (m.group(1) != inch(mm) or round(float(m.group(2)), 2) != round(mm, 2)):
+            judge(g, text, "", f"the {what} is {inch(mm)} [{mm:.2f}]")
+
+    for sh in ("sheet1", "sheet2"):
+        if sh == "sheet2" and not two:
+            continue
+        for it in d.get(sh, []):
+            if it.get("type") != "stackup" or it.get("group") in off:
+                continue
+            g, layers = it.get("group"), it.get("layers", [])
+            labels = [(i, t) for i, ly in enumerate(layers) for t in ly.get("labels", [])]
+            for key in ("legend", "legend_primary"):
+                labels += [(None, t) for t in (it.get(key) or {}).get("labels", [])]
+            for i, text in labels:
+                up = _BRACES.sub("", text).upper()
+                typed = [w for w in colours if re.search(r"\b%s\b" % re.escape(w), up)]
+                for key, word, what in (("SOLDER MASK", "mask_colour", "solder mask colour"),
+                                        ("LEGEND", "legend_colour", "legend colour")):
+                    if key in up and typed and words[word] and words[word] not in typed:
+                        judge(g, text, typed[0], f"the {what} is {words[word]}")
+                if "FINISH" in up and fin is not None:
+                    fam = spec.finish_family(up)
+                    if fam and fam != spec.finish_family_of(fin):
+                        said = re.sub(r"^.*?FINISH:?\s*", "", up).split(",")[0].strip()
+                        judge(g, text, said, f"the finish is {spec._name(lib.option('finish'), fin)}")
+                m, n = _OZ.search(up), re.match(r"\s*L(\d+)\b", up)
+                if m and n and 1 <= int(n.group(1)) <= len(coppers) and coppers[int(n.group(1)) - 1]["thickness"]:
+                    want = facts.oz_text(coppers[int(n.group(1)) - 1]["thickness"])
+                    if m.group(1) != want:
+                        judge(g, text, f"{m.group(1)} OZ", f"the copper weight of layer {n.group(1)} is {want} OZ")
+                if "NOM" in up and i is not None and len(layers) == len(board) and board[i]["thickness"]:
+                    thickness(g, text, up, board[i]["thickness"], "layer's thickness")
+            lab = (it.get("thickness") or {}).get("label")
+            if lab and bf["thickness"]:
+                thickness(g, lab, _BRACES.sub("", lab).upper(), bf["thickness"], "board thickness")
+    return out
+
+
+def stackup_warning(found, labels):
+    """-> one warning, in the window's words, for `found` (stackup_disagreements); `labels` maps a group to
+    the name the Drawing elements page gives it."""
+    by = {}
+    for g, text, says in found:
+        by.setdefault(labels.get(g) or (g if g else "Items without an element"), []).append(f"{text!r} {says}")
+    detail = "; ".join(f"{el}: " + "; ".join(parts) for el, parts in by.items())
+    return ("these labels were typed before Board Setup changed, so they print values the board no longer has. "
+            f"{detail}. Change each label to follow Board Setup. To fix it, in fab_drawing.toml write the label "
+            "with the names FORMAT.md lists, for example {mask_colour} for the solder mask colour")
+
+
+def resolve_spec(d, pcb):
+    """-> (data with the [spec] notes text filled in, set of element groups switched off, the `note`
+    mapping of note id to printed number, the context stack-up checks and `words` come from).  Without
+    [spec]: (d, set(), None, None)."""
+    if "spec" not in d:
+        return d, set(), None, None
+    if pcb is None:
+        raise FabError("the toml has a [spec] table, so edit_text needs the board path (pcb=)")
+    from . import spec            # imported late: a toml without [spec] never needs it
+    from types import SimpleNamespace
+    pcb = Path(pcb)
+    lib = spec.load_library(pcb.parent)
+    bfacts = spec.board_facts(pcb)
+    s = spec.resolve(lib, d["spec"], bfacts, groups=spec.item_groups(d))
+    d = dict(d, notes=dict(d.get("notes", {}), text=spec.render_notes(s)))
+    ctx = SimpleNamespace(s=s, lib=lib, bfacts=bfacts, words=spec.board_words(s, bfacts))
+    return d, set(spec.elements_off(s)), spec.note_numbers(s), ctx
 
 
 def apply_spec(d, pcb):
     """-> (data with the [spec] notes text filled in, set of element groups switched off, the
     `note` mapping of note id to printed number).  Without [spec]: (d, set(), None)."""
-    if "spec" not in d:
-        return d, set(), None
-    if pcb is None:
-        raise FabError("the toml has a [spec] table, so edit_text needs the board path (pcb=)")
-    from . import spec            # imported late: a toml without [spec] never needs it
-    pcb = Path(pcb)
-    lib = spec.load_library(pcb.parent)
-    s = spec.resolve(lib, d["spec"], spec.board_facts(pcb), groups=spec.item_groups(d))
-    d = dict(d, notes=dict(d.get("notes", {}), text=spec.render_notes(s)))
-    return d, set(spec.elements_off(s)), spec.note_numbers(s)
+    return resolve_spec(d, pcb)[:3]
 
 
 # ---------------------------------------------------------------- file edit
@@ -831,7 +987,7 @@ def edit_text(data, text, pcb=None):
     `text` is the board file exactly as read (newline=""), CRLF or LF.  Returns (new text with
     the same line endings, one-line summary).  Runs `checks` first: FabError naming the failed
     expression.  `pcb` (the board path) is only needed when `data` has a [spec] table."""
-    d, off, numbers = apply_spec(data, pcb)
+    d, off, numbers, ctx = resolve_spec(data, pcb)
     crlf = "\r\n" in text
     t = text.replace("\r\n", "\n")
     board = Board(t)
@@ -845,7 +1001,7 @@ def edit_text(data, text, pcb=None):
         raise FabError(f"sheet2_view {view2!r}: use secondary or primary")
     style = dict(STYLE, **d.get("style", {}))
     draw = Draw(Out(page[0], style, mirror2=view2 == "secondary"))
-    data = Data(board, d, page, draw, numbers)
+    data = Data(board, d, page, draw, numbers, ctx.words if ctx else None)
     for c in d.get("checks", []):
         if not data.ev(c, "check"):
             raise FabError(f"check failed: {c}")
@@ -894,8 +1050,13 @@ def edit_text(data, text, pcb=None):
         msg += f" (+ {sum(len(ls) for _, ls in notes.col1b)} in its other columns)" if notes.col1b else ""
         msg += f", {len(notes.col2)} on sheet 2"
     if numbers is not None:
-        for lit in literal_note_refs(d):
-            msg += f"; warning: {lit!r} cites a note by its number: use {{note['id']}} so it follows renumbering"
+        from . import spec
+        refs = literal_note_items(d, off, two)
+        if refs:
+            msg += "; warning: " + literal_note_warning(refs, {g: spec.element_label(ctx.lib, g) for g, _ in refs if g})
+        stale = stackup_disagreements(d, off, two, ctx)
+        if stale:
+            msg += "; warning: " + stackup_warning(stale, {g: spec.element_label(ctx.lib, g) for g, _, _ in stale if g})
     return (t.replace("\n", "\r\n") if crlf else t), msg
 
 

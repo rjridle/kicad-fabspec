@@ -36,8 +36,9 @@ Usage:
 Outputs:
   The PDF `out`. Copies the color theme into KiCad's settings folder (colors/) each run.
   The temporary directory .fabtools-XXXX.tmp in the board directory is removed afterwards.
-  Returns warnings (a list of str); progress goes to report(str); FabError when the board
-  is missing or the theme is not found.
+  Returns warnings (a list of str); progress goes to report(str), one "plotted sheet N" line
+  per sheet and no "wrote" line (`out` is often a scratch path; the caller, package.py, reports
+  where the PDF was installed); FabError when the board is missing or the theme is not found.
 
 Library: imported by package.py, preview.py and the fab-drawing-plot shim
 """
@@ -200,5 +201,4 @@ def plot_fab_drawing(cli, pcb, out, layers1=LAYERS1, layers2=LAYERS2, config_dir
         replace_file(merged, out)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    report(f"wrote {out} ({sheets} sheets)")
     return warnings
