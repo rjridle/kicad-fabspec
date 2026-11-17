@@ -394,7 +394,7 @@ class Draw:
         self.circle(sh, c, 2.4)
         self.text(sh, letter, c)
 
-    def vdim(self, sh, x_feat, y0, y1, x_line, label, ext_from=None):
+    def vdim(self, sh, x_feat, y0, y1, x_line, label, ext_from=None, label_dx=0.0, label_dy=0.0):
         sgn = 1 if x_line > x_feat else -1
         xs = ext_from if ext_from is not None else x_feat + sgn * 0.8
         for y in (y0, y1):
@@ -402,16 +402,18 @@ class Draw:
         self.line(sh, (x_line, y0), (x_line, y1))
         self.arrowhead(sh, (x_line, y0), (x_line, y0 + (1 if y1 > y0 else -1)))
         self.arrowhead(sh, (x_line, y1), (x_line, y1 - (1 if y1 > y0 else -1)))
-        self.text(sh, label, (x_line - 1.6, (y0 + y1) / 2), rot=90)
+        if label:
+            self.text(sh, label, (x_line - 1.6 + label_dx, (y0 + y1) / 2 + label_dy), rot=90)
 
-    def hdim(self, sh, x0, x1, y_feat, y_line, label):
+    def hdim(self, sh, x0, x1, y_feat, y_line, label, label_dx=0.0, label_dy=0.0):
         sgn = 1 if y_line > y_feat else -1
         for x in (x0, x1):
             self.line(sh, (x, y_feat + sgn * 0.8), (x, y_line + sgn * 1.2))
         self.line(sh, (x0, y_line), (x1, y_line))
         self.arrowhead(sh, (x0, y_line), (x0 + 1, y_line))
         self.arrowhead(sh, (x1, y_line), (x1 - 1, y_line))
-        self.text(sh, label, ((x0 + x1) / 2, y_line - 1.8))
+        if label:
+            self.text(sh, label, ((x0 + x1) / 2 + label_dx, y_line - 1.8 + label_dy))
 
     def table(self, sh, at, title, cols, rows, footer=""):
         x0, y0 = at
@@ -709,9 +711,11 @@ def render_item(draw, data, notes, sh, it):
         draw.datum(sh, it["letter"], Pt(it["box"]), Pt(it["tip"]), it.get("base", "h"))
     elif t == "vdim":
         draw.vdim(sh, N(it["x_feat"]), N(it["y0"]), N(it["y1"]), N(it["x_line"]), F(it["label"]),
-                  N(it["ext_from"]) if "ext_from" in it else None)
+                  N(it["ext_from"]) if "ext_from" in it else None,
+                  N(it.get("label_dx", 0)), N(it.get("label_dy", 0)))
     elif t == "hdim":
-        draw.hdim(sh, N(it["x0"]), N(it["x1"]), N(it["y_feat"]), N(it["y_line"]), F(it["label"]))
+        draw.hdim(sh, N(it["x0"]), N(it["x1"]), N(it["y_feat"]), N(it["y_line"]), F(it["label"]),
+                  N(it.get("label_dx", 0)), N(it.get("label_dy", 0)))
     elif t == "table":
         draw.table(sh, Pt(it["at"]), F(it["title"]), [(F(h), float(w)) for h, w in it["cols"]],
                    [[F(c) for c in r] for r in it["rows"]], F(it.get("footer", "")))

@@ -78,8 +78,13 @@ fields are Python f-strings ("Ø{inch(2 * R)}", "{D:.2f}"; {{ for a brace):
   fcf      at (top left), symbol ("position" | "profile"), tol, datums,
            dia (default true): a feature control frame
   datum    letter, box (center), tip, base ("h" | "v"): datum feature symbol
-  vdim     x_feat, y0, y1, x_line, label, ext_from (optional)
-  hdim     x0, x1, y_feat, y_line, label
+  vdim     x_feat, y0, y1, x_line, label, ext_from (optional),
+           label_dx, label_dy (optional)
+  hdim     x0, x1, y_feat, y_line, label, label_dx, label_dy (optional)
+           label_dx / label_dy move the label from its default place, in
+           mm in sheet coordinates (+x right, +y down; absent = 0): use
+           them when a label is longer than its span. An empty label
+           draws no text.
   table    at, title, cols ([[header, width], ...]), rows, footer
   stackup  at, title, width, layers ([{h, fill = "solid" | "cross_hatch" |
            "hatch", labels}]), legend {labels} (the legend ink under
