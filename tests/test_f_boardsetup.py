@@ -13,7 +13,7 @@ Window logic that needs wx runs only where wx exists (KiCad's Python); the rest 
 
 Usage:
   tests/run.sh -k test_f_boardsetup
-  python3 -m unittest tests.test_f_boardsetup          # from kicad/fabtools-plugin
+  python3 -m unittest tests.test_f_boardsetup          # from the repo root
 
 Outputs:
   unittest's report on stderr; exit status 0 when every test passes.  Writes only to
@@ -26,8 +26,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from fabtools import FabError
-from fabtools import drawing, spec
+from fabspec import FabError
+from fabspec import drawing, spec
 from tests import boardfill
 
 FX = Path(__file__).resolve().parent / "fixtures" / "e"
@@ -37,7 +37,7 @@ OWNED = ("layers", "thickness", "copper_outer_oz", "copper_inner_oz", "copper_fi
 
 try:
     import wx  # noqa: F401
-    from fabtools import gui
+    from fabspec import gui
 except ImportError:
     gui = None
 

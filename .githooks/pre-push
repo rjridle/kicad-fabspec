@@ -4,9 +4,11 @@
 # Copied from dotfiles/.githooks/pre-push (2026-11-17) and cut down: the rules that
 # only make sense in dotfiles (pushes to master only through tools/release.sh, only
 # the dev branch pushes to dev, the feat/exp/ctx/kb prefixes) are dropped. What stays:
-# a pushed branch is main or <prefix>/<topic> with a prefix from CONTRIBUTING.md
-# (fix/ feat/ docs/ chore/); tags and deletions pass. Then everything being pushed is
-# re-checked for restricted documents, in case a commit skipped pre-commit.
+# a pushed branch is <prefix>/<topic> with a prefix from CONTRIBUTING.md (fix/ feat/ docs/
+# chore/). Added here: a direct push to main is refused, because main reaches every machine
+# and changes only by a squash-merged pull request (merged on GitHub). Tags and deletions
+# pass. Then everything being pushed is re-checked for restricted documents, in case a
+# commit skipped pre-commit.
 #
 # Git passes the remote's name and URL as arguments, which are ignored, and the ref
 # lines on stdin.
@@ -16,7 +18,8 @@
 #
 # Outputs:
 #   Messages on stderr. Exit 0 lets the push go ahead; exit 1 blocks it, for a branch name
-#   without a known prefix, or restricted-document markings found by export-control-scan.py --push.
+#   without a known prefix or a push to main, or restricted-document markings found by
+#   export-control-scan.py --push. Test it by feeding it ref lines on stdin; don't push.
 #
 # Run by: git pre-push (core.hooksPath = .githooks, set once per clone: see CONTRIBUTING.md)
 
@@ -24,7 +27,8 @@ input="$(cat)"
 bad="$(printf '%s\n' "$input" | awk '
   $3 !~ /^refs\/heads\// || $2 ~ /^0+$/ { next }
   { b = substr($3, 12) }
-  b != "main" && b !~ /^(fix|feat|docs|chore)\/./ { print "pre-push: branch \"" b "\" needs a prefix: fix/ feat/ docs/ chore/ (CONTRIBUTING.md)" }')"
+  b == "main" { print "pre-push: a direct push to main is refused: open a pull request (CONTRIBUTING.md)"; next }
+  b !~ /^(fix|feat|docs|chore)\/./ { print "pre-push: branch \"" b "\" needs a prefix: fix/ feat/ docs/ chore/ (CONTRIBUTING.md)" }')"
 if [ -n "$bad" ]; then
   echo "$bad" >&2
   exit 1

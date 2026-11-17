@@ -1,7 +1,7 @@
 # The FabSpec library
 
 The FabSpec window's fields, its notes, its Drawing elements tree and its presets are data,
-not code. They live in `fabtools/library/`. To change their wording or order, edit those
+not code. They live in `fabspec/library/`. To change their wording or order, edit those
 files; no Python changes. This file is the reference for them. The per-board `[spec]`
 tables that the window writes into `fab_drawing.toml` are described in
 [FORMAT.md](FORMAT.md).
@@ -29,7 +29,7 @@ Wording and order are safe to change.
 
 | What | Its order | To change it |
 |---|---|---|
-| The window's pages | `PAGES` in `fabtools/gui.py` lists the field pages and the `tab` values each one shows. Notes, Drawing elements and Outputs come after them. | Edit `PAGES` (this one is code). |
+| The window's pages | `PAGES` in `fabspec/gui.py` lists the field pages and the `tab` values each one shows. Notes, Drawing elements and Outputs come after them. | Edit `PAGES` (this one is code). |
 | The fields on a page | The order of the `[[option]]` blocks in `options.toml`, among the options whose `tab` the page shows. | Move the `[[option]]` block. |
 | A dropdown | The order of the option's `[[option.choice]]` blocks (or its `suggest` list), then **Custom…** last. A choice whose `requires` the current values don't meet is left out. | Move the `[[option.choice]]` block, or the `suggest` entry. |
 | The Drawing elements tree | The order of the `[[element]]` blocks in `elements.toml`. Each element is followed by its children (the elements whose `parent` is its id), wherever they are in the file. | Move the `[[element]]` block. |
@@ -179,7 +179,7 @@ rename an id), so `mask_colour` stays.
 
 ## Drawing callouts: the GD&T conventions
 
-The Draft action (`fabtools/draft.py`) and the notes follow these. Hand-written frames on a
+The Draft action (`fabspec/draft.py`) and the notes follow these. Hand-written frames on a
 board's drawing should too.
 
 - **Profile for the outline and cut-outs, position for features of size.** The board outline,
@@ -214,7 +214,7 @@ board's drawing should too.
    you meant the change, update the fixture's expected text to match.
 2. **Install again.** KiCad runs the installed copy, not your source folder: install the plugin
    again (README, "Install"). You can also edit the installed copy directly, in
-   `<Documents>/KiCad/10.0/plugins/com.github.rjridle.kicad-fabspec/fabtools/library/`, but the
+   `<Documents>/KiCad/10.0/plugins/com.github.rjridle.kicad-fabspec/fabspec/library/`, but the
    next install or update overwrites it. The window reads the library each time it opens.
 3. **Generate** to see a printed change on the drawing.
 

@@ -1,6 +1,6 @@
-"""test_a_package.py -- tests for fabtools.export and fabtools.package, with a fake kicad-cli
+"""test_a_package.py -- tests for fabspec.export and fabspec.package, with a fake kicad-cli
 
-Tests for fabtools.export and fabtools.package, with a fake kicad-cli (no KiCad needed).
+Tests for fabspec.export and fabspec.package, with a fake kicad-cli (no KiCad needed).
 
 Usage:
   python3 -m unittest tests.test_a_package      (from the plugin tree root, PYTHONPATH=.)
@@ -18,7 +18,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from fabtools import FabError, export, package
+from fabspec import FabError, export, package
 
 FX = Path(__file__).resolve().parent / "fixtures" / "a"
 
@@ -79,7 +79,7 @@ class Scratch(unittest.TestCase):
         self.fab.mkdir()
 
     def leftovers(self):
-        return [p.name for p in self.dir.glob(".fabtools-*")]
+        return [p.name for p in self.dir.glob(".fabspec-*")]
 
 
 class TestReadme(unittest.TestCase):
@@ -267,7 +267,7 @@ class TestRun(Scratch):
         self.assertEqual(calls, [1])
 
     def test_spec_overrides_are_listed(self):
-        import fabtools.spec as spec
+        import fabspec.spec as spec
         lib = Path(__file__).resolve().parent / "fixtures" / "e" / "lib"
         orig = spec.load_library
         spec.load_library = lambda board_dir, builtin=None: orig(board_dir, builtin=lib)
@@ -284,7 +284,7 @@ class TestRun(Scratch):
         pcb = self.pcb
         (self.fab / "README.txt").write_text(README, encoding="utf-8")
         (self.fab / "bd_FAB_DRAWING.pdf").write_text("old drawing", encoding="utf-8")
-        import fabtools.plot as plot
+        import fabspec.plot as plot
         calls = []
         orig = plot.plot_fab_drawing
         def fake(cli, pcb_, out, report=lambda s: None, **kw):

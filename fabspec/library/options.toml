@@ -1,4 +1,4 @@
-# fabtools/library/options.toml -- every parameter of the fab spec for a rigid printed board.
+# fabspec/library/options.toml -- every parameter of the fab spec for a rigid printed board.
 #
 # Fields, order and what is printed: LIBRARY.md in the plugin folder.
 # {v:<id>} in a note prints a choice's `text`, or the value of a number, text or bool option.

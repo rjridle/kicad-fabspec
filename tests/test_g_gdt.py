@@ -23,7 +23,7 @@ import tomllib
 import unittest
 from pathlib import Path
 
-from fabtools import draft, drawing, spec
+from fabspec import draft, drawing, spec
 from tests import boardfill
 
 FXB = Path(__file__).resolve().parent / "fixtures" / "b"

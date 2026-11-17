@@ -60,7 +60,7 @@ from pathlib import Path
 if __package__ in (None, ""):                     # run by hand: put the plugin tree on the path
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from fabtools import drawing
+from fabspec import drawing
 
 TOKEN = re.compile(r'\(|\)|"(?:\\.|[^"\\])*"|[^\s()"]+')
 NUMBER = re.compile(r"-?\d+(?:\.\d+)?$")

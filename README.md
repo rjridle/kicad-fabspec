@@ -60,6 +60,24 @@ Copy the whole plugin folder (the one holding `plugin.json`) to a folder named
 If you are not sure, **Preferences → Configure Paths** and the PCM install above avoid
 the question.
 
+### From a clone of the repository (Windows KiCad, run from WSL)
+
+`tools/install.py` copies the plugin from a clone into KiCad's plugins folder and sets KiCad's
+API interpreter and server, so a `git pull` and a re-run bring the plugin up to date:
+
+    python3 tools/install.py [--check] PLUGINS_DIR CONFIG_DIR PYTHONW BACKUP_DIR
+
+`PLUGINS_DIR` is the plugins folder (`<Documents>/KiCad/10.0/plugins`), `CONFIG_DIR` KiCad's
+settings folder for that version (`.../AppData/Roaming/kicad/10.0`), `PYTHONW` the Windows
+path of KiCad's `pythonw.exe` and `BACKUP_DIR` where `kicad_common.json` is copied before it
+changes. `--check` changes nothing and exits 1 if anything would. It copies the same files
+as the zip holds (both read `package-exclude.txt`), writes only what changed, and removes the
+files an earlier run installed that have left the repo. A session-start script can run it on
+every machine this way.
+
+The command-line commands `fab-package`, `fab-drawing-plot` and `fab-drawing-edit.py` are in
+`bin/` of the clone, not in the plugin or the zip; link them into a folder on your `PATH`.
+
 ## Turn the API on and pick the interpreter
 
 Once, in KiCad's main window: **Preferences → Preferences... → Plugins**.
@@ -101,13 +119,13 @@ my-board/
     my-board.pdf                      written (schematic)
     my-board_ASSEMBLY.pdf             written
     my-board_fab_2026-11-11.zip       written
-    fabtools.log                      written: what the last runs did
+    fabspec.log                      written: what the last runs did
 ```
 
 (`fab_presets/` is looked up in the board folder and each parent up to the folder that
 holds `.git`, so one set of presets can serve many boards.)
 
-Temporary files go in a `.fabtools-XXXX.tmp/` folder inside the board folder and are
+Temporary files go in a `.fabspec-XXXX.tmp/` folder inside the board folder and are
 removed when the run ends. Add `*.tmp` and `*.log` to your `.gitignore`.
 
 **If you have no `fab_drawing.toml`:** open the FabSpec window and choose a preset, then
@@ -214,7 +232,7 @@ tooltips disappear after about 30 seconds.
   question if you close the window meanwhile. The summary (warnings, files written) ends
   up in the status box.
 - Failures: the error appears in the error tint in the status box with an **Open log**
-  button (`fabrication/fabtools.log`).
+  button (`fabrication/fabspec.log`).
 - Generate is disabled while the spec has conflicts, as Save is, and while no output is
   ticked. Its hover text says why.
 - **Open PDF** lists the PDFs that exist for this board (the fab drawing, the assembly
@@ -232,7 +250,7 @@ toml (it never overwrites one) and the window loads it and works normally. The b
 then points at the TODO items in the toml (datums, frames, hole tags) and
 [FORMAT.md](FORMAT.md). What the draft holds: [Drafting a fab drawing](#drafting-a-fab-drawing).
 
-Without KiCad: `fabtools` is plain Python. `fabtools.package.run(pcb, runner.Cli(), steps)`
+Without KiCad: `fabspec` is plain Python. `fabspec.package.run(pcb, runner.Cli(), steps)`
 does what Generate does, given the dependencies and a `kicad-cli` on `PATH`.
 
 ## Drafting a fab drawing
@@ -286,7 +304,7 @@ apply it:
 
 A board too big for a B sheet at 1:1 is refused: draw it by hand.
 
-**The project report** (in the summary and `fabtools.log`). Create draft doesn't fix any of these
+**The project report** (in the summary and `fabspec.log`). Create draft doesn't fix any of these
 itself:
 
 - **Text variables:** it names the ones the B sheet uses that the project doesn't define,
@@ -316,7 +334,7 @@ itself:
 `outline_dims`, `view_titles`, `drill_table`, `stackup`, `list_of_material`, `ddt` and
 `notes`, plus `datums`, `fcf` and `hole_tags` for the TODO items.
 
-Without KiCad: `fabtools.draft.draft(pcb, preset_id, today, report)` returns the toml
+Without KiCad: `fabspec.draft.draft(pcb, preset_id, today, report)` returns the toml
 text and writes nothing. The `fab-package draft BOARD_DIR --preset ID` command-line
 wrapper (not part of the plugin) writes it to `fabrication/fab_drawing.toml`, and also
 never overwrites.
@@ -344,7 +362,7 @@ and Apply write only the toml's `[spec]` tables; the rest of the file is kept by
 byte. A board whose toml has literal notes and no `[spec]` keeps them until you save a
 spec (you see the old and new notes side by side first).
 
-- **The catalogue** is `fabtools/library/`: `options.toml` (each parameter, its choices
+- **The catalogue** is `fabspec/library/`: `options.toml` (each parameter, its choices
   and what each choice sets or switches on), `notes.toml` (each note's text, the
   condition that shows it, and its `cite`, the standard and clause it rests on; cites
   are for traceability and not printed) and `elements.toml` (the Drawing elements tree).
@@ -361,7 +379,7 @@ spec (you see the old and new notes side by side first).
   **Override**, which is recorded in `[spec]` and listed in every run's summary.
 - **Your own preset** (a mission's or a project's): a TOML file in a `fab_presets/`
   folder in the board's folder or any folder above it, up to the repository root. Copy a
-  built-in preset from `fabtools/library/presets/` and change `id`, `name`, `values` and
+  built-in preset from `fabspec/library/presets/` and change `id`, `name`, `values` and
   `required`. A project preset with the same `id` as a built-in one replaces it.
 - **Board Setup is the only source for ten settings** (the options with `from_board` in
   `options.toml`): `layers`, `thickness`, `copper_outer_oz`, `copper_inner_oz`, `finish`,
@@ -389,7 +407,7 @@ spec (you see the old and new notes side by side first).
 
 ## Troubleshooting
 
-- **First: read `fabrication/fabtools.log`.** Every run appends to it (errors open it
+- **First: read `fabrication/fabspec.log`.** Every run appends to it (errors open it
   for you).
 - **Nothing happens, or the button is missing.** Check Preferences → Plugins: API
   enabled and the interpreter path set (restart KiCad after changing either). The
@@ -428,23 +446,31 @@ environment folder (above) can be deleted too.
 
 ## Notes for developers
 
-- The tree is self-contained: `fabtools/` (the library), `ui.py` and `action_fabspec.py` (the
-  KiCad entry point), `templates/` (the GSFC sheets), `icons/`, `tests/`.
-- **Tests:** `tests/run.sh`, from this folder. They need `pypdf` and `reportlab` (and
-  `kicad-cli` for the integration tests; those skip themselves when it is missing).
-  `uv run --with-requirements requirements.txt tests/run.sh` does the setup.
+- The tree is self-contained: `fabspec/` (the library), `ui.py` and `action_fabspec.py` (the
+  KiCad entry point), `templates/` (the GSFC sheets, the plugin's own copies), `icons/`.
+  The rest is the repo's own and is not part of the plugin: `bin/` (the command-line
+  commands), `tools/install.py` (the installer above), `tests/`, `build-pcm.py` and the repo
+  documents. **`package-exclude.txt` is the one list of what stays out** of the zip and of
+  `tools/install.py`'s copy.
+- **Tests:** `tests/check.sh` is the gate before a pull request: the unit tests (under
+  Python 3.11 and the `pypdf`/`reportlab` pins when `uv` is installed), the installer's test
+  on scratch folders, and a compile of every Python file. `tests/run.sh` runs the unit tests
+  alone; they need `pypdf` and `reportlab` (and `kicad-cli` for the integration tests; those
+  skip themselves when it is missing).
 - **Build the PCM zip:** `python3 build-pcm.py` → `dist/com.github.rjridle.kicad-fabspec-<version>.zip`.
   It prints the zip's size and SHA-256 (what a PCM repository entry needs as
   `download_size` and `download_sha256`). To release, bump the version in
-  `metadata.json` and `fabtools/__init__.py` (the build checks they agree).
+  `metadata.json` and `fabspec/__init__.py` (the build checks they agree).
 - **Icons:** `python3 icons/make-icons.py` redraws them (no dependencies). They are
   original artwork under the same MIT licence.
-- **Fonts:** the assembly drawing's PDFs embed DejaVu Sans (`fabtools/fonts/`, licence in
+- **Fonts:** the assembly drawing's PDFs embed DejaVu Sans (`fabspec/fonts/`, licence in
   that folder) because the built-in PDF fonts lack Ω and µ.
 - Library code never prints (the plugin runs under `pythonw`, which has no console): it
-  reports through a callback and raises `fabtools.FabError` for problems the user can fix.
+  reports through a callback and raises `fabspec.FabError` for problems the user can fix.
 - Needs Python 3.11 compatible code (the interpreter KiCad bundles).
-- Planned work and its reasons: `TODO.md` in this folder.
+- Planned work, bugs and their reasons are GitHub Issues
+  (<https://github.com/rjridle/kicad-fabspec/issues>); how an issue becomes a change is in
+  `CONTRIBUTING.md`, and how a release is cut in `RELEASING.md`.
 - The library files (fields, notes, drawing elements, presets): [LIBRARY.md](LIBRARY.md).
 - **Not yet verified against a running KiCad 10** (the plugin is written so that a "no"
   fails visibly): whether `board.revert()` asks the user anything, whether the Board
@@ -455,5 +481,5 @@ environment folder (above) can be deleted too.
 
 ## Licence and contact
 
-MIT, see [LICENSE](LICENSE). The font files in `fabtools/fonts/` are under their own
+MIT, see [LICENSE](LICENSE). The font files in `fabspec/fonts/` are under their own
 licence (`LICENSE-DejaVu.txt`). Ryan Ridley, ryan.j.ridley@nasa.gov.

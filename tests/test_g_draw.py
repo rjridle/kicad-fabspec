@@ -28,7 +28,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from fabtools import FabError, draft, drawing, package, plot
+from fabspec import FabError, draft, drawing, package, plot
 from tests import boardfill
 
 HERE = Path(__file__).resolve().parent
@@ -256,11 +256,11 @@ class WroteMessage(unittest.TestCase):
                 package.run(pcb, FakeCli(), ["fab_pdf"], report=lines.append)
             wrote = [ln for ln in lines if ln.startswith("wrote ")]
             self.assertEqual(wrote, [f"wrote {tmp / 'fabrication' / 'bd_FAB_DRAWING.pdf'} (1 sheets)"])
-            self.assertFalse([ln for ln in lines if ".fabtools-" in ln], lines)
+            self.assertFalse([ln for ln in lines if ".fabspec-" in ln], lines)
             self.assertTrue((tmp / "fabrication" / "bd_FAB_DRAWING.pdf").is_file())
 
     def test_no_step_names_the_scratch_folder(self):
-        """The other steps' messages: none carries .fabtools-XXXX.tmp."""
+        """The other steps' messages: none carries .fabspec-XXXX.tmp."""
         src = "\n".join((Path(f).read_text() for f in (plot.__file__, package.__file__)))
         for ln in src.splitlines():
             if "report(" in ln and "wrote" in ln.lower():
@@ -399,7 +399,7 @@ class StackUpFollowsBoardSetup(Base):
         self.assertNotIn("typed before Board Setup changed", out)
 
     def test_helpers(self):
-        from fabtools import facts, spec
+        from fabspec import facts, spec
         self.assertEqual([facts.oz_text(x) for x in (0.0175, 0.035, 0.0525, 0.07, None)],
                          ["1/2", "1", "1 1/2", "2", "TBD"])
         fam = spec.finish_family

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""make-icons.py -- draw the fabtools plugin icons (original artwork, no dependencies)
+"""make-icons.py -- draw the fabspec plugin icons (original artwork, no dependencies)
 
 Rasterises two simple glyphs with 4x4 supersampling and writes them as PNGs next to
 this script: a set of sliders (the FabSpec toolbar button) at 24 and 48 px for

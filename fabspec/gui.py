@@ -1,6 +1,6 @@
 """gui.py -- the wx windows: the FabSpec window (spec, outputs, Generate), progress
 
-wx is imported here only (fabtools.spec holds all the logic and is headless).  `SpecDialog`
+wx is imported here only (fabspec.spec holds all the logic and is headless).  `SpecDialog`
 is a paged dialog like KiCad's Board Setup (a `wx.Treebook`: Standard and preset, Materials and
 finish, Vias and holes, Other, Notes, Drawing elements) with OK, Cancel and Apply, on a drawing
 toml's `[spec]` table; saving writes only that table (`spec.write_spec`).  Every field is a
@@ -9,7 +9,7 @@ drop-down of the valid choices (or the suggested values) with Custom last, a uni
 field the board states is disabled and shows the board's value and where it is set.  Choices that
 would contradict another setting are not offered, and Save is disabled while the spec still
 contradicts itself.  The Drawing elements page shows the sheet as the settings would draw it
-(`fabtools.preview`, plotted by kicad-cli in a worker thread about 1.5 s after the last change,
+(`fabspec.preview`, plotted by kicad-cli in a worker thread about 1.5 s after the last change,
 the old picture kept meanwhile) beside the element tree; "Enlarge" or a double click opens it in
 a resizable window with zoom and pan.  `make_app` creates the wx.App in KiCad's own light or dark theme.
 `fabspec_window` is the one window for everything: the same pages and preview plus a last Outputs
@@ -26,7 +26,7 @@ and the window then loads the file it wrote.
 `progress` runs work in a thread behind a pulsing wx.ProgressDialog.
 
 Usage:
-  from fabtools import gui
+  from fabspec import gui
   app = gui.make_app()                                  # once, before any window
   gui.fabspec_window(parent, pcb, toml, facts=None, cli_exe=None, generate=fn, create_draft=fn, read_facts=fn)  # returns when closed
   with gui.progress(parent, "Packaging") as p: p.run(work, report=p.report)
@@ -38,7 +38,7 @@ Outputs:
   may call report(line) from its thread; `create_draft(preset_id)` writes the file (never
   overwrites).  Nothing is printed.  Raises FabError for a library or file that cannot be read.
 
-Library: imported by kicad/fabtools-plugin/ui.py; needs wx (KiCad's own, or any wxPython 4.2+)
+Library: imported by ui.py; needs wx (KiCad's own, or any wxPython 4.2+)
 """
 import contextlib
 import difflib
@@ -1103,7 +1103,7 @@ class SpecDialog(wx.Dialog):
             self.btn_gen.Bind(wx.EVT_BUTTON, self.on_generate)
             self.btn_log = wx.Button(self, label="Open log")
             self.btn_log.Bind(wx.EVT_BUTTON, self.on_log)
-            _tip("Open the log file of the runs (fabrication/fabtools.log)", self.btn_log)
+            _tip("Open the log file of the runs (fabrication/fabspec.log)", self.btn_log)
             self.gauge = wx.Gauge(self, range=100, size=(170, -1))
             _tip("Generate is working", self.gauge)
             self.pulse = wx.Timer(self)
@@ -1837,7 +1837,7 @@ class SpecDialog(wx.Dialog):
             self.msg.ChangeValue("\n".join(self.run_lines))
 
     def on_log(self, _evt=None):
-        path = self.pcb.parent / "fabrication" / "fabtools.log"
+        path = self.pcb.parent / "fabrication" / "fabspec.log"
         if not path.is_file() or not wx.LaunchDefaultApplication(str(path)):
             self.run_lines.append(f"The log file {path.name} could not be opened.")
             self.msg.ChangeValue("\n".join(self.run_lines))

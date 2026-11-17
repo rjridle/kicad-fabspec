@@ -4,7 +4,7 @@ kicad-cli plots one drawing sheet per call.  This joins them, rewriting the cros
 table cleanly, and sets the PDF Title.
 
 Usage:
-  from fabtools import pdf
+  from fabspec import pdf
   pdf.merge(pages, out, title=None)   the pages of every PDF in `pages`, in order, to `out`
 
 Outputs:

@@ -13,15 +13,15 @@ Flow (docs: README.md "The FabSpec window"):
      activated again and before Refresh preview and Generate, so Board Setup changes made while it is
      open are seen). It edits the spec, chooses the outputs and, on its Generate button,
      calls generate(outputs, report) in a worker thread: generate saves the board in KiCad
-     (kicad-cli reads the file on disk), runs fabtools.package.run, asks KiCad to reload the
+     (kicad-cli reads the file on disk), runs fabspec.package.run, asks KiCad to reload the
      board when the drawing step changed the file (board.revert), and returns the summary text
      (warnings and files written). create_draft(preset) is given only when the board has no
      fab_drawing.toml; it writes one and never overwrites. kipy's save and revert need no
      marshalling to the main thread: see _run_package's note. generate also appends the
-     run's lines to fabrication/fabtools.log before it returns or raises, because the
+     run's lines to fabrication/fabspec.log before it returns or raises, because the
      window's "Open log" button opens it right then.
   4. Errors: FabError text goes in a message box as is; anything else shows its
-     last traceback line. Everything reported goes to fabrication/fabtools.log
+     last traceback line. Everything reported goes to fabrication/fabspec.log
      (appended), which opens after a failure. Without wx the message goes to a
      Windows MessageBox, else to stderr.
 
@@ -36,8 +36,8 @@ Usage:
                       the board facts (spec.board_facts keys) read from the open board through kipy
 
 Outputs:
-  fabrication/fabtools.log (append); whatever the chosen action writes (see the
-  fabtools modules). Never prints to stdout (pythonw has none).
+  fabrication/fabspec.log (append); whatever the chosen action writes (see the
+  fabspec modules). Never prints to stdout (pythonw has none).
 
 Library: imported by action_fabspec.py
 """
@@ -49,7 +49,7 @@ import time
 import traceback
 from pathlib import Path
 
-from fabtools import FabError
+from fabspec import FabError
 
 ACTIONS = ("fabspec",)
 TITLE = "FabSpec"
@@ -64,11 +64,11 @@ def board_path(board):
 
 
 def log_path(pcb):
-    return pcb.parent / "fabrication" / "fabtools.log"
+    return pcb.parent / "fabrication" / "fabspec.log"
 
 
 def write_log(pcb, lines):
-    """Append the run's lines to fabrication/fabtools.log. Returns the path (None on failure)."""
+    """Append the run's lines to fabrication/fabspec.log. Returns the path (None on failure)."""
     path = log_path(pcb)
     try:
         path.parent.mkdir(exist_ok=True)
@@ -94,7 +94,7 @@ def open_path(path):
 def steps_for(chosen=None):
     """package.run steps for the outputs chosen in the window (no "drawing" in them: the
     drawing is always written first), in package.STEPS order."""
-    from fabtools import package
+    from fabspec import package
     return ["drawing"] + [s for s in package.STEPS if s in (chosen or []) and s != "drawing"]
 
 
@@ -102,7 +102,7 @@ def preflight(pcb, kicad_binary):
     """Everything that can fail before the board is touched. Returns the kicad-cli path."""
     toml = pcb.parent / "fabrication" / "fab_drawing.toml"
     if toml.exists():
-        from fabtools import drawing
+        from fabspec import drawing
         drawing.load_data(toml)  # FabError on a parse error
     for mod, why in (("pypdf", "merging PDFs"), ("reportlab", "the assembly drawing")):
         try:
@@ -126,7 +126,7 @@ def changed_files(pcb, since):
     root = pcb.parent / "fabrication"
     found = []
     for p in sorted(root.rglob("*")):
-        if p.is_file() and p.name != "fabtools.log" and p.stat().st_mtime >= since - 1:
+        if p.is_file() and p.name != "fabspec.log" and p.stat().st_mtime >= since - 1:
             found.append(p.relative_to(pcb.parent).as_posix())
     return found
 
@@ -226,7 +226,7 @@ _KICAD_COLOURS = {(60, 150, 80): "Green", (128, 0, 0): "Red", (0, 0, 128): "Blue
 
 
 def board_facts_ipc(board, pcb=None, log=None):
-    """The board facts of fabtools.spec.board_facts, built from the *open* board through kipy
+    """The board facts of fabspec.spec.board_facts, built from the *open* board through kipy
     0.8.0, so Board Setup changes not yet saved are seen.
 
     Keys kipy cannot give come from spec.board_facts(pcb), the saved file: castellated_pads (no
@@ -239,7 +239,7 @@ def board_facts_ipc(board, pcb=None, log=None):
     Shapes of the new keys: impedance_controlled and edge_plating are bool; edge_connector is
     None, "yes" or "bevelled" (the file's words); blind_buried_vias (blind, buried and
     blind/buried vias) and micro_vias are counts."""
-    from fabtools import spec
+    from fabspec import spec
     pcb = pcb if pcb is not None else board_path(board)
     try:
         facts = spec.board_facts(pcb)
@@ -343,8 +343,8 @@ def _run_package(kicad, exe, pcb, steps, log, report):
     pynng Req0 socket with no thread affinity and no locks, and only this thread uses the
     socket while the window is busy (every window button is disabled; the main thread only
     runs wx). board.revert already ran in a worker thread before the window existed."""
-    from fabtools import package
-    from fabtools.runner import Cli
+    from fabspec import package
+    from fabspec.runner import Cli
 
     def say(line):
         log.append(line)
@@ -363,7 +363,7 @@ def _run_package(kicad, exe, pcb, steps, log, report):
 
 def _create_draft(pcb, toml, preset, log):
     """Write a starter fab_drawing.toml for `pcb` from the preset id; never overwrites."""
-    from fabtools import draft
+    from fabspec import draft
     text = draft.draft(pcb, preset, datetime.date.today().isoformat(), log.append)
     toml.parent.mkdir(exist_ok=True)
     try:
@@ -381,7 +381,7 @@ _APP = None  # keeps the wx.App alive for the whole run
 def _action(kind, log, ctx):
     global _APP
     import wx
-    from fabtools import gui
+    from fabspec import gui
     _APP = wx.App.Get() or gui.make_app()
     kicad, board, pcb = _connect()
     ctx["pcb"] = pcb
@@ -391,7 +391,7 @@ def _action(kind, log, ctx):
     facts = board_facts_ipc(board, pcb, log)
 
     def generate(outputs, report):
-        # the window's "Open log" button opens fabtools.log as soon as this returns or raises,
+        # the window's "Open log" button opens fabspec.log as soon as this returns or raises,
         # so this run's lines are written here, not at the end of the whole action
         try:
             return _run_package(kicad, exe, pcb, steps_for(outputs), log, report)
@@ -424,7 +424,7 @@ def run_action(kind):
         _fail(str(e), log, ctx["pcb"])
     except Exception as e:
         log.append(traceback.format_exc())
-        _fail(f"Unexpected error: {type(e).__name__}: {e}\n\nDetails are in fabrication/fabtools.log.",
+        _fail(f"Unexpected error: {type(e).__name__}: {e}\n\nDetails are in fabrication/fabspec.log.",
               log, ctx["pcb"])
 
 

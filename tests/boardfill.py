@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 from unittest import mock
 
-from fabtools import spec
+from fabspec import spec
 
 raw = spec.board_facts          # the unfilled reader, for a test that wants the board as it is
 FILL = {"copper_finish": "ENIG", "mask_colour": "Green", "legend_colour": "White"}
@@ -86,12 +86,12 @@ def fill_file(pcb):
 
 
 class _Patch:
-    """spec.board_facts -> filled, on the `fabtools.spec` module that is current when it starts as
+    """spec.board_facts -> filled, on the `fabspec.spec` module that is current when it starts as
     well as the one this file imported (test_a_drawing swaps the module out and back, so code that
     imports it later gets another copy)."""
 
     def __enter__(self):
-        mods = {id(m): m for m in (spec, sys.modules.get("fabtools.spec")) if m is not None}
+        mods = {id(m): m for m in (spec, sys.modules.get("fabspec.spec")) if m is not None}
         self._patches = [mock.patch.object(m, "board_facts", lambda pcb: filled(raw(pcb))) for m in mods.values()]
         for p in self._patches:
             p.start()

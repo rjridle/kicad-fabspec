@@ -1,7 +1,7 @@
-"""test_a_drawing.py -- tests that fabtools.drawing writes boards byte-identical to the golden boards
+"""test_a_drawing.py -- tests that fabspec.drawing writes boards byte-identical to the golden boards
 
 Output boards are byte-identical to the golden boards.  The golden boards were made by the
-original fab-drawing-edit.py script, before it was moved into fabtools.drawing, from the
+original fab-drawing-edit.py script, before it was moved into fabspec.drawing, from the
 fixtures in tests/fixtures/a/.
 
 Usage:
@@ -20,12 +20,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from fabtools import FabError
-from fabtools import drawing
+from fabspec import FabError
+from fabspec import drawing
 
 FX = Path(__file__).resolve().parent / "fixtures" / "a"
 TREE = Path(__file__).resolve().parent.parent
-SHIM = TREE.parent / "bin" / "fab-drawing-edit.py"
+SHIM = TREE / "bin" / "fab-drawing-edit.py"
 CASES = (("drawing_a.toml", "board_crlf", "a_crlf"),
          ("drawing_b.toml", "board_lf", "b_lf"),
          ("drawing_c.toml", "board_lf", "c_lf"))
@@ -172,7 +172,7 @@ class TestHooks(Scratch):
         """[spec] fills notes.text and switches element groups (and sheet 2) off."""
         import types
         calls = {}
-        stub = types.ModuleType("fabtools.spec")
+        stub = types.ModuleType("fabspec.spec")
         stub.load_library = lambda board_dir: calls.update(dir=board_dir) or "lib"
         stub.board_facts = lambda pcb: {"pcb": pcb}
         stub.resolve = lambda lib, tbl, facts, groups=None: ("spec", tbl)
@@ -181,11 +181,11 @@ class TestHooks(Scratch):
         stub.board_words = lambda s, facts: {}
         stub.render_notes = lambda s: "1.|SPEC NOTE ONE.\n2.|SPEC NOTE TWO."
         stub.elements_off = lambda s: {"marking", "sheet2"}
-        import fabtools
-        from fabtools import spec as real          # put the real module back afterwards: others hold it
-        sys.modules["fabtools.spec"] = stub
-        fabtools.spec = stub
-        self.addCleanup(lambda: (sys.modules.__setitem__("fabtools.spec", real), setattr(fabtools, "spec", real)))
+        import fabspec
+        from fabspec import spec as real          # put the real module back afterwards: others hold it
+        sys.modules["fabspec.spec"] = stub
+        fabspec.spec = stub
+        self.addCleanup(lambda: (sys.modules.__setitem__("fabspec.spec", real), setattr(fabspec, "spec", real)))
         data = drawing.load_data(FX / "drawing_b.toml")
         data["spec"] = {"preset": "p"}
         data["sheet1"] = [dict(it, group="marking") if it["type"] == "hdim" else it for it in data["sheet1"]]
@@ -202,7 +202,6 @@ class TestHooks(Scratch):
         self.assertTrue(data["notes"]["text"].startswith("1.|NOTE 1."))       # the input dict is untouched
 
 
-@unittest.skipUnless(SHIM.is_file(), "the dotfiles shim kicad/bin/fab-drawing-edit.py is not next to this tree")
 class TestShim(Scratch):
     def run_shim(self, *args):
         return subprocess.run([sys.executable, "-I", str(SHIM), *map(str, args)], capture_output=True, text=True)

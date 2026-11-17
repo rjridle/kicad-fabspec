@@ -22,7 +22,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
-import fabtools
+import fabspec
 
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_DIRS = [Path("/mnt/d/Program Files/KiCad/10.0/share/kicad/schemas"),
@@ -97,7 +97,7 @@ class Manifests(unittest.TestCase):
 
     def test_identifier_and_version_agree(self):
         self.assertEqual(load("metadata.json")["identifier"], load("plugin.json")["identifier"])
-        self.assertEqual(load("metadata.json")["versions"][0]["version"], fabtools.__version__)
+        self.assertEqual(load("metadata.json")["versions"][0]["version"], fabspec.__version__)
 
     def test_requirements_are_pinned(self):
         lines = [x.strip() for x in (ROOT / "requirements.txt").read_text(encoding="utf-8").splitlines()
@@ -110,7 +110,7 @@ class Manifests(unittest.TestCase):
 class Zip(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.tmp = tempfile.TemporaryDirectory(prefix="fabtools-c-pcm-")
+        cls.tmp = tempfile.TemporaryDirectory(prefix="fabspec-c-pcm-")
         cls.mod = build_module()
         cls.zpath = cls.mod.build(cls.tmp.name)
         with zipfile.ZipFile(cls.zpath) as z:
@@ -123,7 +123,7 @@ class Zip(unittest.TestCase):
 
     def test_name_and_layout(self):
         meta = load("metadata.json")
-        self.assertEqual(self.zpath.name, f"{meta['identifier']}-{fabtools.__version__}.zip")
+        self.assertEqual(self.zpath.name, f"{meta['identifier']}-{fabspec.__version__}.zip")
         self.assertIn("metadata.json", self.names)
         self.assertIn("resources/icon.png", self.names)
         for n in self.names:
@@ -131,8 +131,8 @@ class Zip(unittest.TestCase):
 
     def test_the_plugin_files_are_there_and_the_development_files_are_not(self):
         for need in ("plugins/plugin.json", "plugins/ui.py", "plugins/requirements.txt",
-                     "plugins/LICENSE", "plugins/README.md", "plugins/fabtools/__init__.py",
-                     "plugins/fabtools/assembly.py", "plugins/fabtools/fonts/DejaVuSans.ttf",
+                     "plugins/LICENSE", "plugins/README.md", "plugins/fabspec/__init__.py",
+                     "plugins/fabspec/assembly.py", "plugins/fabspec/fonts/DejaVuSans.ttf",
                      "plugins/icons/spec-light-24.png", "plugins/action_fabspec.py"):
             self.assertIn(need, self.names)
         for n in self.names:
@@ -144,6 +144,13 @@ class Zip(unittest.TestCase):
                          ["plugins/action_fabspec.py"])
         self.assertEqual([n for n in self.names if n.endswith("metadata.json")], ["metadata.json"],
                          "only the root metadata.json belongs in the zip")
+
+    def test_the_repos_own_files_are_not_in_the_zip(self):
+        """What package-exclude.txt lists stays out, as folders and as files (a worktree has a .git *file*)."""
+        for n in self.names:
+            self.assertNotRegex(n, r"^plugins/(bin|tools|tests|dist|\.githooks|\.github)(/|$)", n)
+            self.assertNotRegex(n, r"(^|/)(\.git|\.gitignore|\.gitattributes|CLAUDE\.md|CONTRIBUTING\.md|RELEASING\.md"
+                                   r"|package-exclude\.txt|build-pcm\.py)$", n)
 
     def test_install_size_is_added_to_the_zips_copy_only(self):
         inside = json.loads(self.data["metadata.json"])
@@ -159,7 +166,7 @@ class Zip(unittest.TestCase):
         self.assertEqual(inside, unpacked)
 
     def test_the_build_is_deterministic(self):
-        with tempfile.TemporaryDirectory(prefix="fabtools-c-pcm2-") as other:
+        with tempfile.TemporaryDirectory(prefix="fabspec-c-pcm2-") as other:
             again = self.mod.build(other)
             self.assertEqual(again.read_bytes(), self.zpath.read_bytes())
 
@@ -173,12 +180,12 @@ class Zip(unittest.TestCase):
                 self.assertIsNone(m, f"{name}: {pat!r} at ...{text[max(0, m.start() - 30):m.end() + 30] if m else ''}...")
 
     def test_mismatched_version_refuses_to_build(self):
-        with tempfile.TemporaryDirectory(prefix="fabtools-c-pcm3-") as d:
+        with tempfile.TemporaryDirectory(prefix="fabspec-c-pcm3-") as d:
             root = Path(d)
-            (root / "fabtools").mkdir()
+            (root / "fabspec").mkdir()
             (root / "icons").mkdir()
             (root / "icons" / "icon-64.png").write_bytes(b"x")
-            (root / "fabtools" / "__init__.py").write_text('__version__ = "9.9.9"\n', encoding="utf-8")
+            (root / "fabspec" / "__init__.py").write_text('__version__ = "9.9.9"\n', encoding="utf-8")
             (root / "plugin.json").write_text(json.dumps({"identifier": "com.example.x"}), encoding="utf-8")
             (root / "metadata.json").write_text(json.dumps(
                 {"identifier": "com.example.x", "versions": [{"version": "1.0.0"}]}), encoding="utf-8")

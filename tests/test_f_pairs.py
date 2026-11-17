@@ -7,7 +7,7 @@ the next change of either one saves them in step.  Uses the real library.
 
 Usage:
   tests/run.sh -k test_f_pairs
-  python3 -m unittest tests.test_f_pairs          # from kicad/fabtools-plugin
+  python3 -m unittest tests.test_f_pairs          # from the repo root
 
 Outputs:
   unittest's report on stderr; exit status 0 when every test passes.  Writes only to
@@ -19,8 +19,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from fabtools import FabError
-from fabtools import spec
+from fabspec import FabError
+from fabspec import spec
 from tests import boardfill
 
 FX = Path(__file__).resolve().parent / "fixtures" / "e"

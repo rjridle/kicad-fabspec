@@ -1,4 +1,4 @@
-"""test_d_library.py -- content tests for the built-in standards library in fabtools/library/
+"""test_d_library.py -- content tests for the built-in standards library in fabspec/library/
 
 Checks the schema shape and unique ids, that every {v:} and {note:} placeholder resolves,
 that every `when` uses only known option ids and values, that every option, choice, note
@@ -26,10 +26,10 @@ import tomllib
 import unittest
 from pathlib import Path
 
-from fabtools import spec
+from fabspec import spec
 
 TREE = Path(__file__).resolve().parent.parent
-LIB = TREE / "fabtools" / "library"
+LIB = TREE / "fabspec" / "library"
 FX = Path(__file__).resolve().parent / "fixtures" / "d"
 PRESETS = ("nasa-gsfc-class3a-space", "ipc-6012-class3", "ipc-6012-class2", "general-pcb")
 ELEMENTS_86 = ("outline_dims", "view_titles", "datums", "fcf", "drill_table", "hole_tags", "stackup",

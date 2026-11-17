@@ -1,4 +1,4 @@
-"""test_e_spec.py -- unit tests of fabtools/spec.py: resolution, notes, the safe `when`, write_spec
+"""test_e_spec.py -- unit tests of fabspec/spec.py: resolution, notes, the safe `when`, write_spec
 
 Covers resolution of options and presets, the note catalogue, the safe `when` language,
 write_spec (every other byte of the toml kept) and board_facts.  Uses the small library in
@@ -6,7 +6,7 @@ tests/fixtures/e/lib, not the real one.
 
 Usage:
   tests/run.sh -k test_e_spec
-  python3 -m unittest tests.test_e_spec          # from kicad/fabtools-plugin
+  python3 -m unittest tests.test_e_spec          # from the repo root
 
 Outputs:
   unittest's report on stderr; exit status 0 when every test passes.  Writes only to
@@ -20,8 +20,8 @@ import tomllib
 import unittest
 from pathlib import Path
 
-from fabtools import FabError
-from fabtools import spec
+from fabspec import FabError
+from fabspec import spec
 from tests import boardfill
 
 FX = Path(__file__).resolve().parent / "fixtures" / "e"
