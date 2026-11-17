@@ -7,13 +7,13 @@ This takes the board as last saved and the drawing file's text, puts the dialog'
 drawing-sheet copy (page counters filled in), color theme and mirror that `plot.py` uses for
 the PDF, but to SVG.  The SVG has no background: the viewer paints the paper behind it.
 
-The copy lives in a scratch folder `.fabtools-preview-XXXX.tmp` next to the board (kicad-cli
+The copy lives in a scratch folder `.fabspec-preview-XXXX.tmp` next to the board (kicad-cli
 needs relative paths, see plot.py), holding the edited board and the board's `.kicad_pro` (its
 text variables) and the drawing-sheet copy.  The real board and project are only read.  The
 scratch folder is removed whether or not the plot worked.
 
 Usage:
-  from fabtools import preview
+  from fabspec import preview
   text = preview.edit(pcb, toml_text, table)         # the board text with the drawing written
   preview.sheets(text)                               # 1 or 2: how many sheets it has
   preview.find_cli(exe=None)                         # a runner.Cli: `exe`, PATH, or beside this Python
@@ -89,7 +89,7 @@ def render(pcb, toml_text, table, sheet, report=lambda s: None, cli=None, config
         raise FabError(f"the drawing has {n} sheet{'s' if n > 1 else ''}, so there is no sheet {sheet}")
     cfg = plot.use_theme(config_dir)
     cli = cli or find_cli()
-    tmp = Path(tempfile.mkdtemp(prefix=".fabtools-preview-", suffix=".tmp", dir=pcb.parent))
+    tmp = Path(tempfile.mkdtemp(prefix=".fabspec-preview-", suffix=".tmp", dir=pcb.parent))
     try:
         board = tmp / pcb.name
         board.write_bytes(text.encode("utf-8"))
@@ -101,7 +101,7 @@ def render(pcb, toml_text, table, sheet, report=lambda s: None, cli=None, config
         used, mirror = (plot.LAYERS1, False) if sheet == 1 else (plot.LAYERS2, plot.sheet2_mirrored(text))
         report(f"plotting sheet {sheet}")
         made = plot.plot_sheet(cli, "svg", tmp, name, used, mirror, board, cfg)
-        fd, out = tempfile.mkstemp(prefix="fabtools-preview-", suffix=".svg")
+        fd, out = tempfile.mkstemp(prefix="fabspec-preview-", suffix=".svg")
         os.close(fd)
         shutil.copyfile(made, out)
         return Path(out)

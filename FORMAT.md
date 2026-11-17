@@ -1,8 +1,8 @@
 # fab_drawing.toml format
 
-The owner of the `fabrication/fab_drawing.toml` format. `fabtools/drawing.py` reads it and
-writes the fabrication drawing into the board; `fabtools/package.py`, `fabtools/export.py`
-and `fabtools/assembly.py` read the `[spec]`, `[export]` and `[assembly]` tables.
+The owner of the `fabrication/fab_drawing.toml` format. `fabspec/drawing.py` reads it and
+writes the fabrication drawing into the board; `fabspec/package.py`, `fabspec/export.py`
+and `fabspec/assembly.py` read the `[spec]`, `[export]` and `[assembly]` tables.
 
 The file lives at `<board dir>/fabrication/fab_drawing.toml`. A board that has none is
 drafted from a preset first (Create draft in the FabSpec window, or `fab-package draft`).
@@ -32,7 +32,7 @@ dimension is drawn from lines, arrowheads and text. With [page] sheet2_view =
 the primary side, like the Gerber data (for notes that say all layers are
 viewed from the primary side). The plot step reads which from the board.
 
-DATA (TOML) holds everything specific to the board; fabtools/drawing.py holds the
+DATA (TOML) holds everything specific to the board; fabspec/drawing.py holds the
 drafting. Tables:
   [page]        paper = "B" (B, C or D, landscape); sheet2_view =
                 "secondary" (default, mirrored) or "primary".
@@ -201,7 +201,7 @@ is reported as one warning in the run's summary (an item whose group is switched
 ## `[export]`
 
 Optional. Without it the Gerbers, drills and schematic PDF are exported with the defaults
-below (`fabtools/export.py`); `--drill-origin plot` is used exactly when the board has
+below (`fabspec/export.py`); `--drill-origin plot` is used exactly when the board has
 `(useauxorigin yes)`.
 
 ```toml
@@ -226,7 +226,7 @@ electrical test of IPC-9252). `netlist = false` leaves it out.
 
 ## `[assembly]`
 
-Optional; passed as is to `fabtools/assembly.py`, which documents its keys.
+Optional; passed as is to `fabspec/assembly.py`, which documents its keys.
 
 ## The zip
 

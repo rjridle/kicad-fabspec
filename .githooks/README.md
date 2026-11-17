@@ -6,10 +6,14 @@ The repo is hosted on GitHub, where export-controlled and restricted documents
 must never go, even in a private repo. These hooks enforce that:
 
 - `pre-commit` -- scans the staged version of every added or modified file.
-- `pre-push` -- refuses a branch name without a known prefix (`fix/` `feat/`
-  `docs/` `chore/`; see `CONTRIBUTING.md`), then re-scans every file changed in
-  the commits being pushed, so a commit made with `--no-verify` still can't
-  reach GitHub.
+- `pre-push` -- refuses a **direct push to `main`** (it changes only by a pull
+  request, squash-merged on GitHub) and a branch name without a known prefix
+  (`fix/` `feat/` `docs/` `chore/`; see `CONTRIBUTING.md`), then re-scans every
+  file changed in the commits being pushed, so a commit made with `--no-verify`
+  still can't reach GitHub. Tags and branch deletions pass. To test it, feed it
+  a ref line instead of pushing:
+  `echo "refs/heads/main $(git rev-parse HEAD) refs/heads/main $(git rev-parse HEAD)" | .githooks/pre-push origin url`
+  exits 1; the same with `chore/x` exits 0.
 - `export-control-scan.py` -- the scanner both call. `--tree` scans every file
   at `HEAD` (useful after changing the patterns); `--files PATH...` scans
   files on disk (use it on a release zip).

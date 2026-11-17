@@ -18,7 +18,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from fabtools import spec
+from fabspec import spec
 
 
 class TestOutputs(unittest.TestCase):

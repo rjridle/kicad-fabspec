@@ -1,6 +1,6 @@
 """assembly.py -- technician assembly drawing PDF for a KiCad board
 
-Library module of the fabtools plugin (imported by fabtools/package.py and the
+Library module of the fabspec plugin (imported by fabspec/package.py and the
 plugin's assembly action). Port of an earlier standalone script that needed
 LibreOffice and pdfunite; this one needs only kicad-cli, reportlab and pypdf.
 
@@ -12,7 +12,7 @@ fabrication/PnP/*-all-pos.csv, and writes fabrication/<name>_ASSEMBLY.pdf:
   3. bottom assembly view (B.Fab, mirrored)
   4. 3D reference renders
 Pages 2 and 3 are plotted by kicad-cli from a temporary copy of the board in
-.fabtools-XXXX.tmp/ inside the board directory (removed afterwards), on the
+.fabspec-XXXX.tmp/ inside the board directory (removed afterwards), on the
 tree's own templates/500-PG-8700.2.5.kicad_wks sheet.
 
 Optional fabrication/assembly_overrides.csv (Reference, Value, Description,
@@ -32,7 +32,7 @@ cfg is the board toml's [assembly] table (or {}); every key is optional:
   to_can       regex  footprints that get the metal-can note
 
 Usage:
-  from fabtools import assembly
+  from fabspec import assembly
   assembly.build(cli, pcb, cfg, report) -> Path
   assembly.settings(cfg), assembly.export_bom(cli, board_dir, name, out_rel)
 
@@ -40,7 +40,7 @@ Outputs:
   fabrication/<name>_ASSEMBLY.pdf next to the board. Raises FabError for
   anything the user can fix; never prints (progress goes to report(str)).
 
-Library: imported by fabtools/package.py (step "assembly")
+Library: imported by fabspec/package.py (step "assembly")
 """
 import csv
 import html
@@ -433,7 +433,7 @@ def build(cli, pcb, cfg, report):
     plot_text = re.sub(r'\(comment 5 "[^"]*"\)', f'(comment 5 "{out.name}")', plot_text, count=1)
 
     fab.mkdir(exist_ok=True)
-    tmp = Path(tempfile.mkdtemp(prefix=".fabtools-", suffix=".tmp", dir=board_dir))
+    tmp = Path(tempfile.mkdtemp(prefix=".fabspec-", suffix=".tmp", dir=board_dir))
     rel = tmp.name
     try:
         if not bom.exists():

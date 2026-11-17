@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""gui_smoke.py -- build the fabtools spec dialog, screenshot every page, drive it by events
+"""gui_smoke.py -- build the fabspec spec dialog, screenshot every page, drive it by events
 
-By-hand smoke test of fabtools/gui.py with wx (KiCad's bundled Python on Windows).  Without
+By-hand smoke test of fabspec/gui.py with wx (KiCad's bundled Python on Windows).  Without
 --real it opens the spec editor on tests/fixtures/e (a toml copy in OUT_DIR, the small test
 library), saves a PNG of every page, then drives the widgets by their handlers and checks the
 resulting `[spec]` table: a preset switch with one field locked, a Custom value, a note that
@@ -72,7 +72,7 @@ def main():
     out, theme, real = parsed
     out.mkdir(parents=True, exist_ok=True)
     import wx
-    from fabtools import gui
+    from fabspec import gui
 
     if theme == "kicad":
         app = gui.make_app()
@@ -109,7 +109,7 @@ def main():
 
 def run_real(wx, gui, out, real, pages, shot):
     """The dialog on the real library and a scratch copy of a real board and its toml."""
-    from fabtools import spec
+    from fabspec import spec
     pcb, src = real
     toml = out / "fab_drawing.toml"
     shutil.copy(src, toml)
@@ -165,9 +165,9 @@ def run_real(wx, gui, out, real, pages, shot):
     d.Destroy()
     run_window(wx, gui, out, pcb, src, shot)
     end = time.time() + 40                       # a preview render may still be running at exit
-    while list(pcb.parent.glob(".fabtools-*")) and time.time() < end:
+    while list(pcb.parent.glob(".fabspec-*")) and time.time() < end:
         pump(wx, 1)
-    left = [x.name for x in pcb.parent.glob(".fabtools-*")]
+    left = [x.name for x in pcb.parent.glob(".fabspec-*")]
     check("no scratch folder is left next to the board", not left)
     return 1 if FAILS else 0
 
@@ -197,7 +197,7 @@ def disabled_buttons(d):
 
 def run_window(wx, gui, out, pcb, src, shot):
     """The one FabSpec window: the Outputs page, Generate running / done / failed, draft mode."""
-    from fabtools import FabError, spec
+    from fabspec import FabError, spec
     wdir = out / "window"
     wdir.mkdir(exist_ok=True)
     toml = wdir / "fab_drawing.toml"
@@ -378,7 +378,7 @@ def run_window(wx, gui, out, pcb, src, shot):
     dd.Destroy()
 
     # a real draft: GD&T is switched on from the window by ticking its note (round 3)
-    from fabtools import draft as draftmod, spec as specmod
+    from fabspec import draft as draftmod, spec as specmod
     from tests import boardfill
     gdir = wdir / "gdt"
     gdir.mkdir(exist_ok=True)
@@ -647,7 +647,7 @@ def hover_checks(wx, gui, d, out):
 
 def run_fixture(wx, gui, out, shot, pages):
     import tomllib as _t
-    from fabtools import spec
+    from fabspec import spec
     toml = out / "drawing.toml"
     shutil.copy(FX / "drawing.toml", toml)
     with open(toml, "a", encoding="utf-8") as fh:      # a datums item: the datums element exists

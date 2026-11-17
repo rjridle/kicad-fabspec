@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""fab-package -- build a board's fabrication package: drawing, PDF, Gerbers, schematic PDF, zip, assembly
+
+Command-line shim over fabspec.package. Reads
+BOARD_DIR/fabrication/fab_drawing.toml. The actions:
+  all       the steps of --outputs (default all): drawing, fab_pdf, gerbers, schematic, zip,
+            assembly (zip forces fab_pdf, gerbers and schematic on)
+  drawing   write the drawing into the board, then plot it (drawing, fab_pdf)
+  assembly  build the assembly drawing PDF (assembly)
+  draft     write a starter fabrication/fab_drawing.toml for the board from --preset NAME
+            (never overwrites a file)
+The board is the one BOARD.kicad_pcb, or the only .kicad_pcb in BOARD_DIR. The drawing step
+writes the board first; the other outputs are staged and installed only when every step
+succeeded. The Gerber set is written whole every run.
+
+Needs kicad-cli (10) on PATH, Python 3.11+, pypdf and reportlab. When they can't be
+imported it re-runs itself under `uv run --with` the pins from
+requirements.txt. On WSL the Windows KiCad settings folder comes
+from ~/.cache/dotfiles/winhome (written by install.sh).
+
+Usage:
+  fab-package [all|drawing|assembly|draft] BOARD_DIR|BOARD.kicad_pcb [--outputs LIST] [--preset NAME] [-o PATH]
+  fab-package -h | --help
+
+Outputs:
+  Under BOARD_DIR/fabrication/: <name>_FAB_DRAWING.pdf, gerbers/*, <name>.pdf (schematic),
+  <zip name> (default <name>_fab_YYYY-MM-DD.zip), <name>_ASSEMBLY.pdf, as the action asks;
+  the board itself for the drawing step; for draft the toml at -o PATH (default
+  fabrication/fab_drawing.toml). Progress as "fab-package: MESSAGE" on stdout, warnings
+  as "fab-package: warning: MESSAGE" on stderr. An error prints "fab-package: MESSAGE" on
+  stderr and exits 1; bad usage exits 2.
+"""
+import datetime
+import getopt
+import os
+import shutil
+import sys
+from pathlib import Path
+
+if sys.argv[1:2] in (["-h"], ["--help"]):
+    print(__doc__)
+    sys.exit(0)
+
+TREE = Path(__file__).resolve().parent.parent
+NEEDS = ("pypdf", "reportlab")
+ACTIONS = ("all", "drawing", "assembly", "draft")
+USAGE = ("usage: fab-package [all|drawing|assembly|draft] BOARD_DIR|BOARD.kicad_pcb "
+         "[--outputs LIST] [--preset NAME] [-o PATH]")
+
+
+def reexec_under_uv():
+    """Re-run this script under uv with the pins, if a needed module is missing."""
+    for mod in NEEDS:
+        try:
+            __import__(mod)
+        except ImportError:
+            break
+    else:
+        return
+    uv = shutil.which("uv")
+    if not uv or os.environ.get("FABSPEC_UV"):
+        sys.exit(f"fab-package: needs the Python module {mod}"
+                 + ("" if uv else " (install it, or install uv to fetch it)"))
+    pins = []
+    for ln in (TREE / "requirements.txt").read_text(encoding="utf-8").splitlines():
+        ln = ln.split("#")[0].strip()
+        if ln.split("==")[0].strip().lower() in NEEDS:
+            pins += ["--with", ln]
+    os.environ["FABSPEC_UV"] = "1"
+    os.execv(uv, [uv, "run", "--no-project", "--quiet", *pins, "python3", "-I", os.path.abspath(__file__),
+                  *sys.argv[1:]])
+
+
+def find_board(arg):
+    from fabspec import FabError
+    p = Path(arg)
+    if p.is_dir():
+        boards = sorted(p.glob("*.kicad_pcb"))
+        if len(boards) != 1:
+            raise FabError(f"{p}: expected one .kicad_pcb, found {len(boards)}")
+        return boards[0].resolve()
+    if p.suffix != ".kicad_pcb" or not p.is_file():
+        raise FabError(f"no board {p}")
+    return p.resolve()
+
+
+def main():
+    try:
+        opts, args = getopt.gnu_getopt(sys.argv[1:], "o:", ["outputs=", "preset="])
+    except getopt.GetoptError:
+        print(USAGE, file=sys.stderr)
+        return 2
+    if args and args[0] in ACTIONS:
+        action, args = args[0], args[1:]
+    else:
+        action = "all"
+    opt = dict(opts)
+    if len(args) != 1 or (action == "draft" and "--preset" not in opt) \
+            or (("--outputs" in opt) and action != "all") or (("--preset" in opt) and action != "draft"):
+        print(USAGE, file=sys.stderr)
+        return 2
+    reexec_under_uv()
+    sys.path.insert(0, str(TREE))
+    winhome = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "dotfiles" / "winhome"
+    if "FABSPEC_WINHOME" not in os.environ and winhome.is_file():
+        os.environ["FABSPEC_WINHOME"] = winhome.read_text(encoding="utf-8").strip()
+    from fabspec import FabError, package
+    from fabspec.runner import Cli
+
+    def report(msg):
+        print(f"fab-package: {msg}", flush=True)
+
+    try:
+        pcb = find_board(args[0])
+        if action == "draft":
+            try:
+                from fabspec import draft
+            except ImportError as e:
+                raise FabError(f"the draft action needs fabspec/draft.py, which is missing here: {e}")
+            dst = Path(opt["-o"]) if "-o" in opt else pcb.parent / "fabrication" / "fab_drawing.toml"
+            if dst.exists():
+                raise FabError(f"{dst} exists: not overwriting it (use -o PATH for another file)")
+            text = draft.draft(pcb, opt["--preset"], datetime.date.today().isoformat(), report)
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_text(text, encoding="utf-8", newline="\n")
+            report(f"wrote {dst}")
+            return 0
+        if action == "all":
+            steps = [s.strip() for s in opt["--outputs"].split(",") if s.strip()] if "--outputs" in opt \
+                else list(package.STEPS)
+        else:
+            steps = {"drawing": ["drawing", "fab_pdf"], "assembly": ["assembly"]}[action]
+        warnings = package.run(pcb, Cli(), steps, report=report)
+    except FabError as e:
+        print(f"fab-package: {e}", file=sys.stderr)
+        return 1
+    for w in warnings:
+        print(f"fab-package: warning: {w}", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

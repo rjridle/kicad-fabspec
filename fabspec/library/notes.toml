@@ -1,4 +1,4 @@
-# fabtools/library/notes.toml -- the fab-note catalogue for a rigid printed board.
+# fabspec/library/notes.toml -- the fab-note catalogue for a rigid printed board.
 #
 # Fields, order and what is printed: LIBRARY.md in the plugin folder.
 # Notes with the same `order` under the same parent are alternatives: their `when`

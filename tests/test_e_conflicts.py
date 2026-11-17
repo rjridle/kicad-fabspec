@@ -2,12 +2,12 @@
 
 Covers locks and preset switches, custom values, board-first values, conflicts, note numbers
 in drawing items and the newer board facts.  Uses the small library in tests/fixtures/e/lib.
-The tests on real boards need a folder of boards: set FABTOOLS_TEST_BOARDS to it (they are
+The tests on real boards need a folder of boards: set FABSPEC_TEST_BOARDS to it (they are
 skipped without), and they only ever read scratch copies.
 
 Usage:
   tests/run.sh -k test_e_conflicts
-  FABTOOLS_TEST_BOARDS=BOARDS_DIR tests/run.sh -k test_e_conflicts
+  FABSPEC_TEST_BOARDS=BOARDS_DIR tests/run.sh -k test_e_conflicts
 
 Outputs:
   unittest's report on stderr; exit status 0 when every test passes or skips.  Writes only
@@ -22,13 +22,13 @@ import tomllib
 import unittest
 from pathlib import Path
 
-from fabtools import FabError, drawing, spec
+from fabspec import FabError, drawing, spec
 from tests import boardfill
 
 HERE = Path(__file__).resolve().parent
 FX = HERE / "fixtures" / "e"
 LIB = FX / "lib"
-BOARDS = os.environ.get("FABTOOLS_TEST_BOARDS", "")
+BOARDS = os.environ.get("FABSPEC_TEST_BOARDS", "")
 
 
 class Base(unittest.TestCase):
@@ -473,11 +473,11 @@ class TestRound4(Base):
 
 
 class TestRealBoards(unittest.TestCase):
-    """Scratch copies of real boards (needs FABTOOLS_TEST_BOARDS)."""
+    """Scratch copies of real boards (needs FABSPEC_TEST_BOARDS)."""
 
     def setUp(self):
         if not BOARDS or not Path(BOARDS).is_dir():
-            self.skipTest("set FABTOOLS_TEST_BOARDS to a folder of boards")
+            self.skipTest("set FABSPEC_TEST_BOARDS to a folder of boards")
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.tmp = Path(self._tmp.name)

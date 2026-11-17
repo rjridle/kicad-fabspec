@@ -8,7 +8,7 @@ Usage:
   (started by KiCad, not by hand)
 
 Outputs:
-  See ui.py; errors go to a message box and fabrication/fabtools.log.
+  See ui.py; errors go to a message box and fabrication/fabspec.log.
 
 Library: started by KiCad's API plugin loader (plugin.json), not run by hand
 """

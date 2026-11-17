@@ -1,4 +1,4 @@
-"""test_e_preview.py -- tests for fabtools.preview: the SVG of a drawing sheet from unsaved settings
+"""test_e_preview.py -- tests for fabspec.preview: the SVG of a drawing sheet from unsaved settings
 
 Plots sheets of the fixture board (tests/fixtures/a) to SVG through kicad-cli: both sheets
 render, switching an element group off changes the picture, the real board and project files
@@ -22,8 +22,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from fabtools import FabError, plot, preview, spec
-from fabtools.runner import Cli, kicad_config_dir
+from fabspec import FabError, plot, preview, spec
+from fabspec.runner import Cli, kicad_config_dir
 from tests import boardfill
 
 FX = Path(__file__).resolve().parent / "fixtures" / "a"
@@ -49,7 +49,7 @@ def listing(folder):
 
 
 def scratch_folders(folder):
-    return [p.name for p in Path(folder).glob(".fabtools-*")]
+    return [p.name for p in Path(folder).glob(".fabspec-*")]
 
 
 def picture(svg):

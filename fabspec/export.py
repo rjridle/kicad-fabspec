@@ -17,7 +17,7 @@ netlist (the bare-board electrical test reference, IPC-9252) goes with the Gerbe
 [export] netlist = false.
 
 Usage:
-  from fabtools import export
+  from fabspec import export
   export.export_data(cli, pcb, cfg, report) -> warnings   export, compare, install the whole set
   export.stage_data(cli, pcb, cfg, tmp, report, gerbers=True, schematic=True) -> Staged
                                                           export into tmp without installing
@@ -139,7 +139,7 @@ def stage_data(cli, pcb, cfg, tmp, report, gerbers=True, schematic=True):
 def export_data(cli, pcb, cfg, report):
     """Export, compare and install the whole set (Gerbers, drills, schematic PDF).  -> warnings."""
     pcb = Path(pcb)
-    tmp = Path(tempfile.mkdtemp(prefix=".fabtools-", suffix=".tmp", dir=pcb.parent))
+    tmp = Path(tempfile.mkdtemp(prefix=".fabspec-", suffix=".tmp", dir=pcb.parent))
     try:
         st = stage_data(cli, pcb, cfg, tmp, report, schematic=cfg.get("schematic", True))
         st.install()

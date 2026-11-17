@@ -9,7 +9,7 @@ Steps (STEPS), each optional:
              forces fab_pdf, gerbers and schematic on
   assembly   build fabrication/<name>_ASSEMBLY.pdf (assembly.build)
 The drawing step writes the board first.  Everything else is staged in a temporary
-directory (.fabtools-XXXX.tmp) and installed only when every requested step succeeded.
+directory (.fabspec-XXXX.tmp) and installed only when every requested step succeeded.
 
 The zip holds the lines of README.txt's FILES section (indented two spaces, first token
 starting with the board name and ending in .gbr, .drl, .gbrjob, .d356 or .pdf, up to the first
@@ -19,7 +19,7 @@ PDF instead, and says so.  The name is the toml's [export] zip, default
 "{name}_fab_{date}.zip" ({date} = today, YYYY-MM-DD).
 
 Usage:
-  from fabtools import package
+  from fabspec import package
   package.run(pcb, cli, steps, on_board_written=None, report=lambda s: None) -> warnings
   package.STEPS, package.zip_name(pcb, cfg, today), package.build_zip(pcb, data, dst, report)
 
@@ -158,7 +158,7 @@ def run(pcb, cli, steps, on_board_written=None, report=lambda s: None):
         if changed and on_board_written:
             on_board_written()
 
-    tmp = Path(tempfile.mkdtemp(prefix=".fabtools-", suffix=".tmp", dir=pcb.parent))
+    tmp = Path(tempfile.mkdtemp(prefix=".fabspec-", suffix=".tmp", dir=pcb.parent))
     try:
         installs = []      # (staged file, destination)
         if "fab_pdf" in want:
@@ -188,7 +188,7 @@ def run(pcb, cli, steps, on_board_written=None, report=lambda s: None):
             try:
                 from . import assembly
             except ImportError as e:
-                raise FabError(f"the assembly step needs fabtools/assembly.py and its dependencies: {e}")
+                raise FabError(f"the assembly step needs fabspec/assembly.py and its dependencies: {e}")
             assembly.build(cli, pcb, data.get("assembly", {}), report)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

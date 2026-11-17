@@ -39,7 +39,9 @@ There is no CI (GitHub Actions is refused until about 2026-11-25). The local gat
 ## Hooks
 
 After cloning: `git config core.hooksPath .githooks`. `pre-commit` and `pre-push` block restricted
-documents (`.githooks/README.md`).
+documents (`.githooks/README.md`). `pre-push` also **refuses a direct push to `main`**: `main`
+changes only by a squash-merged pull request (merged on GitHub, then `git pull` in the live clone).
+Branches with the four prefixes, tags and branch deletions still pass.
 
 ## How a session picks up work
 

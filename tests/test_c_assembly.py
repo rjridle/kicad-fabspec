@@ -1,10 +1,10 @@
-"""test_c_assembly.py -- tests for fabtools/assembly.py: settings, notes, tables, glyphs, BOM export, build
+"""test_c_assembly.py -- tests for fabspec/assembly.py: settings, notes, tables, glyphs, BOM export, build
 
-Tests for fabtools/assembly.py (WP-C): settings, notes, tables, glyphs, BOM export, build
+Tests for fabspec/assembly.py (WP-C): settings, notes, tables, glyphs, BOM export, build
 
 Unit tests need only reportlab and pypdf; the build and BOM-export tests also need
-kicad-cli. The regression against real boards is skipped unless FABTOOLS_ASSEMBLY_BOARDS
-(a folder of board copies) and FABTOOLS_ASSEMBLY_REFS (the reference *_ASSEMBLY.pdf made
+kicad-cli. The regression against real boards is skipped unless FABSPEC_ASSEMBLY_BOARDS
+(a folder of board copies) and FABSPEC_ASSEMBLY_REFS (the reference *_ASSEMBLY.pdf made
 by the original script, same names) are set, and needs pdftoppm and pdftotext.
 
 Usage:
@@ -25,12 +25,12 @@ import tomllib
 import unittest
 from pathlib import Path
 
-from fabtools import FabError
+from fabspec import FabError
 
 try:
     import pypdf
     import reportlab
-    from fabtools import assembly
+    from fabspec import assembly
 except ImportError as e:   # pragma: no cover
     raise unittest.SkipTest(f"needs pypdf and reportlab: {e}")
 
@@ -92,7 +92,7 @@ def part(refs, value="10k", desc="RES 10K OHM 0603", pkg="R_0603_1608Metric", mp
 def build_table(rows, dnp=False):
     from reportlab.lib.pagesizes import A3
     from reportlab.platypus import SimpleDocTemplate
-    out = Path(tempfile.mkdtemp(prefix="fabtools-c-")) / "t.pdf"
+    out = Path(tempfile.mkdtemp(prefix="fabspec-c-")) / "t.pdf"
     doc = SimpleDocTemplate(str(out), pagesize=A3)
     doc.build([assembly._table(rows, dnp, doc.width, assembly._styles())])
     return out
@@ -136,7 +136,7 @@ class WithKicad(unittest.TestCase):
 
     @staticmethod
     def make_board(bom=True):
-        d = Path(tempfile.mkdtemp(prefix="fabtools-c-"))
+        d = Path(tempfile.mkdtemp(prefix="fabspec-c-"))
         board = d / "board"
         shutil.copytree(BOARD, board)
         if not bom:
@@ -145,7 +145,7 @@ class WithKicad(unittest.TestCase):
 
     @staticmethod
     def build(board, cfg=None, messages=None):
-        from fabtools import runner
+        from fabspec import runner
         return assembly.build(runner.Cli(), board / "demo.kicad_pcb", cfg or {},
                               (messages if messages is not None else []).append)
 
@@ -168,7 +168,7 @@ class WithKicad(unittest.TestCase):
         self.assertEqual(len(pypdf.PdfReader(str(self.out)).pages), 4)
         self.assertEqual((self.board / "demo.kicad_pcb").read_bytes(), self.pcb_before,
                          "the board file must not change")
-        self.assertEqual(list(self.board.glob(".fabtools-*")), [], "temporary folder left behind")
+        self.assertEqual(list(self.board.glob(".fabspec-*")), [], "temporary folder left behind")
 
     def test_page_text(self):
         flat = self.plain.replace("\n", " ")
@@ -190,11 +190,11 @@ class WithKicad(unittest.TestCase):
         self.assertIn("Workmanship target: Class 3.", self.configured)
 
     def test_export_bom_matches_the_layout_the_drawing_reads(self):
-        d = Path(tempfile.mkdtemp(prefix="fabtools-c-"))
+        d = Path(tempfile.mkdtemp(prefix="fabspec-c-"))
         self.addCleanup(shutil.rmtree, d, True)
         shutil.copy(BOARD / "demo.kicad_sch", d)
         shutil.copy(BOARD / "demo.kicad_pro", d)
-        from fabtools import runner
+        from fabspec import runner
         assembly.export_bom(runner.Cli(), d, "demo", "bom.csv")
         with open(d / "bom.csv", newline="", encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
@@ -228,23 +228,23 @@ class WithKicad(unittest.TestCase):
     def test_bad_config_is_a_fab_error_before_any_work(self):
         with self.assertRaises(FabError):
             self.build(self.board, {"paper": "A9"})
-        self.assertEqual(list(self.board.glob(".fabtools-*")), [])
+        self.assertEqual(list(self.board.glob(".fabspec-*")), [])
 
 
 def _tool(name):
     return shutil.which(name)
 
 
-@unittest.skipUnless(os.environ.get("FABTOOLS_ASSEMBLY_BOARDS") and os.environ.get("FABTOOLS_ASSEMBLY_REFS")
+@unittest.skipUnless(os.environ.get("FABSPEC_ASSEMBLY_BOARDS") and os.environ.get("FABSPEC_ASSEMBLY_REFS")
                      and CLI and _tool("pdftoppm") and _tool("pdftotext"),
-                     "set FABTOOLS_ASSEMBLY_BOARDS and FABTOOLS_ASSEMBLY_REFS (see the module docstring)")
+                     "set FABSPEC_ASSEMBLY_BOARDS and FABSPEC_ASSEMBLY_REFS (see the module docstring)")
 class Regression(unittest.TestCase):
     """New output against the original script's: pages 2-3 pixel-identical at 150 dpi,
     pages 1 and 4 the same words in the same order."""
 
     def test_boards(self):
-        from fabtools import runner
-        boards, refs = Path(os.environ["FABTOOLS_ASSEMBLY_BOARDS"]), Path(os.environ["FABTOOLS_ASSEMBLY_REFS"])
+        from fabspec import runner
+        boards, refs = Path(os.environ["FABSPEC_ASSEMBLY_BOARDS"]), Path(os.environ["FABSPEC_ASSEMBLY_REFS"])
         for ref in sorted(refs.glob("*_ASSEMBLY.pdf")):
             name = ref.name[:-len("_ASSEMBLY.pdf")]
             with self.subTest(board=name):

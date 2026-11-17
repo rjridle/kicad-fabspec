@@ -1,0 +1,39 @@
+# package-exclude.txt -- what is NOT part of the plugin
+#
+# The one list of files that stay out of both the release zip (build-pcm.py) and the copy that
+# tools/install.py puts in KiCad's plugins folder, so the two hold the same files. Both read it
+# through tools/install.py's tree_files(); a test compares the zip's file list with a scratch install's.
+#
+# One pattern per line (fnmatch: * ? [..]); blank lines and text after # are ignored.
+# - A pattern with no / is matched against every file and folder name, at any depth.
+# - A pattern with a / is matched against the path from the repo root; a folder (trailing /)
+#   takes everything under it with it.
+# This file excludes itself, so it ships in neither.
+
+# caches
+__pycache__
+*.pyc
+*.pyo
+
+# git: .git is a folder in a clone and a file in a worktree
+.git
+.gitignore
+.gitattributes
+.githooks/
+.github/
+
+# the repo's own tools, tests and documents
+bin/
+tools/
+tests/
+dist/
+CLAUDE.md
+CONTRIBUTING.md
+RELEASING.md
+package-exclude.txt
+
+# packaging
+build-pcm.py
+metadata.json
+icons/make-icons.py
+icons/icon-64.png

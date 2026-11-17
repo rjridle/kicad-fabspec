@@ -48,7 +48,7 @@ and the notes must fit.  Missing project text variables and the .kicad_pro sheet
 reported, not fixed.
 
 Usage:
-  from fabtools import draft
+  from fabspec import draft
   draft.draft(pcb, preset, today, report) -> str   the text of fabrication/fab_drawing.toml
 
 Outputs:
@@ -350,8 +350,8 @@ class Draft:
 
     # ------------------------------------------------------------ sections
     def head(self):
-        return (f"# fabrication/fab_drawing.toml for {self.name}: drafted by fabtools {__version__} on "
-                f"{self.today}\n# from preset {self.preset}. Format: FORMAT.md in the fabtools plugin.\n"
+        return (f"# fabrication/fab_drawing.toml for {self.name}: drafted by fabspec {__version__} on "
+                f"{self.today}\n# from preset {self.preset}. Format: FORMAT.md in the fabspec plugin.\n"
                 "# Finish it by hand: the TODO items (datums B and C, the position and profile frames,\n"
                 "# the hole tags), the TBD title-block fields and the TBD [spec.values] (datums,\n"
                 "# tolerances). Every number the drawing quotes is guarded by a check below, so a board\n"
@@ -820,13 +820,13 @@ class Draft:
                     text = self.render(layout)
                     data = tomllib.loads(text)
             except tomllib.TOMLDecodeError as e:
-                raise FabError(f"draft: the drafted toml does not parse ({e}); this is a fabtools bug")
+                raise FabError(f"draft: the drafted toml does not parse ({e}); this is a fabspec bug")
             try:
                 _, msg = drawing.edit_text(data, self.raw, self.pcb)
             except FabError as e:
                 if "sheet1b" in layout and "notes don't fit" in str(e):
                     continue
-                raise FabError(f"draft: the drafted toml does not run ({e}); this is a fabtools bug")
+                raise FabError(f"draft: the drafted toml does not run ({e}); this is a fabspec bug")
             m = re.search(r", (\d+) on sheet 2", msg)
             over = int(m.group(1)) if m else 0
             if best is None or (over == 0 and best[2] > 0):

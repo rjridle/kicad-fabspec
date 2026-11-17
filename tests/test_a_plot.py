@@ -1,6 +1,6 @@
-"""test_a_plot.py -- tests for fabtools.plot: helpers, a missing theme, and a real plot
+"""test_a_plot.py -- tests for fabspec.plot: helpers, a missing theme, and a real plot
 
-Tests for fabtools.plot: helpers, failure on a missing theme, and a real plot.
+Tests for fabspec.plot: helpers, failure on a missing theme, and a real plot.
 
 The real plot needs kicad-cli, KiCad's settings folder and pypdf, and skips without them.
 Pixel identity with the original script is checked by the regression script in the
@@ -20,8 +20,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from fabtools import FabError, plot
-from fabtools.runner import Cli, kicad_config_dir
+from fabspec import FabError, plot
+from fabspec.runner import Cli, kicad_config_dir
 
 FX = Path(__file__).resolve().parent / "fixtures" / "a"
 
@@ -67,7 +67,7 @@ class TestFailures(unittest.TestCase):
                 plot.plot_fab_drawing(FakeCli("Color theme 'fab-drawing' not found"), pcb, tmp / "o.pdf",
                                       config_dir=tmp / "cfg")
             self.assertIn("theme", str(cm.exception))
-            self.assertEqual([p.name for p in tmp.glob(".fabtools-*")], [])      # temp dir removed
+            self.assertEqual([p.name for p in tmp.glob(".fabspec-*")], [])      # temp dir removed
             self.assertTrue((tmp / "cfg" / "colors" / "fab-drawing.json").is_file())
 
     def test_relative_paths_and_cwd(self):
@@ -80,7 +80,7 @@ class TestFailures(unittest.TestCase):
                 plot.plot_fab_drawing(cli, pcb, tmp / "o.pdf", config_dir=tmp / "cfg")
             args, cwd = cli.calls[0]
             self.assertEqual(cwd, tmp.resolve())
-            self.assertTrue(args[args.index("--drawing-sheet") + 1].startswith(".fabtools-"))
+            self.assertTrue(args[args.index("--drawing-sheet") + 1].startswith(".fabspec-"))
             self.assertEqual(args[-1], "b.kicad_pcb")
 
     def test_no_board(self):
@@ -113,7 +113,7 @@ class TestRealPlot(unittest.TestCase):
             self.assertEqual(len(r.pages), 2)
             self.assertEqual(r.metadata.title, "FIXTURE BOARD A TEST CO ROUND, FOUR LAYER")
             self.assertEqual(pcb.read_bytes(), before)
-            self.assertEqual([p.name for p in tmp.glob(".fabtools-*")], [])
+            self.assertEqual([p.name for p in tmp.glob(".fabspec-*")], [])
 
     def test_one_sheet_plot(self):
         import pypdf

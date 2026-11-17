@@ -24,7 +24,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from fabtools import FabError
+from fabspec import FabError
 
 try:
     import pypdf  # noqa: F401  (preflight imports them)
@@ -39,7 +39,7 @@ FIX = Path(__file__).resolve().parent / "fixtures" / "c"
 
 class Scratch(unittest.TestCase):
     def setUp(self):
-        self.dir = Path(tempfile.mkdtemp(prefix="fabtools-c-ui-"))
+        self.dir = Path(tempfile.mkdtemp(prefix="fabspec-c-ui-"))
         self.addCleanup(shutil.rmtree, self.dir, True)
         self.pcb = self.dir / "demo.kicad_pcb"
         self.pcb.write_text("(kicad_pcb)\n", encoding="utf-8")
@@ -62,7 +62,7 @@ class Helpers(Scratch):
     def test_write_log_appends_with_a_timestamp(self):
         path = ui.write_log(self.pcb, ["one", "two\n"])
         ui.write_log(self.pcb, ["three"])
-        self.assertEqual(path, self.fab / "fabtools.log")
+        self.assertEqual(path, self.fab / "fabspec.log")
         text = path.read_text(encoding="utf-8")
         self.assertEqual(text.count("==="), 4)   # two headers, each with a pair of ===
         self.assertIn("one\ntwo\n", text)
@@ -81,7 +81,7 @@ class Helpers(Scratch):
         (self.fab / "gerbers").mkdir()
         (self.fab / "gerbers" / "a.gbr").write_text("x", encoding="utf-8")
         (self.fab / "demo_ASSEMBLY.pdf").write_text("x", encoding="utf-8")
-        (self.fab / "fabtools.log").write_text("x", encoding="utf-8")
+        (self.fab / "fabspec.log").write_text("x", encoding="utf-8")
         self.assertEqual(ui.changed_files(self.pcb, start),
                          ["fabrication/demo_ASSEMBLY.pdf", "fabrication/gerbers/a.gbr"])
 
@@ -194,7 +194,7 @@ class FactsFromTheOpenBoard(Scratch):
         return ui.board_facts_ipc(board, pcb or self.pcb, self.log)
 
     def test_every_key_comes_from_the_open_board(self):
-        from fabtools import spec
+        from fabspec import spec
         f = self.facts(self.board(layers=4, vias=("VT_THROUGH", "VT_MICRO", "VT_BLIND", "VT_BURIED")))
         self.assertEqual([r["name"] for r in f["stackup"]], ["F.Cu", "dielectric 1", "B.Cu", "F.Mask"])
         self.assertEqual([r["type"] for r in f["stackup"]], ["copper", "core", "copper", "Top Solder Mask"])
@@ -214,7 +214,7 @@ class FactsFromTheOpenBoard(Scratch):
         self.assertTrue(set(spec.board_facts(self.pcb)) <= set(f), "no key the file route has is missing")
 
     def test_unsaved_changes_win_over_the_file(self):
-        from fabtools import spec
+        from fabspec import spec
         saved = spec.board_facts(self.pcb)
         proto = stackup_proto(finish="HASL", controlled=False, plating=False,
                               connector=board_pb2.BoardEdgeConnectorType.BECT_BEVELED)
@@ -234,7 +234,7 @@ class FactsFromTheOpenBoard(Scratch):
         self.assertEqual(self.facts(self.board(layers=2))["ipc_type"], "2")
 
     def test_castellated_pads_and_unset_colours_come_from_the_file(self):
-        from fabtools import spec
+        from fabspec import spec
         saved = spec.board_facts(self.pcb)
         f = self.facts(self.board())                 # the layer colours are 0,0,0: no KiCad name
         for key in ("mask_colour", "legend_colour", "mask_colour_bottom", "legend_colour_bottom",
@@ -249,7 +249,7 @@ class FactsFromTheOpenBoard(Scratch):
         return self.facts(self.board(BoardStackup(proto)))
 
     def test_named_colours_come_from_the_open_board(self):
-        from fabtools import spec
+        from fabspec import spec
         saved = spec.board_facts(self.pcb)
         self.assertEqual((saved["mask_colour"], saved["legend_colour"]), ("Black", None))
         f = self.colours(BL_F_Mask=(128, 0, 0), BL_F_SilkS=(200, 200, 200), BL_B_SilkS=(20, 20, 20))
@@ -275,7 +275,7 @@ class FactsFromTheOpenBoard(Scratch):
         self.assertEqual(self.facts(self.board(BoardStackup(proto)))["mask_colour"], "Green")
 
     def test_a_colour_that_is_no_kicad_name_keeps_the_files_value(self):
-        from fabtools import spec
+        from fabspec import spec
         saved = spec.board_facts(self.pcb)
         for rgb in ((61, 150, 80), (255, 0, 0), (60, 150, 81)):      # one step off Green, pure red
             with self.subTest(rgb):
@@ -284,7 +284,7 @@ class FactsFromTheOpenBoard(Scratch):
                                  (saved["mask_colour"], saved["legend_colour"]))
 
     def test_one_failing_kipy_call_costs_only_its_own_keys(self):
-        from fabtools import spec
+        from fabspec import spec
         saved = spec.board_facts(self.pcb)
         real = BoardStackup(stackup_proto(finish="OSP"))
         class Flaky:
@@ -300,7 +300,7 @@ class FactsFromTheOpenBoard(Scratch):
         self.assertTrue(any("finish" in m and "RuntimeError" in m for m in self.log), self.log)
 
     def test_no_stackup_from_kipy_falls_back_to_the_file_for_all_of_it(self):
-        from fabtools import spec
+        from fabspec import spec
         saved = spec.board_facts(self.pcb)
         f = self.facts(self.board(stackup_error=RuntimeError("no reply"), layers=2))
         for key in ("stackup", "thickness", "copper_finish", "copper_oz", "material"):
@@ -339,8 +339,8 @@ class RunAction(Scratch):
             raise FabError("the board is off the sheet: move it 5 mm left")
         shown, opened = self.run_it("fabspec", action)
         self.assertEqual(shown, [("the board is off the sheet: move it 5 mm left", True)])
-        self.assertEqual(opened, [self.fab / "fabtools.log"])
-        log = (self.fab / "fabtools.log").read_text(encoding="utf-8")
+        self.assertEqual(opened, [self.fab / "fabspec.log"])
+        log = (self.fab / "fabspec.log").read_text(encoding="utf-8")
         self.assertIn("step one", log)
         self.assertIn("error: the board is off the sheet", log)
 
@@ -350,7 +350,7 @@ class RunAction(Scratch):
             raise KeyError("surprise")
         shown, opened = self.run_it("fabspec", action)
         self.assertIn("Unexpected error: KeyError", shown[0][0])
-        self.assertIn("Traceback", (self.fab / "fabtools.log").read_text(encoding="utf-8"))
+        self.assertIn("Traceback", (self.fab / "fabspec.log").read_text(encoding="utf-8"))
 
     def test_success_writes_the_log_once_and_shows_nothing(self):
         def action(kind, log, ctx):
@@ -358,7 +358,7 @@ class RunAction(Scratch):
             log.append("all fine")
         shown, opened = self.run_it("fabspec", action)
         self.assertEqual((shown, opened), ([], []))
-        self.assertEqual((self.fab / "fabtools.log").read_text(encoding="utf-8").count("all fine"), 1)
+        self.assertEqual((self.fab / "fabspec.log").read_text(encoding="utf-8").count("all fine"), 1)
 
     def test_the_one_action_module_calls_run_action_and_the_old_five_are_gone(self):
         root = Path(__file__).resolve().parent.parent
@@ -373,7 +373,7 @@ class FabSpecFlow(Scratch):
     def setUp(self):
         super().setUp()
         import sys
-        import fabtools
+        import fabspec
         self.calls = []                         # what the stub window was given
         self.window_does = lambda kw: None      # the stub window's behaviour
         self.board = mock.Mock()
@@ -383,8 +383,8 @@ class FabSpecFlow(Scratch):
         (self.dir / "kicad-cli").write_text("", encoding="utf-8")
         gui = SimpleNamespace(fabspec_window=self.window)
         wx = SimpleNamespace(App=SimpleNamespace(Get=lambda: object()))
-        for patcher in (mock.patch.dict(sys.modules, {"wx": wx, "fabtools.gui": gui}),
-                        mock.patch.object(fabtools, "gui", gui, create=True),
+        for patcher in (mock.patch.dict(sys.modules, {"wx": wx, "fabspec.gui": gui}),
+                        mock.patch.object(fabspec, "gui", gui, create=True),
                         mock.patch.object(ui, "_connect", lambda: (self.kicad, self.board, self.pcb)),
                         mock.patch.object(ui, "board_facts_ipc", lambda board, pcb, log: {"facts": 1}),
                         mock.patch.object(ui, "_message", lambda *a, **k: self.fail(f"message box: {a}")),
@@ -431,13 +431,13 @@ class FabSpecFlow(Scratch):
         def window(kw):
             self.text = kw["generate"](["zip", "gerbers"], reports.append)
         self.window_does = window
-        with mock.patch("fabtools.package.run", run):
+        with mock.patch("fabspec.package.run", run):
             ui.run_action("fabspec")
         self.assertEqual(order, ["save", ("run", ["drawing", "gerbers", "zip"]), "revert"])
         self.assertEqual(reports, ["Saving the board in KiCad...", "plotting"])
         self.assertIn("  - copper is thin", self.text)
         self.assertIn("fabrication/out.gbr", self.text)
-        log = (self.fab / "fabtools.log").read_text(encoding="utf-8")
+        log = (self.fab / "fabspec.log").read_text(encoding="utf-8")
         self.assertIn("plotting", log)
         self.assertIn("warning: copper is thin", log)
 
@@ -451,7 +451,7 @@ class FabSpecFlow(Scratch):
             except FabError as e:
                 seen.append(str(e))
         self.window_does = window
-        with mock.patch("fabtools.package.run", mock.Mock(side_effect=FabError("kicad-cli failed"))):
+        with mock.patch("fabspec.package.run", mock.Mock(side_effect=FabError("kicad-cli failed"))):
             ui.run_action("fabspec")
         self.assertEqual(seen, ["kicad-cli failed"])
 
@@ -465,7 +465,7 @@ class FabSpecFlow(Scratch):
                     kw["generate"](outputs, lambda line: None)
                 except FabError:
                     pass
-                seen.append((self.fab / "fabtools.log").read_text(encoding="utf-8"))   # as "Open log" would
+                seen.append((self.fab / "fabspec.log").read_text(encoding="utf-8"))   # as "Open log" would
         self.window_does = window
 
         def run(pcb, cli, steps, on_board_written=None, report=None):
@@ -473,14 +473,14 @@ class FabSpecFlow(Scratch):
             if steps[-1] == "gerbers":
                 raise FabError("kicad-cli failed on the gerbers")
             return []
-        with mock.patch("fabtools.package.run", run):
+        with mock.patch("fabspec.package.run", run):
             ui.run_action("fabspec")
         self.assertIn("step: gerbers", seen[0])
         self.assertIn("error: kicad-cli failed on the gerbers", seen[0])
         self.assertIn("action fabspec on", seen[0])
         self.assertIn("step: zip", seen[1])
         self.assertIn("Done.", seen[1])
-        final = (self.fab / "fabtools.log").read_text(encoding="utf-8")
+        final = (self.fab / "fabspec.log").read_text(encoding="utf-8")
         self.assertEqual(final.count("step: gerbers"), 1, "not written a second time at the end")
         self.assertEqual(final.count("=== "), 2, "one block per generate, none added by run_action")
 
@@ -495,7 +495,7 @@ class FabSpecFlow(Scratch):
             except FabError as e:
                 results.append(str(e))
         self.window_does = window
-        with mock.patch("fabtools.draft.draft", mock.Mock(return_value="[meta]\n")) as draft:
+        with mock.patch("fabspec.draft.draft", mock.Mock(return_value="[meta]\n")) as draft:
             ui.run_action("fabspec")
         self.assertEqual(draft.call_args.args[:2], (self.pcb, "ipc-6012-class3"))
         self.assertEqual(results[0], "[meta]\n")

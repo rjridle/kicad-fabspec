@@ -1,4 +1,4 @@
-# fabtools/library/elements.toml -- the drawing elements (the `group` of the items in a fab_drawing.toml)
+# fabspec/library/elements.toml -- the drawing elements (the `group` of the items in a fab_drawing.toml)
 # as a tree: a child can only be drawn while its parent is on.  `help` is the hover text.
 # The Drawing elements page lists them in this file's order; see LIBRARY.md in the plugin folder.
 #

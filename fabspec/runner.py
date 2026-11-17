@@ -3,7 +3,7 @@
 Library code here never prints: output comes back as strings, problems as FabError.
 
 Usage:
-  from fabtools.runner import Cli, kicad_config_dir, replace_file
+  from fabspec.runner import Cli, kicad_config_dir, replace_file
   Cli(exe=None, timeout=900).run(args, cwd) -> stdout + stderr text
   kicad_config_dir(version=None)  KiCad's settings folder for `version` ("10.0"), else the newest
   replace_file(tmp, dst)          move `tmp` over `dst` (atomic where the OS allows)
@@ -66,9 +66,9 @@ def _is_wsl():
 
 
 def _wsl_appdata():
-    """Windows %APPDATA% as a WSL path.  FABTOOLS_WINHOME (the Windows home as a WSL path)
+    """Windows %APPDATA% as a WSL path.  FABSPEC_WINHOME (the Windows home as a WSL path)
     skips asking cmd.exe."""
-    home = os.environ.get("FABTOOLS_WINHOME", "").strip()
+    home = os.environ.get("FABSPEC_WINHOME", "").strip()
     if home:
         return Path(home) / "AppData" / "Roaming"
     try:
@@ -78,7 +78,7 @@ def _wsl_appdata():
     except (OSError, subprocess.TimeoutExpired):
         path = ""
     if not path:
-        raise FabError("can't find the Windows %APPDATA% folder from WSL: set FABTOOLS_WINHOME to the Windows home")
+        raise FabError("can't find the Windows %APPDATA% folder from WSL: set FABSPEC_WINHOME to the Windows home")
     return Path(path)
 
 

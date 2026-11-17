@@ -4,12 +4,13 @@
 Packs this folder into dist/<identifier>-<version>.zip, which KiCad installs with
 Plugin and Content Manager -> "Install from File...". The identifier and version
 come from metadata.json, whose version must also be the one in
-fabtools/__init__.py and plugin.json's identifier must match.
+fabspec/__init__.py and plugin.json's identifier must match.
 
 The zip holds:
   metadata.json        a copy of this folder's, with "install_size" added
-  plugins/             this folder, minus tests/, dist/, caches, metadata.json (the
-                       root one above), build-pcm.py and icons/make-icons.py
+  plugins/             this folder, minus what package-exclude.txt lists (tests, tools,
+                       caches, git files, repo documents, metadata.json (the root one
+                       above), build-pcm.py and the icon tools)
   resources/icon.png   icons/icon-64.png
 
 Entries have fixed timestamps and a sorted order, so the same tree gives the same
@@ -26,6 +27,7 @@ Outputs:
   on a version or identifier mismatch or a missing file.
 """
 import hashlib
+import importlib.util
 import json
 import re
 import sys
@@ -33,22 +35,16 @@ import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SKIP_DIRS = {"tests", "dist", "__pycache__", ".git", ".githooks", ".github"}
-SKIP_FILES = {"build-pcm.py", "metadata.json", "icons/make-icons.py", "icons/icon-64.png",
-              ".git", ".gitignore", ".gitattributes", "CLAUDE.md", "CONTRIBUTING.md", "RELEASING.md"}   # S4 replaces both lists with package-exclude.txt
 STAMP = (2026, 1, 1, 0, 0, 0)
 
 
 def plugin_files(root=HERE):
-    """Sorted relative paths (with /) of what goes under plugins/."""
-    found = []
-    for path in root.rglob("*"):
-        rel = path.relative_to(root)
-        if path.is_dir() or SKIP_DIRS & set(rel.parts[:-1]) or rel.as_posix() in SKIP_FILES \
-                or path.suffix in (".pyc", ".pyo"):
-            continue
-        found.append(rel.as_posix())
-    return sorted(found)
+    """Sorted relative paths (with /) of what goes under plugins/: what package-exclude.txt does
+    not leave out. The matching is tools/install.py's tree_files(), which installs the same files."""
+    spec = importlib.util.spec_from_file_location("fabspec_install", root / "tools" / "install.py")
+    install = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(install)
+    return install.tree_files(root)
 
 
 def check_versions(root=HERE):
@@ -58,10 +54,10 @@ def check_versions(root=HERE):
     if meta["identifier"] != ident:
         raise SystemExit(f"build-pcm: metadata.json identifier {meta['identifier']!r} != plugin.json {ident!r}")
     version = meta["versions"][0]["version"]
-    init = (root / "fabtools" / "__init__.py").read_text(encoding="utf-8")
+    init = (root / "fabspec" / "__init__.py").read_text(encoding="utf-8")
     m = re.search(r'__version__\s*=\s*["\']([^"\']+)["\']', init)
     if not m or m.group(1) != version:
-        raise SystemExit(f"build-pcm: metadata.json version {version} != fabtools/__init__.py "
+        raise SystemExit(f"build-pcm: metadata.json version {version} != fabspec/__init__.py "
                          f"{m.group(1) if m else '(no __version__)'}")
     if not (root / "icons" / "icon-64.png").is_file():
         raise SystemExit("build-pcm: icons/icon-64.png is missing (python3 icons/make-icons.py makes it)")

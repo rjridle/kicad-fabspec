@@ -14,15 +14,15 @@ Re-running it is safe: the output depends only on DATA and the board, and the uu
 are uuid5 of a fixed namespace and the item's sequence number.
 
 Usage:
-  from fabtools import drawing
+  from fabspec import drawing
   text, message = drawing.edit_text(DATA, PCB_TEXT, PCB_PATH)   # DATA = parsed toml; new board text
 
 Outputs:
   None by itself: edit_text returns the new board text and a message (warnings, such as a
   literal note number); the caller writes the file.  User-facing errors are raised as FabError.
 
-Library: imported by kicad/fabtools-plugin/fabtools/package.py, draft.py and the command-line
-shims in kicad/bin/
+Library: imported by fabspec/package.py, draft.py and the command-line
+shims in bin/
 """
 import math
 import re

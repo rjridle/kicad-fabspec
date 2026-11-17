@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# run.sh -- run the fabtools unit tests
+# run.sh -- run the fabspec unit tests
 #
-# Runs every tests/test_*.py of the fabtools plugin tree with unittest, from the tree
+# Runs every tests/test_*.py of the fabspec plugin tree with unittest, from the tree
 # root, with PYTHONPATH set to it. Tests that need pypdf, reportlab, wx or kicad-cli
 # skip themselves, saying why, when they are missing.
 #

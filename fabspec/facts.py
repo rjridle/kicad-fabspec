@@ -28,7 +28,7 @@ draft.py.  The names:
   edge_lines         Edge.Cuts gr_lines: [Obj(a, b)], file order.
 
 Usage:
-  from fabtools import facts
+  from fabspec import facts
   facts.extra(board) -> dict      the names drawing.py adds to the expression namespace
   facts.read(root) -> dict        the same names from a parsed board (drawing.parse), for draft.py
 

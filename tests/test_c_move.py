@@ -1,6 +1,6 @@
 """test_c_move.py -- a drafted drawing follows a board that is moved
 
-For each board test_b_draft drafts (rect, round, arcs) and, when FABTOOLS_TEST_BOARDS is set,
+For each board test_b_draft drafts (rect, round, arcs) and, when FABSPEC_TEST_BOARDS is set,
 each Trailblazer board (copied to a scratch folder with its fab_drawing.toml removed): draft
 it, uncomment the TODO items (so their formulas are tested too), draw it (board A), move the
 board with tests/boardmove.py and draw the same toml again (board B).  Every drawing item must
@@ -12,7 +12,7 @@ notes column.
 
 Usage:
   python3 -m unittest tests.test_c_move       (from the plugin tree root, PYTHONPATH=.)
-  FABTOOLS_TEST_BOARDS=DIR tests/run.sh       (DIR holds the Trailblazer board folders)
+  FABSPEC_TEST_BOARDS=DIR tests/run.sh       (DIR holds the Trailblazer board folders)
 
 Outputs:
   unittest's report; scratch copies only in temporary directories, removed afterwards.
@@ -28,11 +28,11 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from fabtools import FabError, draft, drawing, facts
+from fabspec import FabError, draft, drawing, facts
 from tests import boardfill, boardmove
 
 FX = Path(__file__).resolve().parent / "fixtures" / "b"
-BOARDS = os.environ.get("FABTOOLS_TEST_BOARDS", "")
+BOARDS = os.environ.get("FABSPEC_TEST_BOARDS", "")
 PRESET = "nasa-gsfc-class3a-space"
 FIXTURES = ("rect", "round", "arcs")
 DELTAS = [(2.54, 5.08), (-5.08, 0.0), (-2.54, -5.08), (5.08, 0.0)]       # tried in this order
@@ -250,7 +250,7 @@ class Follows(Scratch):
     def test_trailblazer_boards(self):
         boards = trailblazer()
         if not boards:
-            self.skipTest("set FABTOOLS_TEST_BOARDS to a folder of boards")
+            self.skipTest("set FABSPEC_TEST_BOARDS to a folder of boards")
         for p in boards:
             with self.subTest(p.name):
                 self.check(self.folder(p, p.name))

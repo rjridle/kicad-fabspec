@@ -14,7 +14,7 @@ Plots on the B-size GSFC 500-PG-8700.2.5G sheets in templates/:
   name or meta.name.  An unknown --theme plots the PCB Editor's colors, saying so only on
   stdout ("Color theme ... not found"), so this fails on that line.
 - kicad-cli plots one page per call, so ${#} and ${##} are replaced in per-sheet copies of
-  the sheets.  Those go in a temporary directory (.fabtools-XXXX.tmp) inside the board
+  the sheets.  Those go in a temporary directory (.fabspec-XXXX.tmp) inside the board
   directory, because --drawing-sheet must be a relative path: through a Windows kicad-cli
   reached from WSL an absolute one silently plots the board's own embedded sheet instead.
 - The PDF Title is the title block's TITLE, COMPANY and COMMENT1 lines.
@@ -23,7 +23,7 @@ Plots on the B-size GSFC 500-PG-8700.2.5G sheets in templates/:
   the KiCad GUI would then show a different sheet from the plot.
 
 Usage:
-  from fabtools import plot
+  from fabspec import plot
   plot.plot_fab_drawing(cli, pcb, out, layers1=..., layers2=..., config_dir=None, report=...)
                                   -> warnings
   plot.pdf_title(lines)
@@ -35,7 +35,7 @@ Usage:
 
 Outputs:
   The PDF `out`. Copies the color theme into KiCad's settings folder (colors/) each run.
-  The temporary directory .fabtools-XXXX.tmp in the board directory is removed afterwards.
+  The temporary directory .fabspec-XXXX.tmp in the board directory is removed afterwards.
   Returns warnings (a list of str); progress goes to report(str), one "plotted sheet N" line
   per sheet and no "wrote" line (`out` is often a scratch path; the caller, package.py, reports
   where the PDF was installed); FabError when the board is missing or the theme is not found.
@@ -183,7 +183,7 @@ def plot_fab_drawing(cli, pcb, out, layers1=LAYERS1, layers2=LAYERS2, config_dir
     sheets = count_sheets(text)
     lines = text.replace("\r\n", "\n").split("\n")
 
-    tmp = Path(tempfile.mkdtemp(prefix=".fabtools-", suffix=".tmp", dir=pcb.parent))
+    tmp = Path(tempfile.mkdtemp(prefix=".fabspec-", suffix=".tmp", dir=pcb.parent))
     try:
         def plot(sheet, layers, name, mirror=False):
             out = plot_sheet(cli, "pdf", tmp, name, layers, mirror, pcb, cfg)

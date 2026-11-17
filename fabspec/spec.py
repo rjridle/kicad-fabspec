@@ -1,10 +1,10 @@
 """spec.py -- the fab spec: standards and parameters that generate the drawing notes
 
-Headless (no wx).  The library (fabtools/library/options.toml, notes.toml, presets/*.toml,
+Headless (no wx).  The library (fabspec/library/options.toml, notes.toml, presets/*.toml,
 plus project presets in fab_presets/ directories) describes options, a note catalogue and
 presets.  A drawing toml's `[spec]` table records the user's choices; `resolve()` turns
 library + choices + board facts into a `Spec`, `render_notes()` turns that into the
-`LABEL|TEXT` lines that fabtools.drawing reads as `[notes].text`, and `write_spec()` saves
+`LABEL|TEXT` lines that fabspec.drawing reads as `[notes].text`, and `write_spec()` saves
 the choices back into the toml without touching any other byte of the file.
 
 Value order (first hit wins): an option with `from_board` is owned by Board Setup: it takes the board
@@ -26,7 +26,7 @@ A drawing element can be paired with notes (elements.toml `notes`): the two are 
 Headless: standard library only, no wx.
 
 Usage:
-  from fabtools import spec
+  from fabspec import spec
   lib = spec.load_library(BOARD_DIR)                    # built-in library plus fab_presets/ of the board
   facts = spec.board_facts(PCB)                         # what the board file states
   table = spec.read_spec_table(TOML)                    # -> (data, [spec] table or None)
@@ -42,8 +42,8 @@ Outputs:
   None from the functions except write_spec, which rewrites only the [spec] tables of the toml
   it is given.  User-facing errors are raised as FabError; nothing is printed.
 
-Library: imported by fabtools/drawing.py (lazily, when the toml has a [spec] table), by
-kicad/fabtools-plugin/fabtools/package.py and by kicad/fabtools-plugin/fabtools/gui.py
+Library: imported by fabspec/drawing.py (lazily, when the toml has a [spec] table), by
+fabspec/package.py and by fabspec/gui.py
 """
 import ast
 import dataclasses
@@ -1910,7 +1910,7 @@ _COLOUR_LAYERS = {"F.Mask": "mask_colour", "B.Mask": "mask_colour_bottom",
 
 
 def board_facts(pcb):
-    """-> dict of facts read from the board file (nothing is imported from fabtools.drawing):
+    """-> dict of facts read from the board file (nothing is imported from fabspec.drawing):
     `copper_layers` (int), `thickness` (mm), `thickness_in`, `copper_thickness` {layer: mm},
     `copper_oz` (outer layers), `copper_oz_inner`, `copper_finish` (str or None), `material`
     (first dielectric's, or None), `stackup` (list of {name, type, thickness, material,

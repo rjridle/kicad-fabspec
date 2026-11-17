@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""fab-drawing-plot -- plot a board's fabrication drawing to one PDF on the B-size GSFC sheets
+
+Command-line shim over fabspec.plot; the details of the plot
+(sheets, layers, mirroring, theme, title) are in that module's docstring. Plots the
+drawing written by fab-drawing-edit.py: sheet 1 with LAYERS from -1 (default
+F.Cu,F.SilkS,Dwgs.User,Cmts.User,Edge.Cuts), and, if the board has Eco1.User items,
+sheet 2 with LAYERS from -2 (default B.Cu,B.SilkS,Edge.Cuts,Eco1.User), mirrored unless
+the drawing was written with sheet2_view = "primary". Copies the colour theme into the
+newest KiCad's colors folder each run. If BOARD's .kicad_pro points at a project copy of
+a sheet that differs from the template, a warning says so.
+
+Needs kicad-cli (10) on PATH (on WSL, a wrapper that runs the Windows kicad-cli.exe), Python 3.11+ and
+pypdf. When pypdf can't be imported it re-runs itself under `uv run --with` the pypdf
+pin from requirements.txt. On WSL the Windows KiCad settings
+folder comes from ~/.cache/dotfiles/winhome (written by install.sh).
+
+Usage:
+  fab-drawing-plot [-1 LAYERS] [-2 LAYERS] BOARD.kicad_pcb OUT.pdf
+  fab-drawing-plot -h | --help
+
+Outputs:
+  OUT.pdf (one page per sheet, PDF title from the title block), replaced only on
+  success; kicad-cli may create BOARD.kicad_prl. Prints "fab-drawing-plot: wrote OUT
+  (N sheets)" on stdout and "fab-drawing-plot: warning: ..." on stderr. On an error it
+  prints "fab-drawing-plot: MESSAGE" on stderr and exits 1; bad usage exits 2.
+"""
+import getopt
+import os
+import shutil
+import sys
+from pathlib import Path
+
+if sys.argv[1:2] in (["-h"], ["--help"]):
+    print(__doc__)
+    sys.exit(0)
+
+TREE = Path(__file__).resolve().parent.parent
+NEEDS = ("pypdf",)
+
+
+def reexec_under_uv():
+    """Re-run this script under uv with the pins, if a needed module is missing."""
+    for mod in NEEDS:
+        try:
+            __import__(mod)
+        except ImportError:
+            break
+    else:
+        return
+    uv = shutil.which("uv")
+    if not uv or os.environ.get("FABSPEC_UV"):
+        sys.exit(f"{Path(sys.argv[0]).name}: needs the Python module {mod}"
+                 + ("" if uv else " (install it, or install uv to fetch it)"))
+    pins = []
+    for ln in (TREE / "requirements.txt").read_text(encoding="utf-8").splitlines():
+        ln = ln.split("#")[0].strip()
+        if ln.split("==")[0].strip().lower() in NEEDS + ("reportlab",):
+            pins += ["--with", ln]
+    os.environ["FABSPEC_UV"] = "1"
+    os.execv(uv, [uv, "run", "--no-project", "--quiet", *pins, "python3", "-I", os.path.abspath(__file__),
+                  *sys.argv[1:]])
+
+
+def main():
+    usage = "usage: fab-drawing-plot [-1 LAYERS] [-2 LAYERS] BOARD.kicad_pcb OUT.pdf"
+    try:
+        opts, args = getopt.getopt(sys.argv[1:], "1:2:")
+    except getopt.GetoptError:
+        print(usage, file=sys.stderr)
+        return 2
+    if len(args) != 2:
+        print(usage, file=sys.stderr)
+        return 2
+    layers = dict(opts)
+    reexec_under_uv()
+    sys.path.insert(0, str(TREE))
+    winhome = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "dotfiles" / "winhome"
+    if "FABSPEC_WINHOME" not in os.environ and winhome.is_file():
+        os.environ["FABSPEC_WINHOME"] = winhome.read_text(encoding="utf-8").strip()
+    from fabspec import FabError
+    from fabspec.plot import plot_fab_drawing
+    from fabspec.runner import Cli
+    kw = {}
+    if "-1" in layers:
+        kw["layers1"] = layers["-1"]
+    if "-2" in layers:
+        kw["layers2"] = layers["-2"]
+    try:
+        warnings = plot_fab_drawing(Cli(), Path(args[0]), Path(args[1]), **kw,
+                                    report=lambda s: print(f"fab-drawing-plot: {s}") if s.startswith("wrote") else None)
+    except FabError as e:
+        print(f"fab-drawing-plot: {e}", file=sys.stderr)
+        return 1
+    for w in warnings:
+        print(f"fab-drawing-plot: warning: {w}", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

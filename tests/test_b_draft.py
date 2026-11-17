@@ -1,6 +1,6 @@
-"""test_b_draft.py -- tests for fabtools.facts and fabtools.draft: facts, the placement gate, clean drafts
+"""test_b_draft.py -- tests for fabspec.facts and fabspec.draft: facts, the placement gate, clean drafts
 
-Tests for fabtools.facts and fabtools.draft: board facts, the placement gate, and drafts that
+Tests for fabspec.facts and fabspec.draft: board facts, the placement gate, and drafts that
 
 run clean through drawing.edit_text.
 
@@ -25,8 +25,8 @@ import types
 import unittest
 from pathlib import Path
 
-from fabtools import FabError
-from fabtools import draft, drawing, facts
+from fabspec import FabError
+from fabspec import draft, drawing, facts
 from tests import boardfill
 
 TREE = Path(__file__).resolve().parent.parent
@@ -118,7 +118,7 @@ class Drafts(unittest.TestCase):
                 self.assertEqual(data["title_block"]["comment3"], TODAY)
 
     def test_spec_resolves_strictly_with_the_unsupported_notes_off(self):
-        from fabtools import spec
+        from fabspec import spec
         for name in GOOD:
             with self.subTest(name):
                 text, lines = make(name)
