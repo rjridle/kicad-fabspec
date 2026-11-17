@@ -8,8 +8,10 @@ Flow (docs: README.md "The FabSpec window"):
      Path(board.get_project().path) / board.name.
   2. Pre-flight, before anything is touched: fabrication/fab_drawing.toml, if there is one,
      parses; pypdf and reportlab import; KiCad reports a kicad-cli binary.
-  3. gui.fabspec_window(parent, pcb, toml, facts=..., cli_exe=..., generate=..., create_draft=...)
-     is the only dialog. It edits the spec, chooses the outputs and, on its Generate button,
+  3. gui.fabspec_window(parent, pcb, toml, facts=..., cli_exe=..., generate=..., create_draft=...,
+     read_facts=...) is the only dialog (read_facts re-reads the open board's facts when the window is
+     activated again and before Refresh preview and Generate, so Board Setup changes made while it is
+     open are seen). It edits the spec, chooses the outputs and, on its Generate button,
      calls generate(outputs, report) in a worker thread: generate saves the board in KiCad
      (kicad-cli reads the file on disk), runs fabtools.package.run, asks KiCad to reload the
      board when the drawing step changed the file (board.revert), and returns the summary text
@@ -404,7 +406,8 @@ def _action(kind, log, ctx):
             del log[:]                  # written: run_action must not write them again
 
     create_draft = None if toml.exists() else (lambda preset: _create_draft(pcb, toml, preset, log))
-    gui.fabspec_window(None, pcb, toml, facts=facts, cli_exe=exe, generate=generate, create_draft=create_draft)
+    gui.fabspec_window(None, pcb, toml, facts=facts, cli_exe=exe, generate=generate, create_draft=create_draft,
+                       read_facts=lambda: board_facts_ipc(board, pcb, log))
 
 
 def run_action(kind):

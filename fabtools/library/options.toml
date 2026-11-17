@@ -7,7 +7,10 @@
 # `requires` (on a choice) names the option values it is only valid with (a list means one
 # of them); an unmet one is a conflict.  `suggest` lists the usual values of a number or text
 # option; `custom = false` refuses a typed value; `from_board` names the board fact that
-# fills the option, and a choice's `board` list holds KiCad 10's names for it.
+# fills the option (Board Setup is then its only source: locked in the window, and Generate and
+# Refresh preview refuse while the board leaves it unset), `board_when` is a condition on the
+# other options saying when the board must state it, and a choice's `board` list holds KiCad 10's
+# names for it.
 # Cites give standard and section only; no standard text is copied here.
 
 # ============================================================== standards
@@ -113,7 +116,7 @@ type = "choice"
 default = "3"
 from_board = "ipc_type"
 custom = false
-help = "The IPC-6012 printed-board type: 1 single-sided, 2 double-sided, 3 multilayer without blind or buried vias, 4 multilayer with blind and/or buried vias (microvias count), 5 and 6 the same on a metal core. Filled from the board: its copper layer count and via types. KiCad's stackup cannot show a metal core, so the board never gives type 5 or 6."
+help = "The IPC-6012 printed-board type: 1 single-sided, 2 double-sided, 3 multilayer without blind or buried vias, 4 multilayer with blind and/or buried vias (microvias count), 5 and 6 the same on a metal core. Worked out from the board (its copper layer count and via types), so locked here; Board Setup has no field for it. KiCad's stackup cannot show a metal core, so the board never gives type 5 or 6."
 cite = "IPC-6012F 1.3.2 (printed board type); IPC-2222"
   [[option.choice]]
   value = "1"
@@ -277,7 +280,7 @@ tab = "materials"
 type = "choice"
 default = "fr4"
 from_board = "material"
-help = "The board's dielectric: FR-4 (woven glass with epoxy resin) or polyimide (woven glass with polyimide resin, for higher temperatures). Filled from the board's stackup: the material of its first dielectric layer. Another KiCad material (FR408-HR, Kapton, PTFE, ...) arrives as Custom; then choose the slash sheet, or None, by hand."
+help = "The board's dielectric: FR-4 (woven glass with epoxy resin) or polyimide (woven glass with polyimide resin, for higher temperatures). Set in Board Setup only (the material of its first dielectric layer); locked here. Another KiCad material (FR408-HR, Kapton, PTFE, ...) arrives as Custom; then choose the slash sheet, or None, by hand."
 cite = "IPC-6012F 3.2.1 (laminates and bonding material per IPC-4101)"
   [[option.choice]]
   value = "fr4"
@@ -424,7 +427,7 @@ type = "number"
 default = 0.062
 unit = "in"
 from_board = "thickness_in"
-help = "The finished board thickness. Filled from the board's stackup, in inches. Typed by hand, it is in the unit chosen below."
+help = "The finished board thickness. Set in Board Setup only (FabSpec shows it, in the unit chosen below)."
 suggest = [
   { value = 0.062, label = "0.062 in (1.57 mm), the most common" },
   { value = 0.031, label = "0.031 in (0.79 mm)" },
@@ -515,7 +518,7 @@ tab = "materials"
 type = "number"
 default = 4
 from_board = "copper_layers"
-help = "The number of copper layers. Filled from the board."
+help = "The number of copper layers. Set in Board Setup only; locked here."
 suggest = [
   { value = 1, label = "1 (single-sided)" },
   { value = 2, label = "2 (double-sided)" },
@@ -535,7 +538,7 @@ type = "number"
 default = 1
 unit = "oz"
 from_board = "copper_oz"
-help = "The copper weight of the outer layers, in ounces per square foot (1 oz is about 35 µm thick). Filled from the board's stackup."
+help = "The copper weight of the outer layers, in ounces per square foot (1 oz is about 35 µm thick). Set in Board Setup only; locked here."
 suggest = [
   { value = 0.5, label = "1/2 oz (about 17 µm)", cite = "IPC-4562 (copper foil weights)" },
   { value = 1, label = "1 oz (about 35 µm), the usual", cite = "IPC-4562 (copper foil weights)" },
@@ -552,7 +555,8 @@ type = "number"
 default = 1
 unit = "oz"
 from_board = "copper_oz_inner"
-help = "The copper weight of the inner layers, in ounces per square foot. Filled from the board's stackup. Printed only on boards with more than two layers."
+board_when = "layers > 2"
+help = "The copper weight of the inner layers, in ounces per square foot. Set in Board Setup only; locked here. Printed only on boards with more than two layers."
 suggest = [
   { value = 0.5, label = "1/2 oz (about 17 µm)", cite = "IPC-4562 (copper foil weights)" },
   { value = 1, label = "1 oz (about 35 µm), the usual", cite = "IPC-4562 (copper foil weights)" },
@@ -568,7 +572,7 @@ tab = "materials"
 type = "choice"
 default = "enig"
 from_board = "copper_finish"
-help = "The finish on all exposed copper: tin-lead (electroplated and fused), HASL (hot-air solder leveling), ENIG (electroless nickel immersion gold), ENEPIG (electroless nickel electroless palladium immersion gold), immersion silver or tin, OSP (organic solderability preservative) or hard gold. Filled from the board's Board Finish setting. GSFC-STD-8001 asks for inspection and acceptance criteria in the procurement documents for any finish other than ENIG or ENEPIG."
+help = "The finish on all exposed copper: tin-lead (electroplated and fused), HASL (hot-air solder leveling), ENIG (electroless nickel immersion gold), ENEPIG (electroless nickel electroless palladium immersion gold), immersion silver or tin, OSP (organic solderability preservative) or hard gold. Set in Board Setup only (Board Finish > Copper finish); locked here. GSFC-STD-8001 asks for inspection and acceptance criteria in the procurement documents for any finish other than ENIG or ENEPIG."
 cite = "IPC-6012F 3.2.7 and Table 3-3; GSFC-STD-8001 6.2.6"
   [[option.choice]]
   value = "snpb"
@@ -728,7 +732,7 @@ tab = "materials"
 type = "choice"
 default = "green"
 from_board = "mask_colour"
-help = "The solder mask color, printed in the board summary note. Filled from the board's stackup (the color of F.Mask) when it is set."
+help = "The solder mask color, printed in the board summary note. Set in Board Setup only (the color of F.Mask); locked here."
 cite = "IPC-SM-840E (color is a procurement choice)"
   [[option.choice]]
   value = "green"
@@ -799,7 +803,7 @@ tab = "materials"
 type = "choice"
 default = "white"
 from_board = "legend_colour"
-help = "The legend (silkscreen) ink color. Filled from the board's stackup (the color of F.Silkscreen) when it is set. No legend switches the legend note off."
+help = "The legend (silkscreen) ink color. Set in Board Setup only (the color of F.Silkscreen); locked here. No legend switches the legend note off."
 cite = "IPC-6012F 3.2.10 (marking inks); GSFC-STD-8001 6.3.4.1 (white non-conductive epoxy ink)"
   [[option.choice]]
   value = "green"
@@ -1281,7 +1285,7 @@ tab = "other"
 type = "bool"
 default = false
 from_board = "impedance_controlled"
-help = "Adds the controlled-impedance note. Filled from the board's stackup (Impedance controlled)."
+help = "Adds the controlled-impedance note. Set in Board Setup only (Impedance controlled); locked here."
 cite = "IPC-6012F 3.10.5 (impedance testing); GSFC-STD-8001 6.3.4.7"
 
 [[option]]

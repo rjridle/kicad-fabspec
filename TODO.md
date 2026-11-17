@@ -59,7 +59,17 @@ Planned work, not started. Each item says why it is needed and where it lands.
 13. **A native crash in KiCad's wx** at a screenshot taken on a page's first show, in one smoke
     run only; not root-caused (the screenshot was dropped). Seen again once in round 8
     (2026-11-12): a dark-theme `gui_smoke --real` run died with exit 116 and an empty log; the
-    rerun passed.
+    rerun passed. In the GD&T round (2026-11-12, night), 3 of 5 `--real` runs died with a Windows
+    access violation in `pump` (`gui_smoke.py` `run_window`, right after the Outputs page is
+    selected), before that round's own scenario; not yet compared with the code before it.
+    Also: when the preview is refused (Board Setup unset), `preview_checks` stops with a
+    `TypeError` formatting a missing time instead of reporting the FAIL.
+16. **The manifest schema tests rarely run.** `test_c_package` looks for KiCad's
+    `api.v1.schema.json` and `pcm.v2.schema.json` in two fixed folders only: KiCad on a D: drive
+    mounted in Linux, and `C:/Program Files/...`, a path only Windows Python can read. From Linux
+    with KiCad on C:, neither matches, so both tests skip; a D: drive that is mounted but
+    unreadable (a failing USB disk) raises `OSError` instead. **Fix:** find the newest KiCad under every
+    drive's `Program Files`, as the install does, and treat an `OSError` as "not found".
 
 ## At the split into its own repo
 

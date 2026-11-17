@@ -1,6 +1,13 @@
 # fabtools/library/elements.toml -- the drawing elements (the `group` of the items in a fab_drawing.toml)
 # as a tree: a child can only be drawn while its parent is on.  `help` is the hover text.
 # The Drawing elements page lists them in this file's order; see LIBRARY.md in the plugin folder.
+#
+# `notes = [note ids]` (optional) pairs an element with the notes that belong to it: the element
+# and those notes are on together or off together.  Switching either one in the window switches
+# the other (a child element goes with its parent, and a note's parent notes come back with it);
+# a drawing file that has a pair out of step is not rewritten when it is opened, the window warns
+# naming both, and the next change of either one saves them in step.  A listed note whose `when`
+# is false is not part of the pair at that moment.  A note belongs to at most one element.
 
 [[element]]
 id = "outline_dims"
@@ -15,17 +22,20 @@ help = "The caption under each board view, such as PRIMARY SIDE (LAYER 1) and SC
 [[element]]
 id = "datums"
 label = "Datum feature symbols"
+notes = ["datum_frame"]
 help = "The datum A, B and C symbols that the position and profile tolerances refer to."
 
 [[element]]
 id = "fcf"
 label = "Feature control frames (GD&T)"
 parent = "datums"
+notes = ["datum_basic", "datum_basic_pos"]
 help = "The position and profile tolerance frames, and the hole-size callouts that go with them. Each frame refers to datums A, B and C."
 
 [[element]]
 id = "drill_table"
 label = "Drill table"
+notes = ["datum_holes_table", "datum_holes_note"]
 help = "The table of hole sizes: tag, finished size, tolerance, plating and quantity."
 
 [[element]]
@@ -42,6 +52,7 @@ help = "Cross-section of the layer build (copper, dielectric, mask, finish and t
 [[element]]
 id = "ddt"
 label = "Design data table"
+notes = ["data"]
 help = "The table of the data files the board is made from (Gerber, drill, schematic)."
 
 [[element]]

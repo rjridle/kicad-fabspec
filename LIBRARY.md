@@ -79,7 +79,8 @@ One `[[option]]` block per field:
 | `unit` | For a number: `in`, `mm`, `oz` or `%`. |
 | `help` | The hover text. |
 | `cite` | The standard and clause. Never printed. |
-| `from_board` | A board fact that fills the field (it is then greyed out and follows the board). |
+| `from_board` | A board fact that fills the field. Board Setup is then the field's only source: the field is locked, with no Override, and follows the board. A fact Board Setup leaves unset shows "Not set in Board Setup", stays locked, and refuses Generate, Refresh preview and `fab-package` until it is set. A `[spec.values]` entry for such a field is ignored, with a warning. |
+| `board_when` | An expression like `layers > 2`, over other fields. The field applies, and so must be set in Board Setup, only while it is true (the inner copper weight is only needed with more than two layers). |
 | `custom = false` | The dropdown offers no Custom…. Used where the value drives logic that typed text can't. |
 | `suggest` | For number and text fields: `[ { value = ..., label = "...", cite = "..." }, ... ]`, the dropdown's entries. |
 
@@ -133,6 +134,12 @@ else is refused when the library loads.
 One `[[element]]` block per element: `id` (the `group` name the drawing items carry), `label`,
 `help` (the hover text) and an optional `parent`. A child can be on only while its parent is on.
 A `group` that a board's toml uses but this file doesn't define is shown under its own name.
+
+| Field | Meaning |
+|---|---|
+| `notes` | Optional list of note ids that belong to this element. The element and those notes are on together or off together: switching either in the window switches the other. A drawing file with a pair out of step is not rewritten on load; the window warns, naming both, and saves them in step after the next change. A listed note whose `when` is false is not part of the pair at that moment. A note belongs to at most one element. |
+
+An element is shown on only while its items are drawn. One with no items in the drawing file shows off and cannot be ticked, unless the file still has the draft's commented-out sample items for it (under the `TODO (sheet 1)` header): ticking the element, or a note paired with it, then uncomments them in the file when it is saved (see `README.md`).
 
 ## `presets/*.toml`
 

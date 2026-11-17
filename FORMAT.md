@@ -50,8 +50,11 @@ drafting. Tables:
                 general note, "1.1." etc. a sub-note, "a." a list item.
                 sheet1 = {heading, heading_at, at, width, bottom}: the column
                 on sheet 1; notes that don't fit above `bottom` continue, from
-                the next general note, in sheet2 = {heading, heading_at, at,
-                width} (sheet 1 then ends "(NOTES CONTINUED ON SHEET 2)").
+                the next general note, in sheet2 = {heading, heading_at, at}
+                (sheet 1 then ends "(NOTES CONTINUED ON SHEET 2)"). Sheet 2's
+                column is as wide as sheet 1's: a `width` in sheet2 is ignored.
+                The run stops if that column would be drawn over the board
+                view on sheet 2 (one line pitch is kept clear).
                 Or sheet1b = {at, width, bottom}, or a list of them: more
                 columns on sheet 1 (no heading), filled in order, so every
                 note stays on sheet 1 and in the User_Comments Gerber. A
@@ -93,6 +96,12 @@ Board facts and helpers available to expressions:
                     sheet2_view = "primary")
   inch(mm, nd=3)    "0.116" -> ".116"; IN = 25.4
   width(s, size)    text width in mm; fcf_width(tol, ndatums, dia=True)
+  table_bottom(group, sheet=1)
+                    y of the bottom of the first table of that group,
+                    with its footer line when it has one: place an item
+                    below a table whose rows may change, e.g. a geometry
+                    name DT_BOTTOM = "table_bottom('drill_table')" (define
+                    the table's own names, such as TX, before it)
   PAGE_W, PAGE_H, PITCH (notes line pitch), TXT, HEAD, VIEW, math
   origin            the aux (drill/plot) origin
   centre            centre of the Edge.Cuts bounding box; edge_bbox
@@ -103,6 +112,32 @@ Board facts and helpers available to expressions:
   zones(net)        zones of a net: [.name, .layer, .pts, .bbox, .c, .r]
                     (.pts samples arcs every 5 degrees; .r = half the
                     bounding-box width, the radius of a circular zone)
+
+Board Setup facts (only with `[spec]`; a name the toml defines itself wins):
+  thickness         board thickness, mm
+  mask_colour       the solder mask colour as the library words it, e.g.
+  legend_colour     "BLACK"; the silkscreen ink colour; "" when Board Setup
+                    leaves it unset
+  finish            the surface finish as the library words it, e.g.
+                    "ELECTROLESS NICKEL IMMERSION GOLD (ENIG)", not KiCad's "ENIG"
+  copper_oz         outer and inner copper weight as Board Setup gives them
+  copper_oz_inner   (a number of ounces, or None when unset)
+  coppers           the copper layers of the stack-up, top to bottom:
+                    [.name, .type, .thickness (mm), .material, .colour]
+  dielectrics       the other layers between them (core, prepreg), top to
+                    bottom, not mask, silkscreen or paste: same fields
+  oz_text(mm)       a copper thickness as ounces: 0.035 -> "1", 0.0175 -> "1/2",
+                    "TBD" when the thickness is unset
+Each is read from Board Setup when the drawing is generated, so a label written
+with them ("{mask_colour} SOLDER MASK", "{oz_text(coppers[0].thickness)} OZ CU",
+"{inch(dielectrics[1].thickness)} [{dielectrics[1].thickness:.2f}] NOM",
+"FINISH: {finish},") follows a Board Setup change. A new draft writes every
+stack-up label that states a board fact this way. An older toml keeps its typed
+words; when one plainly disagrees with Board Setup (a colour word, a finish
+family, an OZ weight, a layer or board thickness), Generate adds one warning
+that names the label and what Board Setup says. Not checked: material names,
+labels that name none of these, a "none" legend, and a thickness label when the
+number of layers differs from the stack-up's (its layers cannot be paired).
 ```
 
 ## `group` (any `[[sheet1]]` / `[[sheet2]]` item)
@@ -137,8 +172,11 @@ defined in the library, described in [LIBRARY.md](LIBRARY.md).
 | `[spec.elements]` | `off`: the drawing element groups switched off (`"sheet2"` too). |
 
 **Where a field's value comes from,** first match wins:
-1. the board, for a field with `from_board` whose fact the board states (it can't be changed
-   here; change it in Board Setup);
+1. Board Setup, for the fields with `from_board` (layers, thickness, copper weights, finish,
+   mask and legend colour, base material, impedance, IPC type): it is their only source. They
+   can't be changed here, and a `[spec.values]` entry for one is ignored with a warning. A
+   fact Board Setup leaves unset refuses the run (change it in Board Setup);
+   for every other field:
 2. `[spec.values]` and `[spec.custom]`;
 3. the preset's values;
 4. a `sets` of another chosen choice;
@@ -157,8 +195,8 @@ with the list of conflicts.
 
 With `[spec]`, an item's text (a table's cells and a stack-up's labels too) can cite a note by id: `"SEE NOTE {note['material']}"` prints the
 number the note has in this drawing, so the citation follows when notes are switched on or off.
-A note that is not shown cannot be cited (the spec refuses it), and a literal `NOTE 2` in any of
-them is reported as a warning in the run's summary. Without `[spec]` there is no `note` name.
+A note that is not shown cannot be cited (the run stops and names the note), and a literal `NOTE 2` in any item that prints
+is reported as one warning in the run's summary (an item whose group is switched off is not reported). Without `[spec]` there is no `note` name.
 
 ## `[export]`
 

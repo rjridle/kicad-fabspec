@@ -17,6 +17,11 @@ draft.py.  The names:
                      count only those; slot False = round holes only, or a length (1e-4).
   stackup            [Obj(name, type, thickness, material, colour)] from (setup (stackup)),
                      top to bottom; [] if the board has none.
+  coppers            the copper layers of `stackup`, top to bottom (an inner layer is between the
+                     first and the last).
+  dielectrics        the other layers of `stackup` that are not mask, silkscreen or paste (type
+                     "core" or "prepreg"), top to bottom: .thickness (mm), .material, .type.
+  oz_text(mm)        a copper thickness as the ounce text a drawing prints: "1/2", "1", "1 1/2", "2".
   thickness          (general (thickness)) in mm, or None.
   copper_finish      the stack-up's copper_finish, or None.
   copper_layers      the number of copper layers in the layer table.
@@ -33,6 +38,16 @@ Outputs:
 Library: imported by drawing.py (the namespace hook) and draft.py
 """
 import math
+
+COPPER_OZ_MM = 0.0348                       # 1 oz/ft^2 copper, in mm (spec.py imports it)
+
+
+def oz_text(mm):
+    """A copper thickness in mm as the ounce text a drawing prints; "TBD" when there is none."""
+    if not mm:
+        return "TBD"
+    oz = round(mm / COPPER_OZ_MM * 2) / 2
+    return {0.5: "1/2", 1.0: "1", 1.5: "1 1/2"}.get(oz, f"{oz:g}")
 
 
 def _drawing():
@@ -121,6 +136,9 @@ def read(root):
     ncu = sum(1 for e in lt[1:] if isinstance(e, list) and len(e) > 1 and e[1].endswith(".Cu")) if lt else 0
     lines = [Obj(a=P(*nums(kid(n, "start"), 2)), b=P(*nums(kid(n, "end"), 2)))
              for n in kids(root, "gr_line") if d.on_layer(n, "Edge.Cuts")]
+    other = [s for s in stackup if s.type != "copper"
+             and not any(w in (s.type or "").lower() for w in ("mask", "silk", "paste"))]
     return {"holes": lambda: list(holes), "count_holes": count_holes, "stackup": stackup,
+            "coppers": [s for s in stackup if s.type == "copper"], "dielectrics": other, "oz_text": oz_text,
             "thickness": float(th[1]) if th else None, "copper_finish": finish, "copper_layers": ncu,
             "edge_lines": lines}

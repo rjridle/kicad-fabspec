@@ -15,10 +15,18 @@ What it writes (format: FORMAT.md):
   formula over board facts (X0..Y1, C, edge_arcs, circles(), fp(), vias) plus a numeric
   offset, so the drawing follows a moved board, and only the sheet furniture (the notes
   columns, the table column TX/TABLE_Y, the list-of-material text) sits at fixed page
-  positions, guarded by the first check;
+  positions, guarded by the first check.  The stack-up hangs from DT_BOTTOM, the bottom of
+  the drill table (table_bottom('drill_table')), plus MARGIN's top gap, so a longer drill
+  table pushes it down; its layer text is moved left until it keeps MARGIN's left gap from
+  the border (or the draft says it does not fit).  Every stack-up label that states a board
+  fact (mask and legend colour, finish, copper weights, layer thicknesses and materials) is an
+  expression over the Board Setup names (FORMAT.md), so a Board Setup change flows through;
+  the view titles are centred on VT = C.x, plus a fixed offset to the right when they would
+  otherwise reach into the notes column (the draft says so when no such place exists);
 - `checks` that guard every number the drawing quotes: each drill-table QTY and size, the
   footer counts, the outline callout counts, the stack-up layer count, and the view's
-  clearance from the tables;
+  clearance from the tables.  The board thickness is not frozen: the stack-up writes it as
+  an expression, {inch(thickness)} [{thickness:.2f}], so a Board Setup change follows;
 - [spec] with the preset and the board facts that differ from it; the notes come from the
   spec, so [notes] holds only the column layout.  Every note that needs an element the draft
   does not draw (the datum and tolerance notes: their symbols and frames are only
@@ -80,7 +88,7 @@ WKS_SETTING = "${KIPRJMOD}/fabrication/" + WKS
 TAG_LETTERS = [c for c in "DEFGHJKLMNPRSTUWXYZ"]
 PTH_TOL, NPTH_TOL, VIA_TOL = "±.003 [0.08]", "±.002 [0.05]", "NOT CONTROLLED"
 CH_MM = drawing.CH * drawing.STYLE["TXT"]          # text advance per character
-ROW_H = 5.5                                        # drawing.Draw.table row height
+ROW_H = drawing.TABLE_ROW_H                        # drawing.Draw.table row height
 PITCH = drawing.LINE * drawing.STYLE["TXT"]
 
 
@@ -237,11 +245,6 @@ def remark(hs):
         if k not in kinds:
             kinds.append(k)
     return ", ".join(kinds)
-
-
-def oz_text(mm):
-    oz = round(mm / spec.COPPER_OZ_MM * 2) / 2
-    return {0.5: "1/2", 1.0: "1", 1.5: "1 1/2"}.get(oz, f"{oz:g}")
 
 
 # ---------------------------------------------------------------- the draft
@@ -523,17 +526,23 @@ class Draft:
                       "cols": [[h, w] for h, w in zip(hdr, ws)], "rows": rows,
                       "footer": f"{n_pl} PLATED HOLES, {n_np} NON-PLATED. SIZES ARE DRILL-FILE (FINISHED) SIZES."},
                   ["drill table: one row per size; each QTY is guarded by a check"])
-        bottom = TABLE_Y + ROW_H * (len(rows) + 1) + 3.0
+        bottom = TABLE_Y + ROW_H * (len(rows) + 1) + drawing.TABLE_FOOTER      # table_bottom() in the toml
         return [it], bottom, todo
 
-    def stackup(self, top):
+    def stackup(self, top, below_drill_table):
         st = self.fx["stackup"]
         if not st:
             return [], ["TODO: the board has no stack-up table (Board Setup > Physical Stackup): draw the stack-up."]
         cu = [s for s in st if s.type == "copper"]
         self.checks.append((f"copper_layers == {len(cu)}", "stack-up layers"))
         n_mask, n_mat = self.note("solder_mask"), self.note("material")
-        layers, ncu, first, last, warn = [], 0, None, None, []
+        layers, ncu, nd, first, last, warn = [], 0, 0, None, None, []
+        words = {}                       # the expression each board-fact label uses -> the words it prints
+
+        def E(expr, value):              # a label part that follows Board Setup (the names: FORMAT.md)
+            words[expr] = value
+            return expr
+
         for s in st:
             t = (s.type or "").lower()
             if "silk" in t or "paste" in t:
@@ -541,7 +550,8 @@ class Draft:
             if "mask" in t:
                 sm = self.shown("mask_colour")
                 col = (sm or s.colour or "").upper()          # the spec's, as the notes say
-                lab = ((col + " ") if col else "") + "SOLDER MASK" + (f", {n_mask}" if n_mask else "")
+                lab = E("{mask_colour + ' ' if mask_colour else ''}", (col + " ") if col else "") + "SOLDER MASK" + (
+                    f", {n_mask}" if n_mask else "")
                 layers.append({"h": 3.0, "fill": "cross_hatch", "labels": [lab]})
                 if s.colour and sm and s.colour.lower() not in sm.lower() and s.colour not in warn:
                     warn.append(s.colour)
@@ -553,38 +563,58 @@ class Draft:
                 if first is None:
                     first = len(layers)
                 last = len(layers)
-                th = f"{oz_text(s.thickness)} OZ CU" if s.thickness else "CU, TBD OZ"
+                th = (E("{oz_text(coppers[%d].thickness)}" % (ncu - 1), facts.oz_text(s.thickness)) + " OZ CU"
+                      if s.thickness else "CU, TBD OZ")
                 layers.append({"h": 3.0, "fill": "solid", "labels": [f"L{ncu}{side}: {th}"]})
             else:
-                mat = " ".join(x for x in ((s.material or "TBD").upper(), t.upper()) if x)
+                d = f"dielectrics[{nd}]"
+                nd += 1
+                mat = (E("{(%s.material or 'TBD').upper()}" % d, (s.material or "TBD").upper()) + " "
+                       + E("{%s.type.upper()}" % d, t.upper()))
                 labs = [mat + (f", {n_mat}" if n_mat else "")]
                 if s.thickness:
-                    labs.append(f"{drawing.inch(s.thickness)} [{s.thickness:.2f}] NOM")
+                    labs.append(E("{inch(%s.thickness)} [{%s.thickness:.2f}]" % (d, d),
+                                  f"{drawing.inch(s.thickness)} [{s.thickness:.2f}]") + " NOM")
                 big = s.thickness and s.thickness >= 0.5 and len(cu) <= 4
                 layers.append({"h": 14.0 if big else 6.0, "fill": "hatch", "labels": labs})
         legend, up = [], []
         fin = self.shown("finish")
         if fin:
-            legend += [f"FINISH: {fin},", self.note("finish")]
+            legend += ["FINISH: " + E("{finish}", fin) + ",", self.note("finish")]
         lg = self.shown("legend_colour")
         if lg and self.sp.values.get("legend_colour") != "none":    # a LEGEND line on each side with legend items
-            ink = [f"LEGEND: {lg},", self.note("legend")]
+            ink = ["LEGEND: " + E("{legend_colour}", lg) + ",", self.note("legend")]
             if self.silk("F.SilkS"):
                 up += ink
             if self.silk("B.SilkS"):
                 legend += ink
         legend, up = [x for x in legend if x], [x for x in up if x]
-        y0 = top + 16.0 + len(up) * PITCH            # legend_primary pushes the title up
-        fields = {"type": "stackup", "group": "stackup", "at": ["TX + 22", y0], "title": "STACK-UP (NOT TO SCALE)",
-                  "width": 18.0, "layers": layers}
+        # The stack-up hangs MARGIN[1] (the top margin, 16 mm) below the drill table's bottom (DT_BOTTOM,
+        # from the table's own rows: table_bottom), and the legend_primary labels push its title up.
+        gap = MARGIN[1] + len(up) * PITCH
+        y0 = top + gap
+        # The layer text keeps MARGIN[0] (10 mm) from the border: the stack-up moves left of TX + 22 as far as
+        # the longest label needs.
+        width = 18.0
+        def printed(t):                  # the label as printed, but for its note numbers
+            for expr, value in words.items():
+                t = t.replace(expr, value)
+            return re.sub(r"\{[^{}]*\}", "00.0.0", t)
+        longest = max(len(printed(t)) for t in [lb for ly in layers for lb in ly["labels"]] + legend + up)
+        dx = min(22.0, BORDER[2] - MARGIN[0] - self.tx - width - 10.0 - longest * CH_MM)
+        if dx < 0:
+            self.report(f"stack-up: its layer text ({longest} characters) does not fit between x {self.tx:g} and the "
+                        f"border; shorten the labels or move the table column")
+            dx = 0.0
+        fields = {"type": "stackup", "group": "stackup",
+                  "at": [f"TX + {n4(dx)}", f"DT_BOTTOM + {n4(gap)}" if below_drill_table else y0],
+                  "title": "STACK-UP (NOT TO SCALE)", "width": width, "layers": layers}
         if legend:
             fields["legend"] = {"labels": legend}
         if up:
             fields["legend_primary"] = {"labels": up}
-        if first is not None and self.fx["thickness"]:
-            th = self.fx["thickness"]          # the stack-up label is not an f-string: a literal, checked
-            self.checks.append((f"inch(thickness) == {drawing.inch(th)!r}", "stack-up thickness label"))
-            fields["thickness"] = {"label": f"{drawing.inch(th)} [{th:.2f}]", "from": first, "to": last + 1}
+        if first is not None and self.fx["thickness"]:    # an expression: a Board Setup change flows through
+            fields["thickness"] = {"label": "{inch(thickness)} [{thickness:.2f}]", "from": first, "to": last + 1}
         if first is not None:
             fields["datum"] = {"letter": "A", "at": first, "label": "PRIMARY SIDE"}
         y, lab = y0, y0 - 1.0          # where drawing.Draw.stackup ends (labels run below short layers)
@@ -596,6 +626,25 @@ class Draft:
             self.report(f"stack-up: it ends at y {end:.0f} mm, into the title block (y {TITLE_BLOCK[1]:g}): "
                         "move it or shorten its layers")
         return [item(1, fields, ["stack-up from the board's Physical Stackup, top to bottom"])], []
+
+    def view_title_x(self, n):
+        """-> the toml expression for VT, the x the view titles are centred on: the view's centre C.x, plus
+        a fixed offset to the right when a title wider than the board would reach into the notes column
+        (its left edge then keeps MARGIN[0] from the column, as the placement gate keeps the view itself).
+        The offset is a number, so the titles still follow a moved board.  Reports when the shifted
+        titles would run into the table column instead."""
+        half = max(len(t) * drawing.CH * size for t, size in (
+            ("PRIMARY SIDE (LAYER 1)", drawing.STYLE["VIEW"]), ("SCALE 1:1", drawing.STYLE["TXT"]),
+            (f"SECONDARY SIDE (LAYER {n})", drawing.STYLE["VIEW"]),
+            ("VIEWED FROM THE PRIMARY SIDE, SCALE 1:1", drawing.STYLE["TXT"]))) / 2
+        left = NOTES_X[1] + MARGIN[0] + half
+        shift = max(0.0, left - self.board.centre.x)
+        if self.board.centre.x + shift + half > self.tx and not getattr(self, "_vt_said", False):
+            self._vt_said = True                         # render() runs more than once per draft
+            self.report(f"view titles: the widest is {2 * half:.0f} mm; between the notes column (x "
+                        f"{NOTES_X[1]:g}) and the tables (x {self.tx:g}) there is not room: "
+                        "shorten the titles or move the board")
+        return f"C.x + {n4(shift)}" if shift else "C.x"
 
     def ddt(self):
         nm = self.name
@@ -682,15 +731,22 @@ class Draft:
                         "or grows, move the tables (TX) or the board")]
         out_items, todo = self.outline()
         dt, dt_bottom, todo2 = self.drill_table()
-        stk, todo3 = self.stackup(dt_bottom if dt else TABLE_Y)
+        stk, todo3 = self.stackup(dt_bottom if dt else TABLE_Y, bool(dt))
         ddt = self.ddt()
         geo = dict(self.geometry, TX=self.tx)
+        if dt:
+            geo["DT_BOTTOM"] = "table_bottom('drill_table')"
+        n = len([x for x in self.fx["stackup"] if x.type == "copper"]) or 2
+        geo["VT"] = self.view_title_x(n)
         s = [self.head(), "checks = ["]
         s += [f"    {q(c)},   # {why}" for c, why in self.checks]
         s += ["]", "", "[page]", 'paper = "B"',
               'sheet2_view = "primary"      # sheet 2 shows the secondary side as seen from the primary side', "",
               self.title(), "[geometry]"]
-        cm = {"TX": "the table column: drill table and stack-up (sheet 1), DDT (sheet 2)", "C": "board centre"}
+        cm = {"TX": "the table column: drill table and stack-up (sheet 1), DDT (sheet 2)", "C": "board centre",
+              "DT_BOTTOM": "the drill table's bottom (with its footer): the stack-up hangs below it",
+              "VT": "where the view titles are centred: under the view, shifted right to clear the notes "
+              "(for a sheet 2 viewed from the secondary side write m(C).x there)"}
         s += [f"{k} = {tv(v)}" + (f"   # {cm[k]}" if k in cm else "") for k, v in geo.items()]
         s += ["", "# the notes come from [spec]; [notes] is only where they go", "[notes]"]
         s += [f"{k} = {tv(v)}" for k, v in layout.items()]
@@ -704,19 +760,18 @@ class Draft:
         bdy.append(item(1, {"type": "notes", "group": "notes"}))
         bdy += out_items
         bdy.append(item(1, {"type": "text", "group": "view_titles", "s": "PRIMARY SIDE (LAYER 1)",
-                            "at": ["C.x", "Y1 + 14"], "size": "view"}))
-        bdy.append(item(1, {"type": "text", "group": "view_titles", "s": "SCALE 1:1", "at": ["C.x", "Y1 + 20"]}))
+                            "at": ["VT", "Y1 + 14"], "size": "view"}))
+        bdy.append(item(1, {"type": "text", "group": "view_titles", "s": "SCALE 1:1", "at": ["VT", "Y1 + 20"]}))
         bdy += dt + stk
         mat = self.note("material")
         if mat:
             bdy.append(item(1, {"type": "text", "group": "list_of_material", "s": f"SEE {mat}",
                                 "at": ["PAGE_W - 9.525 - 46.46", "PAGE_H - 9.525 - 74.1"]},
                             ["list of material (2.5G entry 22): the material is in the notes"]))
-        n = len(self.fx["stackup"] and [x for x in self.fx["stackup"] if x.type == "copper"]) or 2
         two = [item(2, {"type": "text", "group": "view_titles",
-                        "s": f"SECONDARY SIDE (LAYER {n})", "at": ["C.x", "Y1 + 14"], "size": "view"}),
+                        "s": f"SECONDARY SIDE (LAYER {n})", "at": ["VT", "Y1 + 14"], "size": "view"}),
                item(2, {"type": "text", "group": "view_titles", "s": "VIEWED FROM THE PRIMARY SIDE, SCALE 1:1",
-                        "at": ["C.x", "Y1 + 20"]}),
+                        "at": ["VT", "Y1 + 20"]}),
                ddt,
                item(2, {"type": "notes", "group": "notes"}, ["notes that don't fit sheet 1 continue here"])]
         s.append("\n".join(bdy))
@@ -726,8 +781,7 @@ class Draft:
 
     def layouts(self):
         s1 = {"heading": "NOTES:", "heading_at": [12.0, 14.0], "at": [12.0, 19.0], "width": 100.0, "bottom": 266.0}
-        s2 = {"heading": "NOTES (CONTINUED FROM SHEET 1):", "heading_at": [12.0, 14.0], "at": [12.0, 19.0],
-              "width": 100.0}
+        s2 = {"heading": "NOTES (CONTINUED FROM SHEET 1):", "heading_at": [12.0, 14.0], "at": [12.0, 19.0]}
         yield {"sheet1": s1, "sheet2": s2}
         y = float(math.ceil(self.board.edge_bbox[3] + MARGIN[3] + 4))
         if BORDER[3] - 4 - y >= 25:

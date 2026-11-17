@@ -165,6 +165,7 @@ def run(pcb, cli, steps, on_board_written=None, report=lambda s: None):
             staged = tmp / f"{name}_FAB_DRAWING.pdf"
             warnings += plot.plot_fab_drawing(cli, pcb, staged, report=report)
             installs.append((staged, fab / staged.name))
+            pdf_dst = fab / staged.name
         if "gerbers" in want or "schematic" in want:
             st = export.stage_data(cli, pcb, cfg, tmp, report, gerbers="gerbers" in want,
                                    schematic="schematic" in want and cfg.get("schematic", True))
@@ -173,6 +174,9 @@ def run(pcb, cli, steps, on_board_written=None, report=lambda s: None):
         for src, dst in installs:
             dst.parent.mkdir(parents=True, exist_ok=True)
             replace_file(src, dst)
+        if "fab_pdf" in want:      # the PDF is plotted into tmp: say where it is now, not where it was staged
+            sheets = plot.count_sheets(pcb.read_bytes().decode("utf-8"))
+            report(f"wrote {pdf_dst} ({sheets} sheets)")
         if "zip" in want:
             today = datetime.date.today().isoformat()
             staged = tmp / "fab.zip"

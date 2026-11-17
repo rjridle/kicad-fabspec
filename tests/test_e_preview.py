@@ -24,6 +24,7 @@ from pathlib import Path
 
 from fabtools import FabError, plot, preview, spec
 from fabtools.runner import Cli, kicad_config_dir
+from tests import boardfill
 
 FX = Path(__file__).resolve().parent / "fixtures" / "a"
 
@@ -77,6 +78,7 @@ class Base(unittest.TestCase):
         self.tmp = Path(self._tmp.name)
         self.pcb = self.tmp / "b.kicad_pcb"
         self.pcb.write_bytes((FX / "board_crlf.kicad_pcb").read_bytes())
+        boardfill.fill_file(self.pcb)              # the copy states what Board Setup leaves unset
         (self.tmp / "b.kicad_pro").write_text('{"text_variables": {"REV": "2"}}', encoding="utf-8")
         self.toml = drawing_text()
         self.cfg = self.tmp / "cfg"

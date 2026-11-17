@@ -7,11 +7,21 @@ library + choices + board facts into a `Spec`, `render_notes()` turns that into 
 `LABEL|TEXT` lines that fabtools.drawing reads as `[notes].text`, and `write_spec()` saves
 the choices back into the toml without touching any other byte of the file.
 
-Value order (first hit wins): the board fact named by the option's `from_board` (when the board
-states it), `[spec.values]` / `[spec.custom]` (a preset-required key only with an override), the
-preset's values, a `sets` of another chosen option, the option's `default`.  An option the board
-states cannot be set or locked.  `Spec.conflicts` lists the ways a spec contradicts itself; the
-strict `resolve` (the command line) refuses such a spec, the GUI cannot save it.
+Value order (first hit wins): an option with `from_board` is owned by Board Setup: it takes the board
+fact when the board states it and nothing else, and when Board Setup leaves it unset it holds its
+default and is listed in `Spec.unset` (source "unset").  Neither `[spec.values]` / `[spec.custom]`, the
+preset's values, nor a lock fills the gap (a value kept in the file is ignored, with a warning);
+the strict `resolve` (the command line, Generate, Refresh preview) refuses a spec with an unset
+option, naming each Board Setup field to fill in; `board_when` on an option says when the board
+must state it (inner copper only with more than two layers).  For every other option: `[spec.values]`
+/ `[spec.custom]` (a preset-required key only with an override), the preset's values, a `sets` of
+another chosen option, the option's `default`.  `Spec.conflicts` lists the ways a spec contradicts
+itself; the strict `resolve` refuses such a spec too, the GUI cannot save it.  With no board facts
+(`facts` empty: library-only resolution) no option is owned by Board Setup.
+
+A drawing element can be paired with notes (elements.toml `notes`): the two are on or off together.
+`element_change` / `note_change` (the window's logic) switch both; `resolve` only warns, in
+`Spec.warnings` and `Spec.out_of_step`, about a pair a file has out of step, and never rewrites it.
 
 Headless: standard library only, no wx.
 
@@ -43,35 +53,37 @@ import tomllib
 from pathlib import Path
 
 from . import FabError
+from .facts import COPPER_OZ_MM            # 1 oz/ft^2 copper, in mm
 
 LIBRARY_DIR = Path(__file__).resolve().parent / "library"
 OUTPUTS = ("fab_pdf", "gerbers", "schematic", "zip", "assembly")
 TABS = ("standards", "materials", "vias", "holes", "other")
 OPTION_TYPES = ("choice", "bool", "number", "text")
 NOTE_KINDS = ("note", "sub", "item")
-COPPER_OZ_MM = 0.0348                       # 1 oz/ft^2 copper
+BOARD_OWNED = ("board", "unset")            # `Spec.source` of an option only Board Setup sets
 OUTPUT_FORCED = {"zip": ("fab_pdf", "gerbers", "schematic")}      # an output that needs others made too
 UNSET = ("", "none", "not specified", "user defined")   # board values that mean "the board does not say"
                                             # ("User defined": KiCad's free-text finish; [spec.values] gives it)
 _STACKUP = "Board Setup > Board Stackup > Physical Stackup"
 _FINISH = "Board Setup > Board Stackup > Board Finish"
 _SAVED = "; save the board after changing it"
+_THICKNESS = f"{_STACKUP} > Thickness column of the layer table (the total is Board thickness from stackup)"
 # where in KiCad 10 each board fact is set (checked against the 10.0 source: dialog_board_setup.cpp,
 # panel_board_stackup_base.cpp, panel_board_finish_base.cpp, dialog_pad_properties_base.cpp)
 FACT_SOURCES = {
     "copper_layers": f"{_STACKUP} > Copper layers",
-    "thickness": f"{_STACKUP} > Board thickness from stackup",
-    "thickness_in": f"{_STACKUP} > Board thickness from stackup",
-    "copper_thickness": f"{_STACKUP} > Thickness of each copper layer",
-    "copper_oz": f"{_STACKUP} > Thickness of the outer copper layers",
-    "copper_oz_inner": f"{_STACKUP} > Thickness of the inner copper layers",
-    "material": f"{_STACKUP} > Material of the first dielectric layer",
+    "thickness": _THICKNESS,
+    "thickness_in": _THICKNESS,
+    "copper_thickness": f"{_STACKUP} > Thickness column of each copper row",
+    "copper_oz": f"{_STACKUP} > Thickness column of the F.Cu and B.Cu rows",
+    "copper_oz_inner": f"{_STACKUP} > Thickness column of the inner copper rows (In1.Cu, In2.Cu, ...)",
+    "material": f"{_STACKUP} > Material column of the first dielectric row",
     "stackup": f"{_STACKUP} > the layer table",
     "impedance_controlled": f"{_STACKUP} > Impedance controlled",
-    "mask_colour": f"from the saved board ({_STACKUP} > Color of F.Mask){_SAVED}",
-    "mask_colour_bottom": f"from the saved board ({_STACKUP} > Color of B.Mask){_SAVED}",
-    "legend_colour": f"from the saved board ({_STACKUP} > Color of F.Silkscreen){_SAVED}",
-    "legend_colour_bottom": f"from the saved board ({_STACKUP} > Color of B.Silkscreen){_SAVED}",
+    "mask_colour": f"{_STACKUP} > Color column of the F.Mask row",
+    "mask_colour_bottom": f"{_STACKUP} > Color column of the B.Mask row",
+    "legend_colour": f"{_STACKUP} > Color column of the F.Silkscreen row",
+    "legend_colour_bottom": f"{_STACKUP} > Color column of the B.Silkscreen row",
     "copper_finish": f"{_FINISH} > Copper finish",
     "edge_plating": f"{_FINISH} > Plated board edge",
     "edge_connector": f"{_FINISH} > Edge card connectors",
@@ -79,8 +91,11 @@ FACT_SOURCES = {
                         f"> Castellated pad){_SAVED}",
     "blind_buried_vias": "the via types on the board (Via Properties > Via type)",
     "micro_vias": "the via types on the board (Via Properties > Via type)",
-    "ipc_type": "worked out from the copper layers and the via types on the board",
+    "ipc_type": f"worked out from {_STACKUP} > Copper layers and the via types on the board "
+                "(Via Properties > Via type); Board Setup has no field for it",
 }
+# facts FabSpec works out from other board facts: the window says how instead of where to set them
+DERIVED_FACTS = ("ipc_type",)
 
 
 # ---------------------------------------------------------------- the safe `when` evaluator
@@ -125,9 +140,21 @@ class Library:
         self._opt = {o["id"]: o for o in options}
         self._note = {n["id"]: n for n in notes}
         self._el = {e["id"]: e for e in self.elements}
+        self.pair_el = {}                          # note id -> the element it is paired with (elements.toml `notes`)
+        for e in self.elements:
+            for nid in e.get("notes", []):
+                if nid not in self._note:
+                    raise FabError(f"elements.toml: element {e['id']!r}: notes: {nid!r} is not a note")
+                if nid in self.pair_el:
+                    raise FabError(f"elements.toml: note {nid!r} is paired with both {self.pair_el[nid]!r} "
+                                   f"and {e['id']!r}: a note belongs to one element")
+                self.pair_el[nid] = e["id"]
         self.drivers = {k for o in options for ch in o.get("choice", []) for k in (ch.get("requires") or {})}
-        self._when, self._inline = {}, {}
+        self._when, self._inline, self._board_when = {}, {}, {}
         names = set(self._opt)
+        for o in options:
+            if o.get("board_when"):
+                self._board_when[o["id"]] = compile_when(o["board_when"], names, f"option {o['id']!r} board_when")
         for n in notes:
             if n.get("when"):
                 self._when[n["id"]] = compile_when(n["when"], names, f"note {n['id']!r}")
@@ -220,6 +247,7 @@ def _check_elements(elements, path):
         e.setdefault("label", eid)
         e.setdefault("parent", "")
         e.setdefault("help", "")
+        e["notes"] = [str(x) for x in e.get("notes", [])]
     for e in elements:
         if e["parent"] and e["parent"] not in seen:
             raise FabError(f"{path}: element {e['id']!r}: parent {e['parent']!r} is not an element")
@@ -415,7 +443,8 @@ class Conflict:
 
 class Spec:
     """Resolved state.  `values` id -> value ("custom" for a Custom choice, its text in `custom`),
-    `source` id -> where it came from ("board", "values", "preset", "sets", "default"),
+    `source` id -> where it came from ("board", "values", "preset", "sets", "default", or "unset":
+    Board Setup leaves a board-owned option unset, so it holds its default and `unset` lists its id),
     `board_hint` id -> where in KiCad the board value is set, `required` ids the preset requires,
     `overridden` the required ids the user chose to override, `locked` the ids the user keeps
     across preset changes, `conflicts` the `Conflict`s, `note_auto` id -> on/off before
@@ -435,6 +464,7 @@ class Spec:
         self.facts = {}
         self.preset = None
         self.values, self.source, self.custom, self.board_hint = {}, {}, {}, {}
+        self.unset = []
         self.required, self.overridden, self.locked = set(), set(), set()
         self.conflicts = []
         self.note_auto, self.note_on = {}, {}
@@ -443,6 +473,8 @@ class Spec:
         self.inlined, self.inlined_text = {}, {}
         self.elements_off = set()
         self.drawn = None
+        self.has_items, self.samples = set(), set()   # groups with items or samples; groups with samples only
+        self.out_of_step = []                      # [(element id, [paired note ids that apply])] not on/off together
         self.auto_off, self.hand_on, self.printed, self.unused = {}, set(), set(), {}
         self.outputs = list(OUTPUTS)
         self.warnings = []
@@ -476,10 +508,12 @@ def _unmet(ch, values):
     return out
 
 
-def resolve(lib, spec_table, facts, strict=True, groups=None):
+def resolve(lib, spec_table, facts, strict=True, groups=None, samples=None):
     """-> Spec from library + the `[spec]` table + board facts (contracts sections 4 and 8).
 
     `groups` is `item_groups(the drawing toml)`; without it a note's `elements` are not checked.
+    `samples` is `DrawText.samples` (the groups the draft left as commented sample items): an
+    element with nothing drawn but a sample can still be switched on.
     With `strict=False` (the GUI) a placeholder that does not resolve is left in the text and
     reported in `Spec.warnings`, and `Spec.conflicts` is only listed.  With `strict=True` a
     non-empty `Spec.conflicts` raises FabError, because a spec that contradicts itself must
@@ -530,6 +564,8 @@ def resolve(lib, spec_table, facts, strict=True, groups=None):
         if v == "custom" and opt["type"] == "choice":
             custom[k] = "" if ctext is None else str(ctext)
 
+    owned = {o["id"] for o in lib.options if o.get("from_board")} if facts else set()
+    missing = []
     for opt in lib.options:                      # 1. the board, 2. [spec.values], 3. the preset
         k = opt["id"]
         found, v, ctext = _board_value(opt, facts, w)
@@ -542,6 +578,9 @@ def resolve(lib, spec_table, facts, strict=True, groups=None):
                          f"your value {user[k]!r} is ignored")
             if k in locks:
                 w.append(f"{opt['label']}: follows the board, so it cannot be locked")
+            continue
+        if k in owned:                           # Board Setup is the only source: nothing else fills a gap
+            missing.append(k)
             continue
         if k in user:
             if k in s.required and k not in s.overridden and k not in locks:
@@ -567,6 +606,17 @@ def resolve(lib, spec_table, facts, strict=True, groups=None):
             pick = pending[0]
             put(pick, _default(pick), "default", None, "default")
         pending.remove(pick)
+    for k in missing:                            # Board Setup leaves it unset (or it does not apply here)
+        opt = lib.option(k)
+        if k in lib._board_when and not eval_when(lib._board_when[k], values, opt["board_when"], f"option {k!r}"):
+            continue                             # e.g. inner copper on a board with two layers: nothing to state
+        src[k] = "unset"
+        s.unset.append(k)
+        if k in user:
+            w.append(f"{opt['label']}: Board Setup does not set it and is its only source, so your value "
+                     f"{user[k]!r} in the drawing file is ignored")
+        if k in locks:
+            w.append(f"{opt['label']}: follows Board Setup, so it cannot be locked")
     if values.get("thickness_unit") == "mm":       # a thickness from the board is in inches: use the mm fact
         for opt in lib.options:
             if opt.get("from_board") == "thickness_in" and src[opt["id"]] == "board" \
@@ -579,7 +629,7 @@ def resolve(lib, spec_table, facts, strict=True, groups=None):
         w.append(f"{lib.option('profile_tol_half')['label']}: {values['profile_tol_half']!r} is not half "
                  f"of the total {values['profile_tol']!r} (half is {half})")
     s.values, s.source, s.custom = values, src, custom
-    s.locked = {k for k in locks if k in lib._opt and src[k] != "board"}
+    s.locked = {k for k in locks if k in lib._opt and src[k] not in ("board", "unset") and k not in owned}
     for k in ucustom:
         if values.get(k) != "custom":
             w.append(f"[spec.custom] {k!r} is not used: its value is not custom")
@@ -591,10 +641,15 @@ def resolve(lib, spec_table, facts, strict=True, groups=None):
     el = t.get("elements", {})
     s.elements_off = {str(x) for x in el.get("off", [])}
     s.drawn = elements_drawn(lib, s.elements_off, groups) if groups is not None else None
+    s.has_items = set(groups or ()) | set(samples or ())
+    s.samples = set(samples or ())
     _resolve_notes(s, t, strict)
+    _pair_warnings(s)
     s.unused = _unused_options(s)
     s.outputs = [str(x) for x in t["outputs"]] if t.get("outputs") else list(OUTPUTS)
     s.warnings[:] = dict.fromkeys(s.warnings)          # each warning once, first-seen order
+    if strict and s.unset:
+        raise FabError(unset_message(s))
     if strict and s.conflicts:
         raise FabError("the spec contradicts itself:\n" +
                        "\n".join(f"  - {c.message}. {c.fix}." for c in s.conflicts))
@@ -669,8 +724,81 @@ def _option_conflicts(s):
                 f"{opt['label']} is {_name(opt, values[k], s.custom.get(k))} "
                 f"({'from the board' if board else 'kept by its lock'}), but preset "
                 f"{s.preset.get('name', s.preset_id)} requires {_name(opt, pvals[k])}",
-                "Override the preset's requirement, " +
-                ("change the board" if board else "unlock it") + ", or choose another preset", "required"))
+                ("Change Board Setup" if board else "Override the preset's requirement, unlock it") +
+                ", or choose another preset", "required"))
+
+
+# ---------------------------------------------------------------- element <-> note pairs
+def pair_notes(lib, eid, values):
+    """-> the notes paired with element `eid` (elements.toml `notes`) that apply now: those whose
+    `when` is true."""
+    out = []
+    for nid in lib._el.get(eid, {}).get("notes", []):
+        if nid not in lib._when or eval_when(lib._when[nid], values, lib._note[nid]["when"], f"note {nid!r}"):
+            out.append(nid)
+    return out
+
+
+def pair_closure(lib, nid):
+    """-> the element ids that switching note `nid` on switches on: its paired element and that
+    element's ancestors (empty when the note is not paired)."""
+    out, eid = [], lib.pair_el.get(nid, "")
+    while eid:
+        out.append(eid)
+        eid = lib._el[eid]["parent"]
+    return out
+
+
+def element_on(s, eid):
+    """Whether element `eid` is drawn now (when the drawing's items are known), else whether it is on."""
+    if s.drawn is not None:
+        return eid in s.drawn
+    return eid not in elements_off(s)
+
+
+_element_on = element_on
+
+
+def element_missing(s, eid):
+    """-> the id of the topmost of `eid` and its parents that has no items in the drawing and no sample
+    to add (so it cannot be switched on), None when it can be or the items are not known."""
+    if s.drawn is None:
+        return None
+    return next((e for e in reversed([eid] + _ancestors(s.lib, eid)) if e not in s.has_items), None)
+
+
+def _note_not_drawn(spec, elements):
+    """Why a note whose `elements` are not drawn cannot be ticked: nothing draws one of them, else they are off."""
+    lib = spec.lib
+    none = next((m for m in map(lambda e: element_missing(spec, e), elements) if m), None)
+    if none:
+        return not_drawn_reason(lib, none)
+    return "Not drawn: " + ", ".join(element_label(lib, e) for e in elements) + " (see the Drawing elements page)"
+
+
+def not_drawn_reason(lib, eid):
+    return (f"Not drawn: nothing in fab_drawing.toml draws '{element_label(lib, eid)}'. "
+            "Add its items there (see FORMAT.md).")
+
+
+def _pair_warnings(s):
+    """Fill `s.out_of_step` and warn, naming both, for each element that is on while a note paired
+    with it is off, or off while one is on."""
+    lib = s.lib
+    s.out_of_step = []
+    for e in lib.elements:
+        notes = pair_notes(lib, e["id"], s.values)
+        if not notes:
+            continue
+        on = _element_on(s, e["id"])
+        shown = [n for n in notes if s.note_on.get(n)]
+        if on == (len(shown) == len(notes)):
+            continue
+        s.out_of_step.append((e["id"], notes))
+        names = ", ".join(f"'{note_title(lib, n)}'" for n in notes)
+        s.warnings.append(
+            f"'{e['label']}' (Drawing elements page) is {'on' if on else 'off'}, but the note {names} "
+            f"is {'off' if on else 'on'}. They go together: change either one in the window and the other follows.")
 
 
 # ---------------------------------------------------------------- notes
@@ -834,8 +962,10 @@ def _resolve_notes(s, t, strict):
                                                    "but both are shown",
                                         "Switch one of them off", "alternatives"))
     if s.drawn is not None:                       # conflict kind 5: a note ticked by hand needs an element not drawn
+        off = elements_off(s)
         for n in lib.notes:
-            miss = [e for e in n.get("elements", []) if e not in s.drawn]
+            pair = {e for e in pair_closure(lib, n["id"]) if e in off}       # the pair warning covers these
+            miss = [e for e in n.get("elements", []) if e not in s.drawn and e not in pair]
             if miss and s.note_on.get(n["id"]):
                 names = ", ".join(element_label(lib, e) for e in miss)
                 s.conflicts.append(Conflict(
@@ -875,7 +1005,7 @@ def _unused_options(s):
     out = {}
     for o in lib.options:
         oid = o["id"]
-        if oid in used or s.source.get(oid) == "board":
+        if oid in used or s.source.get(oid) in BOARD_OWNED:
             continue
         why = []
         for n in lib.notes:
@@ -1013,12 +1143,16 @@ def element_tree(lib, used=()):
 def element_lock(spec, eid):
     """-> why the element's switch cannot be changed now, "" if it can."""
     lib = spec.lib
+    gone = element_missing(spec, eid)
+    if gone:                                                 # no items and no sample: nothing to switch on
+        return not_drawn_reason(lib, gone)
     off = elements_off(spec)
     if eid in off:                                           # switching on: the parent must be on
         parent = (lib._el.get(eid) or {}).get("parent", "")
         return f"Switch on '{element_label(lib, parent)}' first" if parent in off else ""
     take = {eid} | _descendants(lib, eid)
     users = [n["id"] for n in lib.notes if n["id"] in spec.hand_on and spec.note_on.get(n["id"])
+             and lib.pair_el.get(n["id"]) not in take                 # a paired note goes off with its element
              and take & set(n.get("elements", []))]
     if users:
         return "Note '" + "', '".join(note_title(lib, u) for u in users[:2]) + "' refers to it"
@@ -1048,8 +1182,20 @@ def copy_table(table):
 
 
 def board_sourced(lib, facts):
-    """-> ids of the options the board states (they follow the board and cannot be set or locked)."""
-    return {o["id"] for o in lib.options if _board_value(o, facts or {}, [])[0]}
+    """-> ids of the options Board Setup owns: every option with `from_board` when a board is given
+    (they take their value from it only, and cannot be set or locked, stated or not), else none."""
+    return {o["id"] for o in lib.options if o.get("from_board")} if facts else set()
+
+
+UNSET_START = "Board Setup is the only source for these settings, and it leaves "
+
+
+def unset_message(s):
+    """-> the refusal text for a `Spec` whose board-owned options Board Setup leaves unset: one line
+    each, by KiCad's own page and field names."""
+    lines = [f"  - {s.lib.option(k)['label']}: {s.board_hint.get(k) or 'Board Setup'}" for k in s.unset]
+    return (UNSET_START + f"{'this one' if len(lines) == 1 else 'these'} unset. Set "
+            f"{'it' if len(lines) == 1 else 'each'} in KiCad, save the board, and try again:\n" + "\n".join(lines))
 
 
 def set_value(lib, table, facts, key, value, custom=None):
@@ -1060,7 +1206,7 @@ def set_value(lib, table, facts, key, value, custom=None):
     t["values"].pop(key, None)
     t["custom"].pop(key, None)
     s = resolve(lib, t, facts, strict=False)
-    if s.source[key] == "board":
+    if s.source[key] in BOARD_OWNED:
         return t
     same = s.values[key] == value and (value != "custom" or s.custom.get(key) == custom)
     if not same or key in t["locked"]:
@@ -1077,7 +1223,7 @@ def set_lock(lib, table, facts, key, on):
     t["locked"] = [k for k in t["locked"] if k != key]
     if on:
         s = resolve(lib, t, facts, strict=False)
-        if s.source[key] == "board":
+        if s.source[key] in BOARD_OWNED:
             return t
         t["locked"].append(key)
         t["values"][key] = s.values[key]
@@ -1155,9 +1301,9 @@ def change_value(lib, table, facts, key, value, custom=None):
         opt = lib.option(oid)
         if oid == key:
             raise NotOffered(bad[0].message)
-        if oid in s.locked or oid in s.required or s.source[oid] == "board":
+        if oid in s.locked or oid in s.required or s.source[oid] in BOARD_OWNED:
             why = ("is locked" if oid in s.locked else "is required by the preset" if oid in s.required
-                   else "follows the board")
+                   else "comes from Board Setup")
             raise NotOffered(f"{bad[0].message}, and {opt['label']} {why}")
         new = next((c["value"] for c in opt["choice"] if not _unmet(c, s.values)), None)
         if new is None:
@@ -1213,9 +1359,11 @@ def note_lock(spec, nid, tab_titles=None):
     if spec.note_on.get(nid):
         users = [u for u in dict.fromkeys(spec.note_refs.get(nid, [])) if u != nid]
         return ("Note '" + "', '".join(note_title(lib, u) for u in users[:2]) + "' refers to it") if users else ""
-    if nid in spec.auto_off:                      # on by default, but its element is not drawn
-        return "Not drawn: " + ", ".join(element_label(lib, e) for e in spec.auto_off[nid]) + \
-               " (see the Drawing elements page)"
+    pair = {e for e in pair_closure(lib, nid)      # ticking a paired note switches these on (or draws the samples)
+            if not element_on(spec, e) and not element_missing(spec, e)}
+    gone = [e for e in spec.auto_off.get(nid, []) if e not in pair]
+    if nid in spec.auto_off and gone:             # on by default, but its element is not drawn
+        return _note_not_drawn(spec, gone)
     if n["parent"] and not spec.note_on.get(n["parent"]):
         return f"Shown only with note '{note_title(lib, n['parent'])}'"
     if nid in lib._when and not eval_when(lib._when[nid], spec.values, n["when"], f"note {nid!r}"):
@@ -1224,28 +1372,272 @@ def note_lock(spec, nid, tab_titles=None):
         if o["id"] != nid and o["parent"] == n["parent"] and o["order"] == n["order"] and spec.note_on.get(o["id"]):
             return f"Alternative to note '{note_title(lib, o['id'])}', which is shown"
     if spec.drawn is not None:
-        miss = [e for e in n.get("elements", []) if e not in spec.drawn]
+        miss = [e for e in n.get("elements", []) if e not in spec.drawn and e not in pair]
         if miss:
-            return "Not drawn: " + ", ".join(element_label(lib, e) for e in miss) + " (see the Drawing elements page)"
+            return _note_not_drawn(spec, miss)
     return ""
 
 
-def element_change(lib, table, facts, eid, on, groups):
-    """-> (a copy of `table` with element `eid` on or off, messages): the notes that go off with it
-    (they rely on it and were on only by default) or come back with it."""
-    before = resolve(lib, table, facts, strict=False, groups=groups).auto_off
+def _ancestors(lib, eid):
+    out = []
+    eid = lib._el.get(eid, {}).get("parent", "")
+    while eid:
+        out.append(eid)
+        eid = lib._el[eid]["parent"]
+    return out
+
+
+def _note_chain(lib, nid):
+    """`nid` and its parent notes, nearest first."""
+    out = []
+    while nid and nid in lib._note:
+        out.append(nid)
+        nid = lib._note[nid]["parent"]
+    return out
+
+
+def _follow(lib, table, facts, groups, eid, on, samples=None):
+    """-> a copy of `table` with element `eid` on or off and the notes paired with it following:
+    switching off also switches off the child elements and their paired notes; switching on also
+    switches on the parent elements, the child elements that were off only with it (and the notes
+    paired with all of those), and the parent notes of each paired note.
+    -> (the table, the elements switched with `eid` first)."""
     t = set_element(table, eid, on)
-    after = resolve(lib, t, facts, strict=False, groups=groups).auto_off
-    label = element_label(lib, eid)
-    gone = [n for n in after if n not in before]
-    back = [n for n in before if n not in after]
+    has = set(groups or ()) | set(samples or ())
+    els = [eid]
+    if on:
+        for a in _ancestors(lib, eid):
+            t = set_element(t, a, True)
+            els.append(a)
+        still_off = set(t["elements"]["off"])
+        for d in sorted(_descendants(lib, eid)):          # children that come back with it, and their notes
+            if d not in still_off and not (set(_ancestors(lib, d)) & still_off) and (groups is None or d in has):
+                els.append(d)
+    else:
+        els += sorted(_descendants(lib, eid))
+    r = resolve(lib, t, facts, strict=False, groups=groups, samples=samples)
+    for e in els:
+        for nid in pair_notes(lib, e, r.values):
+            for n in (_note_chain(lib, nid) if on else [nid]):
+                t = toggle_note(t, r, n, on)
+    return t, els
+
+
+def _changed_notes(lib, before, after, on, label):
     names = lambda ids: ", ".join(f"'{note_title(lib, i)}'" for i in ids)
+    paired = [n for n in lib.pair_el if before.note_on.get(n) != after.note_on.get(n)]
+    gone = [n for n in after.auto_off if n not in before.auto_off and n not in paired]
+    back = [n for n in before.auto_off if n not in after.auto_off and n not in paired]
     msgs = []
+    if paired:
+        msgs.append(f"Notes {names(paired)} are {'on' if on else 'off'} with {label}.")
     if gone:
         msgs.append(f"Notes {names(gone)} are off while {label} is off.")
     if back:
         msgs.append(f"Notes {names(back)} are on again.")
-    return t, msgs
+    return msgs
+
+
+def element_change(lib, table, facts, eid, on, groups, draw=None):
+    """-> (a copy of `table` with element `eid` on or off, messages): the notes paired with it
+    (elements.toml `notes`) switch with it; the other notes that rely on it go off with it (they
+    were on only by default) or come back with it.  With `draw` (a `DrawText`), switching on an
+    element that has nothing drawn but the draft's sample items adds them to `draw.text`."""
+    if draw is not None:
+        groups = draw.groups
+    samples = draw.samples if draw is not None else None
+    before = resolve(lib, table, facts, strict=False, groups=groups, samples=samples)
+    t, els = _follow(lib, table, facts, groups, eid, on, samples)
+    t, added = _add_samples(lib, t, facts, before, els, on, draw)
+    after = resolve(lib, t, facts, strict=False, groups=draw.groups if draw is not None else groups,
+                    samples=draw.samples if draw is not None else None)
+    return t, _changed_notes(lib, before, after, on, element_label(lib, eid)) + added
+
+
+def note_change(lib, table, facts, nid, want, groups, draw=None):
+    """-> (a copy of `table` with note `nid` shown or hidden, messages): a note paired with a
+    drawing element (elements.toml `notes`) switches that element with it (adding the draft's
+    sample items to `draw.text` when the element has nothing drawn, as `element_change` does)."""
+    if draw is not None:
+        groups = draw.groups
+    samples = draw.samples if draw is not None else None
+    r = resolve(lib, table, facts, strict=False, groups=groups, samples=samples)
+    t = toggle_note(table, r, nid, want)
+    eid = lib.pair_el.get(nid, "")
+    if not eid:
+        return t, []
+    if want == element_on(r, eid):
+        return t, []                                       # the element is already as the note
+    t, els = _follow(lib, t, facts, groups, eid, want, samples)
+    t, added = _add_samples(lib, t, facts, r, els, want, draw)
+    r2 = resolve(lib, t, facts, strict=False, groups=draw.groups if draw is not None else groups,
+                 samples=draw.samples if draw is not None else None)
+    others = [n for n in lib.pair_el if n != nid and r.note_on.get(n) != r2.note_on.get(n)]
+    msgs = [f"'{element_label(lib, eid)}' is {'on' if want else 'off'} with the note."]
+    if others:
+        msgs.append("Notes " + ", ".join(f"'{note_title(lib, i)}'" for i in others) +
+                    f" are {'on' if want else 'off'} with it.")
+    return t, msgs + added
+
+
+# ---------------------------------------------------------------- the draft's sample items
+# fab_draft writes the items a board needs a person to place (datums B and C, the frames, the hole
+# tags) as commented-out items under a "TODO (sheet 1)" header.  Switching their element on in the
+# window uncomments them, so nothing is typed by hand.
+_TODO_HEADER = re.compile(r"^# -+ TODO \(sheet \d\)")
+_SAMPLE_START = re.compile(r"^# \[\[sheet([12])\]\]\s*$")
+_SAMPLE_FIELD = re.compile(r"^# ([A-Za-z_]\w*) = (.*)$")
+_TOL_OPTION = {"position": "position_tol", "profile": "profile_tol"}
+
+
+def sample_blocks(text):
+    """-> [{first, last, sheet, item}] for the commented-out items under the draft's TODO header:
+    the lines `first` .. `last` - 1 of `text` are the item, `item` its fields as a dict."""
+    lines = text.splitlines()
+    out, inside, i = [], False, 0
+    while i < len(lines):
+        if _TODO_HEADER.match(lines[i]):
+            inside = True
+        elif lines[i].startswith("# ---"):
+            inside = False
+        elif inside and (m := _SAMPLE_START.match(lines[i])):
+            j, fields = i + 1, []
+            while j < len(lines) and (f := _SAMPLE_FIELD.match(lines[j])):
+                fields.append(f"{f[1]} = {f[2]}")
+                j += 1
+            try:
+                item = tomllib.loads("\n".join(fields))
+            except tomllib.TOMLDecodeError:
+                item = {}
+            if item.get("group") and item.get("type"):
+                out.append({"first": i, "last": j, "sheet": int(m[1]), "item": item})
+            i = j
+            continue
+        i += 1
+    return out
+
+
+def sample_groups(text):
+    """-> the set of element groups that have commented-out sample items in `text`."""
+    return {b["item"]["group"] for b in sample_blocks(text)}
+
+
+def _frame_tol(value):
+    """-> the inch figure a frame prints for a tolerance value like '.010 [0.25]', None for TBD."""
+    m = re.match(r"\s*(\d*\.\d+)", str(value))
+    return m[1] if m else None
+
+
+def use_samples(text, groups, values):
+    """-> (text, items, tbd): `text` with the commented-out sample items of the element `groups`
+    switched on (only their comment marks change; a frame's `tol = "TBD"` becomes the spec's value
+    when it has one), the items' fields, and the option ids a sample leaves as TBD."""
+    blocks = [b for b in sample_blocks(text) if b["item"]["group"] in groups]
+    lines, tbd = text.splitlines(keepends=True), []
+    for b in blocks:
+        for k in range(b["first"], b["last"]):
+            lines[k] = lines[k][2:]
+        it = b["item"]
+        oid = _TOL_OPTION.get(it.get("symbol")) if it["type"] == "fcf" and it.get("tol") == "TBD" else None
+        if oid:
+            tol = _frame_tol(values.get(oid, ""))
+            if tol:
+                k = next(k for k in range(b["first"], b["last"]) if lines[k].startswith("tol = "))
+                lines[k] = lines[k].replace('"TBD"', f'"{tol}"', 1)
+            elif oid not in tbd:
+                tbd.append(oid)
+    if any(b["item"]["type"] == "datum" for b in blocks) and "TBD" in str(values.get("datum_bc", "")):
+        tbd.insert(0, "datum_bc")
+    return "".join(lines), [b["item"] for b in blocks], tbd
+
+
+class DrawText:
+    """The drawing toml's text as the window holds it: the file as read, plus the sample items
+    switched on since.  `groups` is `item_groups` of it (None when empty), `samples` the groups that
+    still have commented-out samples, `changed` whether it differs from the file."""
+
+    def __init__(self, text=""):
+        self.text = self.saved = text
+        self._parse()
+
+    def _parse(self):
+        try:
+            self.data = tomllib.loads(self.text)
+        except tomllib.TOMLDecodeError:
+            self.data = {}
+        self.groups = item_groups(self.data) or None
+        self.samples = sample_groups(self.text)
+
+    @property
+    def changed(self):
+        return self.text != self.saved
+
+    def use(self, groups, values):
+        """Switch on the samples of `groups`; -> (items, tbd) as `use_samples`."""
+        self.text, items, tbd = use_samples(self.text, groups, values)
+        self._parse()
+        return items, tbd
+
+    def datum_a(self):
+        """-> the group of the item that draws datum A (the stack-up's `datum`), None if none does."""
+        for sh in ("sheet1", "sheet2"):
+            for it in self.data.get(sh, []):
+                d = it.get("datum")
+                if (it.get("type") == "datum" and it.get("letter") == "A") or \
+                        (isinstance(d, dict) and d.get("letter") == "A"):
+                    return it.get("group") or ""
+        return None
+
+
+def _list_words(words):
+    return words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1]
+
+
+def _add_samples(lib, t, facts, before, els, on, draw):
+    """Switch on the draft's samples for the elements `els` that had nothing drawn; -> (the table, with
+    the notes the draft switched off for want of those elements back on; [the one message saying what
+    was added, that the positions are samples, how datum A is shown, which notes came back and what
+    is still TBD], [] when nothing was added)."""
+    if not (on and draw is not None and before.drawn is not None):
+        return t, []
+    need = [e for e in els if e not in before.drawn and e in draw.samples]
+    if not need:
+        return t, []
+    values = resolve(lib, t, facts, strict=False, groups=draw.groups, samples=draw.samples).values
+    items, tbd = draw.use(set(need), values)
+    r2 = resolve(lib, t, facts, strict=False, groups=draw.groups, samples=draw.samples)
+    back = [n for n in t["notes"]["off"] if n in lib._note and r2.note_auto.get(n)       # off only for want of them
+            and lib._note[n].get("elements") and all(e in r2.drawn for e in lib._note[n]["elements"])
+            and not all(e in before.drawn for e in lib._note[n]["elements"])]
+    for n in back:
+        for c in _note_chain(lib, n):
+            t = toggle_note(t, r2, c, True)
+    letters = [i["letter"] for i in items if i["type"] == "datum"]
+    frames = [i for i in items if i["type"] == "fcf"]
+    tags = [i for i in items if i["type"] == "tag"]
+    parts = []
+    if letters:
+        parts.append(("datum " if len(letters) == 1 else "datums ") + _list_words(letters))
+    if frames:
+        parts.append(f"{len(frames)} feature control frame{'s' * (len(frames) > 1)}")
+    if any(i["type"] == "callout" for i in items):
+        parts.append("the board profile callout")
+    if tags:
+        parts.append(f"{len(tags)} hole tag{'s' * (len(tags) > 1)}")
+    msg = "Added to fab_drawing.toml: " + (_list_words(parts) if parts else "the sample items") + \
+          ". Their positions are samples: check them by eye."
+    if "datums" in need:
+        g = draw.datum_a()
+        if g is None:
+            msg += " Datum A is not drawn: add a datum A to the stack-up item (see FORMAT.md)."
+        else:
+            msg += f" Datum A is drawn with the {element_label(lib, g)}" + \
+                   (", which is off: switch it on." if g in t["elements"]["off"] else ".")
+    if back:
+        msg += " Notes " + ", ".join(f"'{note_title(lib, n)}'" for n in back) + " are on again."
+    if tbd:
+        msg += " Still to fill in: " + ", ".join(lib.option(k)["label"] for k in tbd) + "."
+    return t, [msg]
 
 
 def set_element(table, eid, on):
@@ -1590,6 +1982,39 @@ def board_facts(pcb):
     return facts
 
 
+def board_words(s, facts):
+    """-> the names a drawing's labels use for the board facts the stack-up prints, from the resolved
+    spec `s` and the board's `facts` (board_facts): `mask_colour`, `legend_colour` and `finish` in the
+    library's words (the option's printed text, as the notes say them; "" while Board Setup leaves it
+    unset), and `copper_oz`, `copper_oz_inner` (ounces, or None)."""
+    def say(oid):
+        try:
+            return "" if oid in s.unset else s.shown(oid)
+        except KeyError:
+            return ""
+    return {"mask_colour": say("mask_colour"), "legend_colour": say("legend_colour"), "finish": say("finish"),
+            "copper_oz": facts.get("copper_oz"), "copper_oz_inner": facts.get("copper_oz_inner")}
+
+
+# Finish words a drawing label may carry, by finish family: a label whose words name one family and a
+# board that says another disagree.  First match wins, so the longer names come first.
+FINISH_WORDS = (("enepig", ("ENEPIG", "PALLADIUM")), ("enig", ("ENIG", "IMMERSION GOLD")),
+                ("hasl", ("HASL", "HOT-AIR", "HOT AIR")), ("hard_gold", ("HARD GOLD",)),
+                ("iag", ("IMMERSION SILVER",)), ("isn", ("IMMERSION TIN",)), ("osp", ("OSP", "ORGANIC SOLDERABILITY")),
+                ("snpb", ("TIN-LEAD", "TIN LEAD", "SNPB", "FUSED", "REFLOW")))
+
+
+def finish_family(text):
+    """-> the finish family `text` names (a key of FINISH_WORDS), or None when it names none."""
+    up = (text or "").upper()
+    return next((fam for fam, words in FINISH_WORDS if any(w in up for w in words)), None)
+
+
+def finish_family_of(value):
+    """-> the family of a `finish` option value ("hasl_snpb" and "hasl_pbfree" are both "hasl")."""
+    return "hasl" if str(value).startswith("hasl") else value
+
+
 # ---------------------------------------------------------------- the window's outputs and modes
 def output_rules(chosen):
     """-> (the outputs to make, in OUTPUTS order, and the set the rules force on) for the ticked
@@ -1612,10 +2037,12 @@ def window_mode(toml_exists, can_draft, drafted=False):
 
 
 def generate_blocked(s, chosen, mode):
-    """Why Generate cannot run now ("" when it can): a contradiction in the spec, no output
-    ticked, or no draft yet."""
+    """Why Generate cannot run now ("" when it can): no draft yet, a Board Setup setting left unset,
+    a contradiction in the spec, or no output ticked."""
     if mode == "draft":
         return "Create the draft first: there is no fabrication drawing yet."
+    if s is not None and s.unset:
+        return unset_message(s)
     if s is not None and s.conflicts:
         return "The specification contradicts itself; fix that first."
     if not output_rules(chosen)[0]:

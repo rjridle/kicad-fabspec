@@ -1,0 +1,454 @@
+"""test_g_draw.py -- the fab-draw fixes of the 2026-11-12 user review (findings 1, 2, 7, 8, 9b; round 2: A, B)
+
+Finding 1: the notes continued on sheet 2 wrap at sheet 1's width and are refused over the view.
+Finding 2: the drafted stack-up hangs below the drill table's bottom (table_bottom) and keeps a
+           right margin from the border.
+Finding 7: one warning, for the items that print, in the window's words.
+Finding 8: Generate reports the PDF where it was installed, not the scratch folder.
+Finding 9b: the draft writes the board thickness as an expression, with no frozen check.
+Round 2 A: every stack-up label that states a board fact is an expression that follows Board Setup;
+           an old label whose typed words plainly disagree draws one warning.
+Round 2 B: the view titles are placed clear of the notes columns, or the draft says it cannot.
+
+Usage:
+  python3 -m unittest tests.test_g_draw      (from the plugin tree root, PYTHONPATH=.)
+  tests/run.sh                        (runs every test file by discovery)
+
+Outputs:
+  unittest's report; scratch files only in temporary directories, removed afterwards.
+
+Library: imported by tests/run.sh (unittest discovery)
+"""
+import copy
+import re
+import shutil
+import tempfile
+import tomllib
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from fabtools import FabError, draft, drawing, package, plot
+from tests import boardfill
+
+HERE = Path(__file__).resolve().parent
+FXB = HERE / "fixtures" / "b"
+PRESET, TODAY = "nasa-gsfc-class3a-space", "2026-01-02"
+
+
+def board_text(name):
+    with open(FXB / name / f"{name}.kicad_pcb", encoding="utf-8", newline="") as fh:
+        return fh.read()
+
+
+def drafted(name="rect", lines=None):
+    pcb = FXB / name / f"{name}.kicad_pcb"
+    return draft.draft(pcb, PRESET, TODAY, (lines if lines is not None else []).append)
+
+
+def texts(board):
+    """{text: (x, y)} of the gr_text items of a board text."""
+    return {m.group(1): (float(m.group(2)), float(m.group(3))) for m in
+            re.finditer(r'\(gr_text "((?:[^"\\]|\\.)*)"\s+\(at ([-\d.]+) ([-\d.]+)', board)}
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(boardfill.patch())         # the fixtures leave Board Setup settings unset
+
+
+class NotesOnSheet2(Base):
+    """Finding 1."""
+
+    def test_sheet2_wraps_at_sheet1s_width_whatever_its_own_says(self):
+        text = "\n".join(f"{i}.|NOTE {i}. " + "WORD " * 60 for i in range(1, 8))
+        for w2 in (100.0, 168.0):
+            cfg = {"text": text, "sheet1": {"at": [12.0, 19.0], "width": 100.0, "bottom": 120.0},
+                   "sheet2": {"heading": "H", "heading_at": [12.0, 14.0], "at": [12.0, 19.0], "width": w2}}
+            notes = drawing.Notes(cfg, drawing.STYLE, True)
+            col1, col2 = notes.lines(1), notes.lines(2)
+            self.assertTrue(col2)
+            wide = max(len(ln) for ln in col2) * drawing.CH * drawing.STYLE["TXT"]
+            self.assertLessEqual(wide, 100.0, f"sheet2 width {w2}")
+            self.assertLessEqual(max(len(ln) for ln in col1), max(len(ln) for ln in col2) + 4)
+
+    def board_view(self, data, raw):
+        """The board view on sheet 2 in the reading frame: (x0, y0, x1, y1)."""
+        x0, y0, x1, y1 = drawing.Board(raw.replace("\r\n", "\n")).edge_bbox
+        W = drawing.PAPER[data.get("page", {}).get("paper", "B")][0]
+        if data.get("page", {}).get("sheet2_view", "secondary") == "secondary":
+            x0, x1 = W - x1, W - x0
+        return x0, y0, x1, y1
+
+    def test_notes_over_the_view_on_sheet_2_are_refused(self):
+        base = HERE / "fixtures" / "a"
+        raw = (base / "board_lf.kicad_pcb").read_bytes().decode()
+        with open(base / "drawing_b.toml", "rb") as fh:
+            data = tomllib.load(fh)
+        drawing.edit_text(data, raw)                                  # as it is: clear
+        for view in ("secondary", "primary"):
+            d = copy.deepcopy(data)
+            d.setdefault("page", {})["sheet2_view"] = view
+            x0, y0, x1, y1 = self.board_view(d, raw)
+            d["notes"]["sheet2"]["at"] = [(x0 + x1) / 2, (y0 + y1) / 2]
+            with self.assertRaises(FabError, msg=view) as cm:
+                drawing.edit_text(d, raw)
+            self.assertIn("over the board view", str(cm.exception))
+            self.assertIn("sheet 2", str(cm.exception))
+
+    def test_notes_clear_of_the_view_are_not_refused_even_when_close(self):
+        base = HERE / "fixtures" / "a"
+        raw = (base / "board_lf.kicad_pcb").read_bytes().decode()
+        with open(base / "drawing_b.toml", "rb") as fh:
+            data = tomllib.load(fh)
+        data.setdefault("page", {})["sheet2_view"] = "primary"
+        x0, y0, x1, y1 = self.board_view(data, raw)
+        data["notes"]["sheet2"]["at"] = [x1 + 40.0, y0]               # right of the view, far enough
+        drawing.edit_text(data, raw)
+
+
+class StackUp(Base):
+    """Finding 2."""
+
+    def test_the_draft_places_the_stackup_from_the_drill_tables_bottom(self):
+        data = tomllib.loads(drafted())
+        self.assertEqual(data["geometry"]["DT_BOTTOM"], "table_bottom('drill_table')")
+        st = next(i for i in data["sheet1"] if i["type"] == "stackup")
+        self.assertRegex(st["at"][0], r"^TX \+ \d")
+        self.assertRegex(st["at"][1], r"^DT_BOTTOM \+ \d")
+
+    def test_a_longer_drill_table_pushes_the_stackup_down(self):
+        raw, pcb = board_text("rect"), FXB / "rect" / "rect.kicad_pcb"
+        data = tomllib.loads(drafted())
+        before = texts(drawing.edit_text(data, raw, pcb)[0])["STACK-UP (NOT TO SCALE)"]
+        longer = copy.deepcopy(data)
+        dt = next(i for i in longer["sheet1"] if i["type"] == "table")
+        dt["rows"] += [list(dt["rows"][0])] * 3
+        after = texts(drawing.edit_text(longer, raw, pcb)[0])["STACK-UP (NOT TO SCALE)"]
+        self.assertEqual(after[0], before[0])
+        self.assertAlmostEqual(after[1] - before[1], 3 * drawing.TABLE_ROW_H, places=3)
+
+    def test_table_bottom_names_a_missing_table(self):
+        data = tomllib.loads(drafted())
+        data["geometry"]["DT_BOTTOM"] = "table_bottom('no_such_group')"
+        with self.assertRaises(FabError) as cm:
+            drawing.edit_text(data, board_text("rect"), FXB / "rect" / "rect.kicad_pcb")
+        self.assertIn("no_such_group", str(cm.exception))
+
+    def test_the_new_placement_is_where_the_old_drafts_put_it(self):
+        """MARGIN[1] below the table's bottom: the same y as the literal the old draft wrote."""
+        data = tomllib.loads(drafted())
+        st = next(i for i in data["sheet1"] if i["type"] == "stackup")
+        dt = next(i for i in data["sheet1"] if i["type"] == "table")
+        bottom = draft.TABLE_Y + draft.ROW_H * (len(dt["rows"]) + 1) + drawing.TABLE_FOOTER
+        up = len((st.get("legend_primary") or {}).get("labels", []))
+        want = bottom + draft.MARGIN[1] + up * draft.PITCH
+        out = texts(drawing.edit_text(data, board_text("rect"), FXB / "rect" / "rect.kicad_pcb")[0])
+        title_y = out["STACK-UP (NOT TO SCALE)"][1]
+        self.assertAlmostEqual(title_y, want - 7.0 - up * draft.PITCH, places=2)
+
+    def test_the_layer_text_keeps_a_right_margin_from_the_border(self):
+        limit = draft.BORDER[2] - draft.MARGIN[0]
+        for name in ("rect", "round", "arcs"):
+            with self.subTest(name):
+                data = tomllib.loads(drafted(name))
+                out = drawing.edit_text(data, board_text(name), FXB / name / f"{name}.kicad_pcb")[0]
+                st = next(i for i in data["sheet1"] if i["type"] == "stackup")
+                x0 = data["geometry"]["TX"] + float(st["at"][0].split("+")[1])
+                for s, (x, _) in texts(out).items():
+                    if abs(x - (x0 + st["width"] + 10.0)) < 1e-6:        # a layer or legend label
+                        end = x + len(re.sub(r"\\n", "", s)) * drawing.CH * drawing.STYLE["TXT"]
+                        self.assertLessEqual(end, limit + 1e-6, s)
+
+    def test_the_stackup_moves_left_when_its_text_would_reach_the_border(self):
+        base = tomllib.loads(drafted())
+        st0 = next(i for i in base["sheet1"] if i["type"] == "stackup")
+        with mock.patch.object(draft, "CH_MM", 2.2):                      # wider letters: longer text
+            lines = []
+            data = tomllib.loads(drafted(lines=lines))
+        st = next(i for i in data["sheet1"] if i["type"] == "stackup")
+        self.assertLess(float(st["at"][0].split("+")[1]), float(st0["at"][0].split("+")[1]))
+        with mock.patch.object(draft, "CH_MM", 9.0):                      # nothing fits: said so
+            lines = []
+            drafted(lines=lines)
+        self.assertTrue(any(ln.startswith("stack-up: its layer text") for ln in lines), lines)
+
+
+class LiteralNoteWarning(Base):
+    """Finding 7."""
+
+    ITEMS = [{"type": "text", "s": "SEE NOTE 8", "group": "drill_table", "at": [0, 0]},
+             {"type": "text", "s": "BLACK SOLDER MASK, NOTE 8.2", "group": "stackup", "at": [0, 0]},
+             {"type": "text", "s": "FABRICATION NOTES 1-10", "group": "stackup", "at": [0, 0]},
+             {"type": "text", "s": "FREE NOTE 3", "at": [0, 0]}]
+
+    def test_only_the_items_that_print_are_listed(self):
+        d = {"sheet1": self.ITEMS, "sheet2": [{"type": "text", "s": "OTHER SHEET NOTE 4", "group": "ddt"}]}
+        both = drawing.literal_note_items(d)
+        self.assertEqual([t for _, t in both], ["SEE NOTE 8", "BLACK SOLDER MASK, NOTE 8.2",
+                                                "FABRICATION NOTES 1-10", "FREE NOTE 3", "OTHER SHEET NOTE 4"])
+        self.assertEqual([g for g, _ in drawing.literal_note_items(d, {"stackup"})],
+                         ["drill_table", None, "ddt"])
+        self.assertEqual([t for _, t in drawing.literal_note_items(d, set(), two=False)][-1], "FREE NOTE 3")
+        self.assertEqual(drawing.literal_note_items(d, {"drill_table", "stackup", "ddt"}),
+                         [(None, "FREE NOTE 3")])
+        self.assertEqual(drawing.literal_note_refs(d), [t for _, t in both])        # unchanged: every item
+
+    def test_the_warning_is_in_the_windows_words(self):
+        refs = drawing.literal_note_items({"sheet1": self.ITEMS})
+        w = drawing.literal_note_warning(refs, {"drill_table": "Drill table", "stackup": "Stack-up diagram"})
+        self.assertIn("Drill table: 'SEE NOTE 8'", w)
+        self.assertIn("Stack-up diagram: 'BLACK SOLDER MASK, NOTE 8.2', 'FABRICATION NOTES 1-10'", w)
+        self.assertIn("Items without an element: 'FREE NOTE 3'", w)
+        main, _, fix = w.partition("To fix it")
+        self.assertIn("renumbered", main)
+        self.assertIn("points at the wrong note", main)
+        self.assertNotIn("note[", main)                         # no toml syntax in the main sentence
+        self.assertIn("{note[", fix)                            # it comes last, as the fix
+
+    def test_edit_text_warns_once_and_only_for_what_prints(self):
+        pcb = FXB / "rect" / "rect.kicad_pcb"
+        data = tomllib.loads(drafted())
+        data["sheet1"] += [dict(i, at=[10, 10]) for i in self.ITEMS[:3]]
+        msg = drawing.edit_text(data, board_text("rect"), pcb)[1]
+        self.assertEqual(msg.count("warning:"), 1)
+        self.assertIn("Drill table: 'SEE NOTE 8'", msg)
+        self.assertIn("Stack-up diagram: 'BLACK SOLDER MASK, NOTE 8.2'", msg)
+        off = copy.deepcopy(data)
+        off["spec"].setdefault("elements", {})["off"] = ["stackup"]
+        msg = drawing.edit_text(off, board_text("rect"), pcb)[1]
+        self.assertIn("Drill table: 'SEE NOTE 8'", msg)
+        self.assertNotIn("Stack-up diagram", msg)
+        self.assertNotIn("BLACK SOLDER MASK", msg)
+        off["spec"]["elements"]["off"] = ["stackup", "drill_table"]
+        self.assertNotIn("warning", drawing.edit_text(off, board_text("rect"), pcb)[1])
+
+    def test_a_child_element_off_with_its_parent_is_not_reported(self):
+        pcb = FXB / "rect" / "rect.kicad_pcb"
+        data = tomllib.loads(drafted())
+        data["sheet1"].append({"type": "text", "s": "TAG NOTE 9", "group": "hole_tags", "at": [10, 10]})
+        data["spec"].setdefault("elements", {})["off"] = ["drill_table"]      # hole_tags goes with it
+        self.assertNotIn("TAG NOTE 9", drawing.edit_text(data, board_text("rect"), pcb)[1])
+
+
+class WroteMessage(unittest.TestCase):
+    """Finding 8."""
+
+    def test_generate_reports_the_pdf_where_it_was_installed(self):
+        from tests.test_a_package import FakeCli
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            pcb = tmp / "bd.kicad_pcb"
+            pcb.write_text("(kicad_pcb\r\n\t(general)\r\n)\r\n", encoding="utf-8", newline="")
+            (tmp / "fabrication").mkdir()
+
+            def sheet(cli, fmt, folder, name, layers, mirror, board, cfg):
+                p = Path(folder) / f"{name}.{fmt}"
+                p.write_text("x")
+                return p
+
+            def merge(pages, out, title=None):
+                Path(out).write_text("merged")
+
+            lines = []
+            with mock.patch.object(plot, "plot_sheet", sheet), mock.patch.object(plot.pdf, "merge", merge), \
+                    mock.patch.object(plot, "use_theme", lambda c: Path(".")):
+                package.run(pcb, FakeCli(), ["fab_pdf"], report=lines.append)
+            wrote = [ln for ln in lines if ln.startswith("wrote ")]
+            self.assertEqual(wrote, [f"wrote {tmp / 'fabrication' / 'bd_FAB_DRAWING.pdf'} (1 sheets)"])
+            self.assertFalse([ln for ln in lines if ".fabtools-" in ln], lines)
+            self.assertTrue((tmp / "fabrication" / "bd_FAB_DRAWING.pdf").is_file())
+
+    def test_no_step_names_the_scratch_folder(self):
+        """The other steps' messages: none carries .fabtools-XXXX.tmp."""
+        src = "\n".join((Path(f).read_text() for f in (plot.__file__, package.__file__)))
+        for ln in src.splitlines():
+            if "report(" in ln and "wrote" in ln.lower():
+                self.assertNotIn("staged", ln)
+        for f in ("assembly.py", "export.py"):
+            for ln in (Path(plot.__file__).parent / f).read_text().splitlines():
+                if "report(" in ln and ("wrote" in ln.lower() or "tmp" in ln):
+                    self.assertNotIn("tmp", ln, f)
+
+
+class FrozenThickness(Base):
+    """Finding 9b."""
+
+    def test_the_draft_freezes_no_thickness_check_or_label(self):
+        text = drafted()
+        data = tomllib.loads(text)
+        self.assertFalse([c for c in data["checks"] if "thickness" in c], data["checks"])
+        st = next(i for i in data["sheet1"] if i["type"] == "stackup")
+        self.assertEqual(st["thickness"]["label"], "{inch(thickness)} [{thickness:.2f}]")
+
+    def test_a_thickness_change_in_board_setup_flows_into_the_label(self):
+        raw, pcb = board_text("rect"), FXB / "rect" / "rect.kicad_pcb"
+        data = tomllib.loads(drafted())
+        m = re.search(r"\(thickness ([\d.]+)\)", raw)
+        self.assertTrue(m)
+        was = texts(drawing.edit_text(data, raw, pcb)[0])
+        self.assertIn(".063 [1.60]", was)                       # as drafted
+        changed = raw.replace(m.group(0), "(thickness 2.4)", 1)
+        now = texts(drawing.edit_text(data, changed, pcb)[0])
+        self.assertIn(".094 [2.40]", now)                       # no frozen check stops the run
+        self.assertNotIn(".063 [1.60]", now)
+
+    def test_the_other_drafted_checks_are_kept(self):
+        data = tomllib.loads(drafted())
+        self.assertTrue(any(c.startswith("copper_layers ==") for c in data["checks"]))
+        self.assertTrue(any("count_holes" in c for c in data["checks"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+def scratch_edit(case, toml, board):
+    """-> (board text after edit_text, its summary): `toml` (text) on the board text `board`, written to a
+    scratch project so that Board Setup is read from `board`."""
+    tmp = Path(tempfile.mkdtemp())
+    case.addCleanup(shutil.rmtree, tmp, True)
+    pcb = tmp / "rect.kicad_pcb"
+    pcb.write_bytes(board.encode("utf-8"))
+    return drawing.edit_text(tomllib.loads(toml), board, pcb)
+
+
+def stackup_labels(toml):
+    st = next(i for i in tomllib.loads(toml)["sheet1"] if i["type"] == "stackup")
+    return [lb for ly in st["layers"] for lb in ly["labels"]] + st["legend"]["labels"] + st.get(
+        "legend_primary", {}).get("labels", [])
+
+
+class StackUpFollowsBoardSetup(Base):
+    """Round 2 A."""
+
+    def test_the_draft_writes_every_board_fact_as_an_expression(self):
+        labels = stackup_labels(drafted())
+        text = "\n".join(labels)
+        for part in ("{mask_colour + ' ' if mask_colour else ''}SOLDER MASK", "{oz_text(coppers[0].thickness)} OZ CU",
+                     "{oz_text(coppers[1].thickness)} OZ CU", "{(dielectrics[0].material or 'TBD').upper()}",
+                     "{inch(dielectrics[1].thickness)} [{dielectrics[1].thickness:.2f}] NOM", "FINISH: {finish},"):
+            self.assertIn(part, text)
+        self.assertIsNone(re.search(r"\d OZ|\.\d{3} \[|BLACK|GREEN|ENIG", text), text)   # nothing frozen
+        self.assertNotIn("TBD OZ", text)
+
+    def test_a_board_setup_change_flows_into_the_printed_labels(self):
+        toml, board = drafted(), board_text("rect")
+        a, b = board.index("(stackup"), board.index("(copper_finish")
+        stack = board[a:b].replace('(color "Black")', '(color "Red")').replace("(thickness 0.035)", "(thickness 0.0175)")
+        stack = stack.replace("(thickness 1.26)", "(thickness 0.86)")
+        changed = board[:a] + stack + board[b:].replace('(copper_finish "ENIG")', '(copper_finish "OSP")', 1)
+        changed = changed.replace("(thickness 1.6)", "(thickness 1.2)", 1)
+        out, msg = scratch_edit(self, toml, changed)
+        printed = " | ".join(texts(out))
+        self.assertIn("RED SOLDER MASK, NOTE", printed)
+        self.assertIn("1/2 OZ CU", printed)
+        self.assertIn(".034 [0.86] NOM", printed)
+        self.assertIn(".047 [1.20]", printed)
+        self.assertIn("FINISH: ORGANIC SOLDERABILITY PRESERVATIVE", printed.upper())
+        self.assertNotIn("typed before Board Setup changed", msg)          # an expression is never stale
+        base, _ = scratch_edit(self, toml, board)                           # and the unchanged board prints as before
+        self.assertIn("BLACK SOLDER MASK, NOTE", " | ".join(texts(base)))
+
+    def test_the_names_are_the_librarys_words(self):
+        out, _ = scratch_edit(self, drafted(), board_text("rect"))
+        printed = " | ".join(texts(out))
+        self.assertIn("FINISH: ELECTROLESS NICKEL IMMERSION GOLD (ENIG)", printed)     # not KiCad's "ENIG" alone
+        self.assertNotIn("FINISH: ENIG", printed)
+
+    OLD = {"{mask_colour + ' ' if mask_colour else ''}": "GREEN ", "FINISH: {finish}": "FINISH: FUSED TIN-LEAD",
+           "{oz_text(coppers[0].thickness)}": "2", "{inch(dielectrics[1].thickness)} [{dielectrics[1].thickness:.2f}]":
+           ".048 [1.21]", "{inch(thickness)} [{thickness:.2f}]": ".062 [1.57]"}
+
+    def old_toml(self, **keep):
+        t = drafted()
+        for k, v in self.OLD.items():
+            t = t.replace(k, keep.get(k, v))
+        return t
+
+    def test_an_old_label_that_disagrees_gets_one_warning_naming_it(self):
+        _, msg = scratch_edit(self, self.old_toml(), board_text("rect"))
+        self.assertEqual(msg.count("typed before Board Setup changed"), 1)
+        self.assertEqual(msg.count("warning:"), 1)
+        for part in ("Stack-up diagram: ", "'GREEN SOLDER MASK, NOTE …' says GREEN, but Board Setup says the "
+                     "solder mask colour is BLACK", "'FINISH: FUSED TIN-LEAD,' says FUSED TIN-LEAD, but Board Setup "
+                     "says the finish is ENIG", "'L1 PRIMARY: 2 OZ CU' says 2 OZ, but Board Setup says the copper "
+                     "weight of layer 1 is 1 OZ", "'.048 [1.21] NOM' does not match Board Setup, which says the "
+                     "layer's thickness is .050 [1.26]", "'.062 [1.57]' does not match Board Setup, which says "
+                     "the board thickness is .063 [1.60]"):
+            self.assertIn(part, msg)
+        self.assertEqual(msg.count("'GREEN SOLDER MASK, NOTE …'"), 1)        # top and bottom are one finding
+        main = msg.partition("To fix it")[0]
+        self.assertNotIn("{", main)                                          # no toml syntax before the fix
+
+    def test_labels_that_agree_or_say_nothing_comparable_do_not_warn(self):
+        t = self.old_toml(**{"{mask_colour + ' ' if mask_colour else ''}": "BLACK ",
+                             "FINISH: {finish}": "FINISH: ELECTROLESS NICKEL IMMERSION GOLD (ENIG)",
+                             "{oz_text(coppers[0].thickness)}": "1", "{inch(dielectrics[1].thickness)} "
+                             "[{dielectrics[1].thickness:.2f}]": ".050 [1.26]", "{inch(thickness)} [{thickness:.2f}]":
+                             ".063 [1.60]"})
+        _, msg = scratch_edit(self, t, board_text("rect"))
+        self.assertNotIn("typed before Board Setup changed", msg)
+        t = t.replace("FINISH: ELECTROLESS NICKEL IMMERSION GOLD (ENIG)", "FINISH: PER NOTE")   # names no finish
+        self.assertNotIn("typed before Board Setup changed", scratch_edit(self, t, board_text("rect"))[1])
+
+    def test_a_stack_up_that_does_not_print_is_not_judged(self):
+        data = tomllib.loads(self.old_toml())
+        data["spec"].setdefault("elements", {})["off"] = ["stackup"]
+        out = drawing.edit_text(data, board_text("rect"), FXB / "rect" / "rect.kicad_pcb")[1]
+        self.assertNotIn("typed before Board Setup changed", out)
+
+    def test_helpers(self):
+        from fabtools import facts, spec
+        self.assertEqual([facts.oz_text(x) for x in (0.0175, 0.035, 0.0525, 0.07, None)],
+                         ["1/2", "1", "1 1/2", "2", "TBD"])
+        fam = spec.finish_family
+        self.assertEqual([fam(x) for x in ("FUSED TIN-LEAD", "HASL WITH TIN-LEAD (63/37) SOLDER", "ENIG",
+                                           "ELECTROLESS NICKEL ELECTROLESS PALLADIUM IMMERSION GOLD", "SEE NOTE 9")],
+                         ["snpb", "hasl", "enig", "enepig", None])
+        self.assertEqual(spec.finish_family_of("hasl_pbfree"), "hasl")
+
+
+class ViewTitles(Base):
+    """Round 2 B."""
+
+    @staticmethod
+    def spans(board):
+        """-> [(text, left x, right x)] of the view titles on `board` text (the texts that end the sheets' titles)."""
+        out = []
+        for m in re.finditer(r'\(gr_text "([^"]*(?:SIDE \(LAYER \d+\)|VIEWED FROM[^"]*))"\s+\(at ([-\d.]+) ', board):
+            w = len(m.group(1)) * drawing.CH * (drawing.STYLE["VIEW"] if "LAYER" in m.group(1) else
+                                                 drawing.STYLE["TXT"])
+            out.append((m.group(1), float(m.group(2)) - w / 2, float(m.group(2)) + w / 2))
+        return out
+
+    def test_every_title_clears_the_notes_column_on_each_fixture(self):
+        for name in ("rect", "round", "arcs"):
+            toml = drafted(name)
+            self.assertRegex(toml, r'(?m)^VT = "C\.x( \+ [\d.]+)?"')
+            out, _ = scratch_edit(self, toml, board_text(name))
+            spans = self.spans(out)
+            self.assertEqual(len(spans), 3, (name, spans))              # sheet 1's title, sheet 2's title and its subtitle
+            for text, left, right in spans:
+                self.assertGreaterEqual(left, draft.NOTES_X[1] + draft.MARGIN[0] - 1e-6, (name, text))
+
+    def test_a_title_wider_than_the_gap_is_shifted_by_a_number_so_it_still_follows_the_board(self):
+        with mock.patch.dict(drawing.STYLE, {"VIEW": 6.0}):               # wide enough to reach the notes
+            lines = []
+            toml = drafted(lines=lines)
+            out, _ = scratch_edit(self, toml, board_text("rect"))
+        self.assertRegex(toml, r'(?m)^VT = "C\.x \+ [\d.]+"')
+        self.assertFalse([ln for ln in lines if ln.startswith("view titles:")], lines)
+        for text, left, _ in self.spans(out):
+            self.assertGreaterEqual(left, draft.NOTES_X[1] + draft.MARGIN[0] - 1e-6, text)
+
+    def test_a_board_that_leaves_no_room_for_the_titles_is_said(self):
+        lines = []
+        with mock.patch.dict(drawing.STYLE, {"VIEW": 12.0}):             # titles 240 mm wide
+            drafted(lines=lines)
+        said = [ln for ln in lines if ln.startswith("view titles:")]
+        self.assertEqual(len(said), 1, lines)                              # once, though render() runs more than once
+        self.assertIn("not room", said[0])
+        lines = []
+        drafted(lines=lines)
+        self.assertFalse(any(ln.startswith("view titles:") for ln in lines), lines)
