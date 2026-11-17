@@ -212,6 +212,7 @@ drills = [["--format","excellon","--excellon-separate-th","--generate-map","--ma
 drill_origin = "plot"                  # "plot" | "absolute"; default from useauxorigin
 schematic = true                       # also export the schematic PDF (default true)
 netlist = true                         # also export the IPC-D-356 netlist (default true)
+pnp = false                            # also export the position (pick-and-place) file (default false)
 zip = "{name}_fab_{date}.zip"          # {name} board name, {date} YYYY-MM-DD
 ```
 
@@ -224,6 +225,12 @@ on every run.
 the IPC-D-356 netlist a fabricator tests a Class 3 board against (the 100% bare-board
 electrical test of IPC-9252). `netlist = false` leaves it out.
 
+`pnp = true` adds `kicad-cli pcb export pos --format csv --units mm --side both
+--use-drill-file-origin`, which writes `fabrication/PnP/<name>-all-pos.csv` on every run that
+exports the data files (the `gerbers` step, and so `package`). The file is written with LF line
+endings, so an unchanged board gives a byte-identical file. It goes into the zip only when
+`README.txt` lists it (see below).
+
 ## `[assembly]`
 
 Optional; passed as is to `fabspec/assembly.py`, which documents its keys.
@@ -232,6 +239,9 @@ Optional; passed as is to `fabspec/assembly.py`, which documents its keys.
 
 `package` zips the files listed in `fabrication/README.txt`'s FILES section: the lines
 indented two spaces whose first token starts with the board name and ends in `.gbr`, `.drl`,
-`.gbrjob`, `.d356` or `.pdf`, up to the first blank line. Each is looked up in `fabrication/gerbers/`,
-then `fabrication/`; `README.txt` goes last. Without a `README.txt` the Design Data Table's
+`.gbrjob`, `.d356`, `.pdf` or `.csv`, up to the first blank line. The token may start with a
+subfolder of `fabrication/`, such as `PnP/<name>-all-pos.csv`. Each is looked up in
+`fabrication/gerbers/`, then `fabrication/`; `README.txt` goes last. A name inside the zip is flat
+(no folders). A line that names a file of the board with any other type stops the run with an
+error naming it, as a listed file that is not found does. Without a `README.txt` the Design Data Table's
 file cells are used and a message says so.

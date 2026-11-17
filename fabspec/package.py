@@ -12,8 +12,9 @@ The drawing step writes the board first.  Everything else is staged in a tempora
 directory (.fabspec-XXXX.tmp) and installed only when every requested step succeeded.
 
 The zip holds the lines of README.txt's FILES section (indented two spaces, first token
-starting with the board name and ending in .gbr, .drl, .gbrjob, .d356 or .pdf, up to the first
-blank line), looked up in gerbers/ and then fabrication/, then README.txt.  Without a
+starting with the board name (after an optional subfolder such as PnP/) and ending in .gbr, .drl,
+.gbrjob, .d356, .pdf or .csv, up to the first blank line), looked up in gerbers/ and then
+fabrication/, then README.txt; a line of the board with any other type stops the run, naming it.  Without a
 README.txt it holds the files in the fab drawing's Design Data Table and the fab drawing
 PDF instead, and says so.  The name is the toml's [export] zip, default
 "{name}_fab_{date}.zip" ({date} = today, YYYY-MM-DD).
@@ -44,7 +45,7 @@ from . import drawing, export, plot
 from .runner import replace_file
 
 STEPS = ("drawing", "fab_pdf", "gerbers", "schematic", "zip", "assembly")
-FILE_TYPES = (".gbr", ".drl", ".gbrjob", ".d356", ".pdf")
+FILE_TYPES = (".gbr", ".drl", ".gbrjob", ".d356", ".pdf", ".csv")
 
 
 def zip_name(pcb, cfg, today):
@@ -56,8 +57,15 @@ def zip_name(pcb, cfg, today):
         raise FabError(f"[export] zip = {pattern!r}: only {{name}} and {{date}} are allowed ({e})")
 
 
-def readme_files(readme_text, name):
-    """The file names of README.txt's FILES section, in order."""
+def _listed(token, name):
+    """True if `token` names a file of the board: `<name>...`, or `<folder>/<name>...` (no `..`)."""
+    parts = token.split("/")
+    return parts[-1].startswith(name) and ".." not in parts
+
+
+def readme_files(readme_text, name, rejected=None):
+    """The file names of README.txt's FILES section, in order.  A name of the board with a type the
+    zip does not take is appended to the list `rejected`, if one is given."""
     out, inside = [], False
     for ln in readme_text.splitlines():
         if not inside:
@@ -66,8 +74,12 @@ def readme_files(readme_text, name):
         if not ln.strip():
             break
         m = re.match(r"  (\S+)", ln)
-        if m and m.group(1).startswith(name) and m.group(1).endswith(FILE_TYPES) and m.group(1) not in out:
-            out.append(m.group(1))
+        if m and _listed(m.group(1), name):
+            if not m.group(1).endswith(FILE_TYPES):
+                if rejected is not None and m.group(1) not in rejected:
+                    rejected.append(m.group(1))
+            elif m.group(1) not in out:
+                out.append(m.group(1))
     return out
 
 
@@ -78,7 +90,7 @@ def table_files(data, name):
         for it in data.get(key, []):
             for row in it.get("rows", []):
                 cell = str(row[0]) if row else ""
-                if cell.startswith(name) and cell.endswith(FILE_TYPES) and cell not in out:
+                if _listed(cell, name) and cell.endswith(FILE_TYPES) and cell not in out:
                     out.append(cell)
     return out
 
@@ -90,7 +102,11 @@ def build_zip(pcb, data, dst, report):
     fab = pcb.parent / "fabrication"
     readme = fab / "README.txt"
     if readme.is_file():
-        names = readme_files(readme.read_text(encoding="utf-8", errors="replace"), name)
+        rejected = []
+        names = readme_files(readme.read_text(encoding="utf-8", errors="replace"), name, rejected)
+        if rejected:
+            raise FabError("README.txt lists files of a type the zip does not take "
+                           f"({', '.join(FILE_TYPES)}): " + ", ".join(rejected))
         extra = [readme]
         what = "README.txt"
     else:
@@ -105,7 +121,7 @@ def build_zip(pcb, data, dst, report):
         raise FabError(f"no files to zip: {what} lists none starting with {name}")
     files, missing = [], []
     for n in names:
-        for d in (fab / "gerbers", fab):
+        for d in (fab / "gerbers", fab):     # n may carry a subfolder, e.g. PnP/<name>-all-pos.csv
             if (d / n).is_file():
                 files.append(d / n)
                 break
@@ -116,7 +132,7 @@ def build_zip(pcb, data, dst, report):
                        + ", ".join(missing))
     with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as z:
         for f in files + extra:
-            z.write(f, f.name)
+            z.write(f, f.name)       # flat: the folder of a listed name is not kept
     report(f"zipped {len(files) + len(extra)} files ({what})")
 
 

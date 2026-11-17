@@ -140,8 +140,9 @@ only for viewing: the plot steps always pass the plugin's own sheets to `kicad-c
 
 **`README.txt` and the zip:** the zip holds the files listed in the `FILES` section of
 `fabrication/README.txt`: the lines indented by two spaces whose first word starts with
-the board's name and ends in `.gbr`, `.drl`, `.gbrjob`, `.d356` or `.pdf`, up to the first blank
-line. Each is looked up in `gerbers/` and then `fabrication/`. `README.txt` itself is
+the board's name and ends in `.gbr`, `.drl`, `.gbrjob`, `.d356`, `.pdf` or `.csv` (after an optional subfolder such as `PnP/`), up to the first
+blank line. A line of the board with any other type stops the run with a message naming it. Each is
+looked up in `gerbers/` and then `fabrication/`. `README.txt` itself is
 added last. With no `README.txt` it uses the files named in the drawing's Design Data
 Table and says so.
 
@@ -190,7 +191,7 @@ described under [Spec and presets](#spec-and-presets). Outputs says what Generat
 Each line has hover text and a one-line description:
 
 - the fab drawing: written into the board, plus its PDF;
-- Gerber and drill files, with the IPC-D-356 netlist (`gerbers/<name>.d356`, turned off by `[export] netlist = false`);
+- Gerber and drill files, with the IPC-D-356 netlist (`gerbers/<name>.d356`, turned off by `[export] netlist = false`), and, with `[export] pnp = true`, the pick-and-place file (`PnP/<name>-all-pos.csv`);
 - the schematic PDF;
 - the zip, which forces its inputs on (shown grayed out);
 - the assembly drawing.
