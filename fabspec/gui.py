@@ -6,6 +6,8 @@ finish, Vias and holes, Other, Notes, Drawing elements) with OK, Cancel and Appl
 toml's `[spec]` table; saving writes only that table (`spec.write_spec`).  Every field is a
 drop-down of the valid choices (or the suggested values) with Custom last, a unit label, a
 "Keep when preset changes" box, and, when the preset requires the value, an Override box.  A
+field that follows another (`follows` in options.toml: the finish specification follows the
+finish) is disabled too, showing the value it follows to, until its Override box is ticked.  A
 field the board states is disabled and shows the board's value and where it is set.  Choices that
 would contradict another setting are not offered, and Save is disabled while the spec still
 contradicts itself.  The Drawing elements page shows the sheet as the settings would draw it
@@ -100,6 +102,10 @@ PAGES = (("Standard and preset", ("standards",)), ("Materials and finish", ("mat
 TAB_TITLES = {tab: title for title, tabs in PAGES for tab in tabs}
 KEEP_LABEL = "Keep on preset change"
 KEEP_TIP = "Keep this value when you change the preset"
+OVERRIDE_PRESET_TIP = ("The preset requires this value. Tick Override to change it; the override is saved "
+                       "in the drawing file and listed in the summary of every run.")
+OVERRIDE_FOLLOWS_TIP = ("This follows {field}. Tick Override to choose another value or type one "
+                        "(Custom…); untick it and the value follows {field} again.")
 CUSTOM = "Custom…"
 APP_THEMES = {0: "light", 1: "dark", 2: "auto"}      # KiCad's APP_THEME enum (appearance.app_theme)
 
@@ -486,8 +492,13 @@ class OptionRow:
 
     def on_override(self, _evt=None):
         d = self.dlg
-        if not d.busy:
-            d.apply(lambda: (spec.set_override(d.table, self.oid, self.ovr.GetValue()), []))
+        if d.busy:
+            return
+        on = self.ovr.GetValue()
+        if spec.followed_field(d.spec, self.oid):          # a field that follows another: its value by hand
+            d.apply(lambda: (spec.set_by_hand(d.lib, d.table, d.facts, self.oid, on), []))
+        else:
+            d.apply(lambda: (spec.set_override(d.table, self.oid, on), []))
 
     def _change(self, value, custom=None):
         d = self.dlg
@@ -514,7 +525,9 @@ class OptionRow:
         board = s.source[oid] in spec.BOARD_OWNED          # Board Setup is its only source: always locked
         unset = s.source[oid] == "unset"
         required = oid in s.required
-        free = not required or oid in s.overridden or oid in s.locked
+        follows = spec.followed_field(s, oid)                  # the field it follows until set by hand
+        by_hand = s.source[oid] == "values"
+        free = (not required or oid in s.overridden or oid in s.locked) and (not follows or by_hand)
         why = "" if board else s.unused.get(oid, "")           # no shown note uses it
         enabled = free and not board and not why
         hidden = []
@@ -559,8 +572,10 @@ class OptionRow:
         self.keep.SetValue(oid in s.locked)
         self.keep.Enable(free)
         self.req.Show(required and not board and not why)
-        self.ovr.Show(required and not board and not why)
-        self.ovr.SetValue(oid in s.overridden)
+        self.ovr.Show(bool(required or follows) and not board and not why)
+        self.ovr.SetValue(by_hand if follows else oid in s.overridden)
+        _tip(OVERRIDE_FOLLOWS_TIP.format(field=d.lib.option(follows)["label"]) if follows
+             else OVERRIDE_PRESET_TIP, self.ovr)
         self.col.Show(self.reason, bool(why))                    # shown first: a hidden label does not wrap
         if self.reason.GetLabel().replace("\n", " ") != why:
             _set_wrapped(self.reason, why, 430)                  # long reasons wrap under the field

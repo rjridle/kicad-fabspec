@@ -398,6 +398,11 @@ spec (you see the old and new notes side by side first).
   says how it was worked out. It never causes the refusal unless it cannot be worked out
   (a board with no copper layers). Types 5 and 6 (metal core) cannot be chosen, because
   KiCad's stackup cannot show a metal core.
+- **The finish specification follows the finish.** The surface finish comes from Board Setup,
+  and the specification it is called out to (IPC-4552B for ENIG, IPC-4556A for ENEPIG, none
+  for HASL) follows it, so Finish specification is locked and shows that value. Tick its
+  **Override** to choose another specification or type one (Custom…); untick it and the
+  field follows the finish again. A preset can still state one (General PCB names none).
 - **A drawing element and its note go together.** `elements.toml` can pair an element with
   the notes that belong to it (`notes = [...]`): Datum feature symbols with "Datums A, B
   and C", Feature control frames with the basic-dimension note, the Drill table with the

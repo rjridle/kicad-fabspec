@@ -211,6 +211,9 @@ def _check_options(options, path):
         for ch in o.get("choice", []):
             if "value" not in ch:
                 raise FabError(f"{path}: option {oid!r}: a choice has no value")
+    for o in options:
+        if "follows" in o and (o["follows"] not in seen or o["follows"] == o["id"]):
+            raise FabError(f"{path}: option {o['id']!r}: follows must name another option, not {o['follows']!r}")
     return options
 
 
@@ -1201,15 +1204,17 @@ def unset_message(s):
 def set_value(lib, table, facts, key, value, custom=None):
     """-> a copy of `table` with option `key` set to `value` (`custom` is the text when `value`
     is "custom"); the entry is dropped when the preset, sets and default give that anyway, unless
-    the key is locked.  A board-stated option is left alone."""
+    the key is locked or is a field with `follows` that is already set by hand (its Override stays
+    ticked).  A board-stated option is left alone."""
     t = copy_table(table)
+    by_hand = bool(lib.option(key).get("follows")) and key in t["values"]
     t["values"].pop(key, None)
     t["custom"].pop(key, None)
     s = resolve(lib, t, facts, strict=False)
     if s.source[key] in BOARD_OWNED:
         return t
     same = s.values[key] == value and (value != "custom" or s.custom.get(key) == custom)
-    if not same or key in t["locked"]:
+    if not same or key in t["locked"] or by_hand:
         t["values"][key] = value
         if value == "custom":
             t["custom"][key] = custom or ""
@@ -1282,6 +1287,34 @@ def preset_switch(lib, table, facts, preset_id):
     return {"reverts": reverts, "kept": kept,
             "overrides": [lib.option(k)["label"] for k in table.get("overrides", []) if k in lib._opt],
             "notes": notes, "clashes": new.conflicts}
+
+
+def followed_field(s, key):
+    """-> the id of the field that option `key` follows (its `follows` in options.toml: the finish
+    specification follows the finish), else None.  The window locks such a field while its value is not
+    set by hand (`Spec.source` is not "values") and offers Override.  None too when the preset requires
+    `key`: the preset's Required and Override rule it then."""
+    f = s.lib.option(key).get("follows")
+    return f if f and key not in s.required else None
+
+
+def set_by_hand(lib, table, facts, key, on):
+    """-> a copy of `table` with option `key` set by hand to the value it has now (Override ticked on a
+    field with `follows`), or with its hand-set value, custom text and lock removed (unticked: it follows
+    again).  A board-stated option is left alone."""
+    t = copy_table(table)
+    if not on:
+        t["values"].pop(key, None)
+        t["custom"].pop(key, None)
+        t["locked"] = [k for k in t["locked"] if k != key]
+        return t
+    s = resolve(lib, t, facts, strict=False)
+    if s.source[key] in BOARD_OWNED:
+        return t
+    t["values"][key] = s.values[key]
+    if s.values[key] == "custom" and lib.option(key)["type"] == "choice":
+        t["custom"][key] = s.custom.get(key, "")
+    return t
 
 
 def change_value(lib, table, facts, key, value, custom=None):
