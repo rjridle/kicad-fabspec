@@ -2,7 +2,8 @@
 
 Covers resolution of options and presets, the note catalogue, the safe `when` language,
 write_spec (every other byte of the toml kept) and board_facts.  Uses the small library in
-tests/fixtures/e/lib, not the real one.
+tests/fixtures/e/lib, not the real one (TestFollows uses the real one: `follows` is its finish
+specification's).
 
 Usage:
   tests/run.sh -k test_e_spec
@@ -547,6 +548,77 @@ class TestBoardFacts(Base):
     def test_missing_board(self):
         with self.assertRaises(FabError):
             spec.board_facts(self.tmp / "none.kicad_pcb")
+
+
+class TestFollows(unittest.TestCase):
+    """Issue 37: a field with `follows` (the finish specification follows the finish) is locked in the
+    window while nothing sets it by hand; Override is that hand-set value in `[spec.values]`."""
+    K = "finish_spec"
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.lib = spec.load_library(Path(self._tmp.name))                # the real library
+        facts = boardfill.filled(spec.board_facts(FX / "board.kicad_pcb"))
+        self.enig, self.hasl = dict(facts, copper_finish="ENIG"), dict(facts, copper_finish="HAL SnPb")
+        self.table = {"preset": "ipc-6012-class3"}
+
+    def res(self, table, facts):
+        return spec.resolve(self.lib, table, facts, strict=False)
+
+    def test_the_finish_specification_follows_the_finish_and_nothing_else_follows(self):
+        self.assertEqual({o["id"]: o["follows"] for o in self.lib.options if o.get("follows")}, {self.K: "finish"})
+        for facts, value, source in ((self.enig, "ipc_4552b", "sets"), (self.hasl, "none", "default")):
+            s = self.res(self.table, facts)
+            self.assertEqual((s.values[self.K], s.source[self.K]), (value, source))
+            self.assertEqual(spec.followed_field(s, self.K), "finish")
+        self.assertIsNone(spec.followed_field(s, "laminate_sheet"))
+        s = self.res({"preset": "general-pcb"}, self.enig)                # a preset's value is followed too
+        self.assertEqual((s.values[self.K], s.source[self.K], spec.followed_field(s, self.K)),
+                         ("none", "preset", "finish"))
+
+    def test_override_keeps_the_value_by_hand_and_no_override_follows_again(self):
+        t = spec.set_by_hand(self.lib, self.table, self.enig, self.K, True)
+        self.assertEqual(t["values"], {self.K: "ipc_4552b"})              # the value it had, now kept by hand
+        self.assertEqual(self.res(t, self.enig).source[self.K], "values")
+        t, _ = spec.change_value(self.lib, t, self.enig, self.K, "custom", "MY FINISH SPECIFICATION")
+        s = self.res(t, self.enig)
+        self.assertEqual((s.values[self.K], s.custom[self.K]), ("custom", "MY FINISH SPECIFICATION"))
+        self.assertIn("MY FINISH SPECIFICATION", spec.render_notes(s))
+        t, _ = spec.change_value(self.lib, t, self.enig, self.K, "ipc_4552b")
+        self.assertEqual(t["values"], {self.K: "ipc_4552b"})              # what it would follow to: still by hand
+        self.assertEqual(t["custom"], {})
+        t["locked"].append(self.K)
+        t = spec.set_by_hand(self.lib, t, self.enig, self.K, False)
+        self.assertEqual((t["values"], t["custom"], t["locked"]), ({}, {}, []))
+        self.assertEqual(self.res(t, self.enig).source[self.K], "sets")
+
+    def test_override_of_a_typed_value_keeps_its_text(self):
+        preset = {"id": "typed", "name": "Typed", "values": {self.K: "custom"}, "custom": {self.K: "PRESET TEXT"}}
+        self.lib.presets["typed"] = preset
+        t = spec.set_by_hand(self.lib, {"preset": "typed"}, self.enig, self.K, True)
+        self.assertEqual((t["values"], t["custom"]), ({self.K: "custom"}, {self.K: "PRESET TEXT"}))
+
+    def test_a_file_with_a_hand_set_value_prints_what_it_printed(self):
+        t = {"preset": "ipc-6012-class3", "values": {self.K: "none"}}
+        s = self.res(t, self.enig)
+        self.assertEqual((s.values[self.K], s.source[self.K]), ("none", "values"))
+        self.assertNotIn("IPC-4552B", spec.render_notes(s))
+
+    def test_a_field_the_preset_requires_keeps_the_presets_override(self):
+        self.lib.presets["req"] = {"id": "req", "name": "Req", "required": [self.K], "values": {self.K: "none"}}
+        s = self.res({"preset": "req"}, self.enig)
+        self.assertIn(self.K, s.required)
+        self.assertIsNone(spec.followed_field(s, self.K))
+
+    def test_follows_must_name_a_field(self):
+        ok = [{"id": "a", "type": "text"}, {"id": "b", "type": "text", "follows": "a"}]
+        self.assertEqual(spec._check_options(ok, "options.toml"), ok)
+        for bad in ("zz", "b"):
+            with self.subTest(follows=bad), self.assertRaises(FabError) as cm:
+                spec._check_options([{"id": "a", "type": "text"}, {"id": "b", "type": "text", "follows": bad}],
+                                    "options.toml")
+            self.assertIn("follows", str(cm.exception))
 
 
 if __name__ == "__main__":

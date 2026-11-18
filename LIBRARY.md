@@ -80,6 +80,7 @@ One `[[option]]` block per field:
 | `help` | The hover text. |
 | `cite` | The standard and clause. Never printed. |
 | `from_board` | A board fact that fills the field. Board Setup is then the field's only source: the field is locked, with no Override, and follows the board. A fact Board Setup leaves unset shows "Not set in Board Setup", stays locked, and refuses Generate, Refresh preview and `fab-package` until it is set. A `[spec.values]` entry for such a field is ignored, with a warning. |
+| `follows` | The id of another field that this one's value comes from (the finish specification follows the finish, through the finish's `sets`). The field is locked in the window and shows that value, with an **Override** box: ticked, the field can be chosen or typed by hand and the value is kept in `[spec.values]`; unticked, the hand-set value is removed and the field follows again. A drawing file that already holds a hand-set value opens with Override ticked. The value order does not change. A field the preset requires keeps the preset's Required and Override. |
 | `board_when` | An expression like `layers > 2`, over other fields. The field applies, and so must be set in Board Setup, only while it is true (the inner copper weight is only needed with more than two layers). |
 | `custom = false` | The dropdown offers no Custom…. Used where the value drives logic that typed text can't. |
 | `suggest` | For number and text fields: `[ { value = ..., label = "...", cite = "..." }, ... ]`, the dropdown's entries. |
