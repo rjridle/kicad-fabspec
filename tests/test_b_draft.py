@@ -184,6 +184,20 @@ class Drafts(unittest.TestCase):
             self.assertTrue(any("count_holes(" in c and f"== {rows[tag][4]}" in c for c in data["checks"]), tag)
         self.assertIn("11 PLATED HOLES, 4 NON-PLATED", dt["footer"])
 
+    def test_drill_table_columns_fit_the_cells_as_printed(self):
+        """Issue 35: a cell's {expression} prints as a note number, so it is measured as one, and the
+        table stays inside the border."""
+        text, lines = make("rect")
+        data = tomllib.loads(text)
+        dt = next(i for i in data["sheet1"] if i.get("title") == "DRILL TABLE")
+        via = next(r for r in dt["rows"] if r[0] == "V")
+        self.assertIn("{note[", via[6])                      # the cell that is far longer written than printed
+        right = data["geometry"]["TX"] + sum(w for _, w in dt["cols"])
+        self.assertLessEqual(right, draft.BORDER[2] - 1)
+        self.assertEqual([ln for ln in lines if "crosses the border" in ln], [])
+        self.assertEqual(draft.col_widths(["H"], [["VIAS, NOTE {note['a', 'b']}"]]),
+                         draft.col_widths(["H"], [["VIAS, NOTE 00.0.0"]]))
+
     def test_tag_letters(self):
         """hole tags start at D, skip I, O, Q (and V, the vias'), and never use a datum letter"""
         self.assertEqual(draft.TAG_LETTERS[:3], ["D", "E", "F"])

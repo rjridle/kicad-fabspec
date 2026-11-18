@@ -136,8 +136,13 @@ def size_text(d, slot=None):
     return f"{drawing.inch(d)} [{d:.2f}]"
 
 
+def printed(text):
+    """`text` as it prints, for measuring: each {expression} counts as a note number."""
+    return re.sub(r"\{[^{}]*\}", "00.0.0", str(text))
+
+
 def col_widths(header, rows, minimum=9):
-    return [max(minimum, math.ceil(max(len(str(r[i])) for r in [header] + rows) * CH_MM + 4))
+    return [max(minimum, math.ceil(max(len(printed(r[i])) for r in [header] + rows) * CH_MM + 4))
             for i in range(len(header))]
 
 
@@ -600,11 +605,11 @@ class Draft:
         # The layer text keeps MARGIN[0] (10 mm) from the border: the stack-up moves left of TX + 22 as far as
         # the longest label needs.
         width = 18.0
-        def printed(t):                  # the label as printed, but for its note numbers
+        def label(t):                    # the label as printed, but for its note numbers
             for expr, value in words.items():
                 t = t.replace(expr, value)
-            return re.sub(r"\{[^{}]*\}", "00.0.0", t)
-        longest = max(len(printed(t)) for t in [lb for ly in layers for lb in ly["labels"]] + legend + up)
+            return printed(t)
+        longest = max(len(label(t)) for t in [lb for ly in layers for lb in ly["labels"]] + legend + up)
         dx = min(22.0, BORDER[2] - MARGIN[0] - self.tx - width - 10.0 - longest * CH_MM)
         if dx < 0:
             self.report(f"stack-up: its layer text ({longest} characters) does not fit between x {self.tx:g} and the "
