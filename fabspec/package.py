@@ -1,7 +1,8 @@
 """package.py -- run the fabrication steps for a board: drawing, PDF, Gerbers, schematic, zip, assembly
 
 Steps (STEPS), each optional:
-  drawing    write fabrication/fab_drawing.toml into the board (drawing.edit_file)
+  drawing    write fabrication/fab_drawing.toml into the board (drawing.edit_file), after removing the
+             [spec] entries Board Setup has made stale from it (spec.follow_board; reported)
   fab_pdf    plot the drawing to fabrication/<name>_FAB_DRAWING.pdf
   gerbers    export the Gerber and drill set to fabrication/gerbers/ (whole set, every run)
   schematic  export the schematic PDF to fabrication/<name>.pdf
@@ -25,7 +26,8 @@ Usage:
   package.STEPS, package.zip_name(pcb, cfg, today), package.build_zip(pcb, data, dst, report)
 
 Outputs:
-  Per requested step, under the board directory: the board file itself (drawing),
+  Per requested step, under the board directory: the board file itself and the stale
+  [spec] entries of fabrication/fab_drawing.toml (drawing),
   fabrication/<name>_FAB_DRAWING.pdf, fabrication/gerbers/, fabrication/<name>.pdf,
   fabrication/<zip name>, fabrication/<name>_ASSEMBLY.pdf. Returns warnings (and spec
   override lines); progress goes to report(str); FabError for an unknown step or anything
@@ -169,6 +171,11 @@ def run(pcb, cli, steps, on_board_written=None, report=lambda s: None):
     warnings = []
 
     if "drawing" in want:
+        if data.get("spec"):                     # Board Setup decides: the drawing file follows it first
+            from . import spec
+            for line in spec.follow_board(toml, spec.load_library(pcb.parent), spec.board_facts(pcb), data):
+                report(line)
+            data = drawing.load_data(toml)
         changed, summary = drawing.edit_file(toml, pcb)
         report(summary if changed else f"board already up to date: {summary}")
         if changed and on_board_written:

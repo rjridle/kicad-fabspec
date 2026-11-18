@@ -137,13 +137,59 @@ Each is read from Board Setup when the drawing is generated, so a label written
 with them ("{mask_colour} SOLDER MASK", "{oz_text(coppers[0].thickness)} OZ CU",
 "{inch(dielectrics[1].thickness)} [{dielectrics[1].thickness:.2f}] NOM",
 "FINISH: {finish},") follows a Board Setup change. A new draft writes every
-stack-up label that states a board fact this way. An older toml keeps its typed
-words; when one plainly disagrees with Board Setup (a colour word, a finish
-family, an OZ weight, a layer or board thickness), Generate adds one warning
-that names the label and what Board Setup says. Not checked: material names,
-labels that name none of these, a "none" legend, and a thickness label when the
-number of layers differs from the stack-up's (its layers cannot be paired).
+stack-up label that states a board fact this way. A label typed in words (an
+older toml, or one edited by hand) is corrected to Board Setup instead: see
+"Typed stack-up labels" below.
 ```
+
+## Typed stack-up labels
+
+A stack-up label whose typed words state a board fact that disagrees with Board Setup is
+corrected on every run, with or without `[spec]`: the value is replaced by Board Setup's, in
+the words a label prints, and the rest of the label (a tolerance after the value, a note
+citation, a material specification) stays as typed. Only the parts outside `{}` are read.
+
+| Fact | The value replaced | Example |
+|---|---|---|
+| Board thickness | the inch and mm nominals of the `inch [mm]` the thickness label starts with; a tolerance after either is kept | `.062 [1.57] ±10%` -> `.063 [1.60] ±10%`; `.063 ±.007 [1.60 ±0.18]` -> `.094 ±.007 [2.40 ±0.18]` |
+| A dielectric's thickness | the same, in a layer's `NOM` label | `.048 [1.21] NOM` -> `.050 [1.26] NOM` |
+| Copper weight | the ounces before `OZ` in an `L<n>` label (layer n of the stack-up) | `L1 PRIMARY: 2 OZ CU` -> `L1 PRIMARY: 1 OZ CU` |
+| Solder mask colour | the colour word of a `SOLDER MASK` label | `GREEN SOLDER MASK, NOTE {note['solder_mask']}` -> `BLACK SOLDER MASK, NOTE {note['solder_mask']}` |
+| Legend colour | the colour word of a `LEGEND` label | `LEGEND: WHITE,` -> `LEGEND: YELLOW,` |
+| Finish | the finish right after `FINISH:`: the library's words for one or a KiCad finish name (`ENIG`), else a run of finish words (`FUSED TIN-LEAD`, `TIN/LEAD`) up to a comma; a bracket right after it that holds only a composition or a finish word (`(63/37)`, `(ENIG)`) goes with it | `FINISH: ENIG PER IPC-4552B,` -> `FINISH: ORGANIC SOLDERABILITY PRESERVATIVE (OSP) PER IPC-4552B,`; `FINISH: TIN/LEAD (63/37),` -> `FINISH: ELECTROLESS NICKEL IMMERSION GOLD (ENIG),` |
+
+An inch value within .001 of Board Setup's agrees (`.062` for a 1.6 mm board); a millimetre value
+agrees to two decimals. A finish label is never judged when Board Setup's finish is free text
+(not one of KiCad's listed finishes): free text may name more than one finish, so a label that
+names one of them is not wrong.
+
+Generate and the command line (`fab-package`, `fab-drawing-edit.py`) write the corrected labels
+into the drawing file, changing only those label strings, and their message lists each
+correction: the label, the fact, the old value and the new. Refresh preview draws the corrected
+labels and says the drawing file will be corrected at Generate; it writes nothing. A run with
+nothing to correct says nothing about the stack-up. A label is left as typed, with a warning to
+edit it by hand, when its value cannot be isolated (two colour words, a second finish word, more
+than the finish before the comma of a run of finish words, a thickness label that starts with an
+inch value in another form such as `.063` alone, the thickness after a `{}` part), when an `L<n>`
+label cannot be paired with the board's layer n
+(the stack-up's highest L number is not the board's number of copper layers), when the same text
+stands at two places that Board Setup now gives different values, or when its string is written
+with an escape or over several lines.
+Not checked: material names, labels that name none of these, a "none" legend, and a thickness
+label when the number of layers differs from the stack-up's (its layers cannot be paired).
+
+### A changed number of copper layers
+
+A stack-up drawn for another number of copper layers cannot be corrected label by label. The
+draft guards it with the check `copper_layers == N`; when that check fails and the stack-up is
+drawn, the run stops and says so. Re-draft the stack-up:
+
+1. Draft the board again into another file: `fab-package draft BOARD_DIR --preset NAME -o
+   new.toml` (NAME is `[spec] preset` in the drawing file).
+2. In `fabrication/fab_drawing.toml`, replace the `[[sheet1]]` item with `type = "stackup"` by
+   the one in `new.toml` (with any `[geometry]` name it uses that the file lacks, such as
+   `DT_BOTTOM`), and the `copper_layers == N` check by its new one.
+3. Generate again; delete `new.toml`.
 
 ## `group` (any `[[sheet1]]` / `[[sheet2]]` item)
 
@@ -179,17 +225,36 @@ defined in the library, described in [LIBRARY.md](LIBRARY.md).
 **Where a field's value comes from,** first match wins:
 1. Board Setup, for the fields with `from_board` (layers, thickness, copper weights, finish,
    mask and legend colour, base material, impedance, IPC type): it is their only source. They
-   can't be changed here, and a `[spec.values]` entry for one is ignored with a warning. A
-   fact Board Setup leaves unset refuses the run (change it in Board Setup);
+   can't be changed here, and a `[spec.values]` or `[spec.custom]` entry for one that says
+   otherwise is ignored with a warning. A fact Board Setup leaves unset refuses the run (change
+   it in Board Setup);
    for every other field:
 2. `[spec.values]` and `[spec.custom]`;
 3. the preset's values;
 4. a `sets` of another chosen choice;
 5. the field's `default`.
 
-A board finish of KiCad's "User defined" states nothing, so `finish` comes from step 2 on. The
-half profile tolerance `profile_tol_half` is worked out from `profile_tol` unless it is in
-`[spec.values]`.
+**Board Setup decides.** A value from step 2 or 3 whose choice `requires` a Board Setup field
+to be something it no longer is gives way: the field is worked out again as if the value were
+not there (the preset's value if Board Setup allows it, else step 4 or 5), and the run says so
+in one line, for example "Finish specification was IPC-4552B (ENIG); Board Setup's Surface
+finish is now HASL (hot-air solder leveling), tin-lead 63/37, so it is None named." It does not
+give way when the preset requires it (no override), or when the value worked out again is ruled
+out too: both are refused as a contradiction. A `requires` between two fields that are not
+Board Setup's is refused as before.
+
+Generate and `fab-package` then bring the file into step: they remove the value that gave way
+(its `[spec.values]` line, and its id from `locked`) and the step-1 entries Board Setup
+overrides, and say what they removed. Nothing else in the file changes; an entry that is not
+on a line of its own in `[spec.values]` / `[spec.custom]` (or in a one-line `locked`) is not
+removed, the file is left as it is and the run says so. The window and Refresh preview show
+the result and write nothing; the window lists what Generate will remove. A second run says
+nothing (only a preset's value that gives way is told on every run: it is not in the file).
+
+A board finish of KiCad's "User defined" states nothing, so Board Setup leaves `finish` unset
+and the run is refused until a finish is chosen there; an entry in `[spec.values]` or
+`[spec.custom]` does not stand in for it. The half profile tolerance `profile_tol_half` is
+worked out from `profile_tol` unless it is in `[spec.values]`.
 
 **Which notes are shown:** a note is on when its `when` is true and it isn't `default = false`.
 Then the chosen choices' `notes_on`/`notes_off` apply, then the preset's, then

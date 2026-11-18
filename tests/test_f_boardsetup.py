@@ -8,6 +8,9 @@ Findings 3, 9a and 6 of the 2026-11-12 review.
   to do; the window shows it plainly.
 - 6: a drawing item that cites a note that is not printed names the note, and a failed preview does not
   leave the last good drawing up.
+- Issue 33: a kept value whose `requires` names a Board Setup setting that now says otherwise gives way
+  (one line says so), Generate and the command line remove the stale entries from the drawing file (every
+  other byte kept, a second run silent), and a contradiction between two user settings still refuses.
 
 Window logic that needs wx runs only where wx exists (KiCad's Python); the rest is headless.
 
@@ -21,13 +24,14 @@ Outputs:
 
 Library: imported by tests/run.sh (unittest discovery)
 """
+import re
 import shutil
 import tempfile
 import unittest
 from pathlib import Path
 
 from fabspec import FabError
-from fabspec import draft, drawing, spec
+from fabspec import draft, drawing, package, spec
 from tests import boardfill
 
 FX = Path(__file__).resolve().parent / "fixtures" / "e"
@@ -125,6 +129,193 @@ class Refusal(unittest.TestCase):
         self.assertEqual(spec.resolve(self.lib, {}, {}).unset, [])
 
 
+class FollowsBoardSetup(unittest.TestCase):
+    """Issue 33: Board Setup changed, so a value kept for a setting that depends on it gives way."""
+    REPORTED = {"preset": "ipc-6012-class3", "values": {"finish": "custom", "finish_spec": "ipc_4552b"},
+                "custom": {"finish": "TYPED FINISH"}}
+    REPORTED_LINE = ("Finish specification was IPC-4552B (ENIG); Board Setup's Surface finish is now HASL "
+                     "(hot-air solder leveling), tin-lead 63/37, so it is None named.")
+    # a hand-kept drawing file: comments, spacing and a lock that must all survive the clean-up
+    FILE = ('# hand-kept drawing file\n[title_block]\ntitle = "T"\n\n[page]\npaper = "B"\n\n[notes]\n'
+            'sheet1 = { heading = "NOTES:", heading_at = [20, 20], at = [20, 26], width = 95, bottom = 140 }\n'
+            'sheet1b = [{ at = [125, 26], width = 95, bottom = 140 }, { at = [230, 26], width = 95, bottom = 140 }]\n\n'
+            '[spec]\npreset = "ipc-6012-class3"   # chosen for the vendor\nlocked = [ "finish_spec",  "mask_class" ]\n\n'
+            '[spec.values]\n# the finish was typed in Board Setup\nfinish = "custom"\n"finish_spec"   =  "ipc_4552b"  # kept\n'
+            'mask_class = "H"\n\n[spec.custom]\nfinish = "TYPED FINISH"\n\n[[sheet1]]\ntype = "notes"\n')
+    CLEANED = FILE.replace('"finish_spec",  ', "").replace('finish = "custom"\n', "").replace(
+        '"finish_spec"   =  "ipc_4552b"  # kept\n', "").replace('finish = "TYPED FINISH"\n', "")
+    REMOVED = ("Removed from fab_drawing.toml, so it follows Board Setup: [spec.values] finish, [spec.values] "
+               "finish_spec, [spec.custom] finish, finish_spec in [spec] locked.")
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.tmp = Path(self._tmp.name)
+        self.lib = spec.load_library(self.tmp)
+        self.good = boardfill.filled(spec.board_facts(FX / "board.kicad_pcb"))
+        self.hasl = dict(self.good, copper_finish="HAL SnPb")
+
+    def test_the_reported_case_follows_board_setup_and_says_so(self):
+        s = spec.resolve(self.lib, self.REPORTED, self.hasl)            # strict: no refusal
+        self.assertEqual((s.values["finish"], s.values["finish_spec"], s.conflicts), ("hasl_snpb", "none", []))
+        self.assertEqual(s.followed, [self.REPORTED_LINE])
+        self.assertEqual(s.stale, [("values", "finish"), ("values", "finish_spec"), ("custom", "finish")])
+        notes = spec.render_notes(s)
+        self.assertIn("HOT-AIR SOLDER LEVELED (HASL) WITH TIN-LEAD (63/37) SOLDER", notes)
+        self.assertNotIn("IPC-4552B", notes)                         # no specification: the finish sets none
+        s = spec.resolve(self.lib, self.REPORTED, dict(self.good, copper_finish="ENEPIG"))
+        self.assertEqual(s.values["finish_spec"], "ipc_4556a")      # this finish sets one: it is named
+        self.assertIn("IPC-4556A", spec.render_notes(s))
+        self.assertTrue(s.followed[0].endswith("so it is IPC-4556A (ENEPIG)."), s.followed)
+
+    @staticmethod
+    def outside(bopt, want):
+        """-> (board fact, the value it gives) for board option `bopt` that is not one of `want`."""
+        if bopt["type"] == "choice":
+            ch = next(c for c in bopt["choice"] if c["value"] not in want and c.get("board"))
+            return ch["board"][0], ch["value"]
+        if bopt["type"] == "number":
+            n = next(n for n in (2, 1, 4) if n not in want)
+            return n, n
+        return not want[0], not want[0]
+
+    def test_each_requires_on_a_board_setting_gives_way(self):
+        owned = {o["id"]: o for o in self.lib.options if o.get("from_board")}
+        cases = []
+        for opt in self.lib.options:
+            for ch in opt.get("choice", []):
+                for b, want in (ch.get("requires") or {}).items():
+                    if b in owned:
+                        cases.append((opt, ch, owned[b], want if isinstance(want, list) else [want]))
+        self.assertTrue({c[0]["id"] for c in cases} >= {"finish_spec", "laminate_sheet", "ipc_type"})
+        for opt, ch, bopt, want in cases:
+            k = opt["id"]
+            with self.subTest(option=k, choice=ch["value"], board=bopt["id"]):
+                fact, bvalue = self.outside(bopt, want)
+                facts = dict(self.good, **{bopt["from_board"]: fact})
+                if k in owned:                   # stated by the board too (ipc_type): in step with it
+                    facts[opt["from_board"]] = next(c["value"] for c in opt["choice"]
+                                                    if not spec._unmet(c, {bopt["id"]: bvalue}))
+                s = spec.resolve(self.lib, {"values": {k: ch["value"]}}, facts)      # strict: no refusal
+                self.assertNotEqual(s.values[k], ch["value"])
+                self.assertEqual(spec._unmet(self.lib.choice(opt, s.values[k]), s.values), [])
+                self.assertIn(("values", k), s.stale)
+                if k in owned:                   # its own entry is ignored and removed; nothing derived again
+                    self.assertEqual(s.followed, [])
+                else:
+                    self.assertEqual(s.followed, [
+                        f"{opt['label']} was {spec._name(opt, ch['value'])}; Board Setup's {bopt['label']} is "
+                        f"now {spec._name(bopt, bvalue)}, so it is {spec._name(opt, s.values[k])}."])
+
+    def test_a_value_ruled_out_after_deriving_again_stays_a_conflict(self):
+        facts = dict(self.good, material="FR408-HR")          # Custom: its default slash sheet needs FR-4 too
+        t = {"values": {"laminate_sheet": "24"}}
+        s = spec.resolve(self.lib, t, facts, strict=False)
+        self.assertEqual((s.values["laminate_sheet"], s.followed, s.stale), ("24", [], []))
+        self.assertEqual([c.kind for c in s.conflicts], ["requires"])
+        self.assertIn("FR408-HR", s.conflicts[0].message)
+        self.assertIn("in Board Setup", s.conflicts[0].fix)
+        with self.assertRaises(FabError) as cm:
+            spec.resolve(self.lib, t, facts)
+        self.assertIn("contradicts itself", str(cm.exception))
+
+    def test_a_contradiction_between_two_user_settings_still_refuses(self):
+        t = {"values": {"qual_class": "none", "acceptability": "ipc_a_600"}}
+        s = spec.resolve(self.lib, t, self.hasl, strict=False)
+        self.assertEqual((s.values["acceptability"], s.followed, s.stale), ("ipc_a_600", [], []))
+        self.assertEqual({c.kind for c in s.conflicts}, {"requires"})       # the class, and the design class it sets
+        self.assertTrue(s.conflicts[0].fix.startswith("Change IPC-6012 performance class to Class 1"), s.conflicts)
+        self.assertFalse(any("Board Setup" in c.fix for c in s.conflicts), s.conflicts)
+        with self.assertRaises(FabError) as cm:
+            spec.resolve(self.lib, t, self.hasl)
+        self.assertIn("contradicts itself", str(cm.exception))
+
+    def test_a_preset_requirement_refuses_and_a_preset_value_gives_way(self):
+        presets = self.tmp / "fab_presets"
+        presets.mkdir()
+        (presets / "req.toml").write_text('id = "req"\nrequired = ["finish_spec"]\n[values]\nfinish_spec = "ipc_4552b"\n')
+        (presets / "opt.toml").write_text('id = "opt"\n[values]\nfinish_spec = "ipc_4552b"\n')
+        lib = spec.load_library(self.tmp)
+        for t in ({"preset": "req"}, {"preset": "req", "locked": ["finish_spec"], "values": {"finish_spec": "ipc_4552b"}}):
+            with self.subTest(table=t), self.assertRaises(FabError) as cm:
+                spec.resolve(lib, t, self.hasl)
+            self.assertIn("contradicts itself", str(cm.exception))
+        for t in ({"preset": "opt"}, {"preset": "req", "overrides": ["finish_spec"]}):
+            with self.subTest(table=t):
+                s = spec.resolve(lib, t, self.hasl)
+                self.assertEqual((s.values["finish_spec"], s.followed, s.stale), ("none", [self.REPORTED_LINE], []))
+
+    def test_a_locked_value_gives_way_and_its_lock_with_it(self):
+        t = {"locked": ["finish_spec"], "values": {"finish_spec": "ipc_4552b"}}
+        s = spec.resolve(self.lib, t, self.hasl)
+        self.assertEqual(s.values["finish_spec"], "none")
+        self.assertNotIn("finish_spec", s.locked)
+        self.assertEqual(s.stale, [("values", "finish_spec"), ("locked", "finish_spec")])
+
+    def test_no_empty_name_in_a_list_of_allowed_values(self):
+        self.assertEqual(spec._names(self.lib.option("finish"), ["enig", "custom"]),
+                         "ENIG: electroless nickel immersion gold or Custom")
+        for opt in self.lib.options:
+            for ch in opt.get("choice", []):
+                for k, want in (ch.get("requires") or {}).items():
+                    names = spec._names(self.lib.option(k), want if isinstance(want, list) else [want])
+                    self.assertTrue(all(p.strip() for p in names.split(" or ")), (opt["id"], ch["value"], names))
+
+    def test_the_file_loses_only_the_stale_entries_and_a_second_run_is_silent(self):
+        for eol in ("\n", "\r\n"):
+            with self.subTest(eol=eol):
+                toml = self.tmp / "fab_drawing.toml"
+                toml.write_bytes(self.FILE.replace("\n", eol).encode())
+                data = drawing.load_data(toml)
+                self.assertEqual(spec.follow_board(toml, self.lib, self.hasl, data), [self.REPORTED_LINE, self.REMOVED])
+                self.assertEqual(toml.read_bytes(), self.CLEANED.replace("\n", eol).encode())
+                self.assertEqual(spec.follow_board(toml, self.lib, self.hasl, drawing.load_data(toml)), [])
+                self.assertEqual(toml.read_bytes(), self.CLEANED.replace("\n", eol).encode())
+
+    def test_an_entry_that_cannot_be_removed_safely_leaves_the_file_alone(self):
+        toml = self.tmp / "fab_drawing.toml"
+        for text in (self.FILE.replace('locked = [ "finish_spec",  "mask_class" ]', 'locked = [\n  "finish_spec",\n]'),
+                     '[spec]\nvalues = { finish_spec = "ipc_4552b" }\n'):
+            with self.subTest(text=text):
+                toml.write_text(text, encoding="utf-8")
+                lines = spec.follow_board(toml, self.lib, self.hasl, drawing.load_data(toml))
+                self.assertIn("fab_drawing.toml is left as it is", lines[-1])
+                self.assertIn("remove them by hand", lines[-1])
+                self.assertEqual(toml.read_text(encoding="utf-8"), text)
+
+    def board(self, finish):
+        """A copy of a drawing fixture board whose Board Setup states everything, its finish `finish`."""
+        pcb = self.tmp / "b" / "b.kicad_pcb"
+        (pcb.parent / "fabrication").mkdir(parents=True, exist_ok=True)
+        shutil.copy(Path(__file__).resolve().parent / "fixtures" / "a" / "board_lf.kicad_pcb", pcb)
+        boardfill.fill_file(pcb)
+        text = pcb.read_text(encoding="utf-8")
+        pcb.write_text(re.sub(r'\(copper_finish "[^"]*"\)', f'(copper_finish "{finish}")', text), encoding="utf-8")
+        return pcb
+
+    def test_generate_and_the_command_line_bring_the_file_into_step(self):
+        pcb = self.board("HAL SnPb")
+        toml = pcb.parent / "fabrication" / "fab_drawing.toml"
+        toml.write_text(self.FILE, encoding="utf-8")
+        said = []
+        package.run(pcb, None, ["drawing"], report=said.append)       # what Generate and fab-package run
+        self.assertEqual(said[:2], [self.REPORTED_LINE, self.REMOVED])
+        self.assertEqual(toml.read_text(encoding="utf-8"), self.CLEANED)
+        self.assertIn("HOT-AIR", pcb.read_text(encoding="utf-8"))
+        said = []
+        package.run(pcb, None, ["drawing"], report=said.append)
+        self.assertEqual(len(said), 1, said)                          # only the board summary
+        self.assertEqual(toml.read_text(encoding="utf-8"), self.CLEANED)
+
+    def test_the_preview_shows_the_result_and_writes_nothing(self):
+        pcb = self.board("HAL SnPb")
+        toml = pcb.parent / "fabrication" / "fab_drawing.toml"
+        toml.write_text(self.FILE, encoding="utf-8")
+        new, _ = drawing.edit_text(drawing.load_data(toml), pcb.read_text(encoding="utf-8"), pcb)
+        self.assertIn("HOT-AIR", new)
+        self.assertEqual(toml.read_text(encoding="utf-8"), self.FILE)
+
+
 class FrozenCheck(unittest.TestCase):
     """Finding 9a: the draft froze the thickness in a check; Board Setup then said something else."""
 
@@ -206,6 +397,17 @@ class NotesThatAreOff(unittest.TestCase):
         self.assertNotIn(1, feed.images)
         self.assertIn(2, feed.images)
         self.assertEqual(feed.error, "text: boom")
+
+    @unittest.skipIf(gui is None, "needs wx (KiCad's Python)")
+    def test_the_preview_says_what_generate_will_correct(self):      # issue 7
+        feed = gui.PreviewFeed(lambda: (None, "", {}))
+        feed.running = 1
+        feed._done(1, 1, b"svg", 1, "", "Stack-up labels corrected to Board Setup in the drawing; the drawing file "
+                                        "will be corrected at Generate: ...")
+        self.assertIn("will be corrected at Generate", feed.status())
+        feed.running = 1
+        feed._done(1, 2, None, 1, "text: boom", "")
+        self.assertNotIn("Generate", feed.status())
 
 
 if __name__ == "__main__":
