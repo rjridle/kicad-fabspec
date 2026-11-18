@@ -1182,6 +1182,8 @@ class SpecDialog(wx.Dialog):
             if s.conflicts:
                 lines.append("The specification contradicts itself, so it cannot be saved yet:")
                 lines += [f"- {c.message}. {c.fix}." for c in s.conflicts]
+            lines += s.followed + ([f"Generate removes from {self.toml_path.name}, so it follows Board Setup: "
+                                    f"{spec.entry_names(s.stale)}."] if s.stale else [])
             lines += s.warnings
             if self.run_lines and not self.running and spec.copy_table(self.table) != self.run_table:
                 self.run_lines, self.run_err = [], False         # the settings moved on: the run's text is old
@@ -1806,6 +1808,12 @@ class SpecDialog(wx.Dialog):
             self._report, line)), self._generated)
 
     def _generated(self, text, err):
+        if spec.copy_table(self.table) == self.saved_table:   # Generate may have removed stale [spec] entries
+            try:
+                self.table = spec.copy_table(spec.read_spec_table(self.toml_path)[1])
+                self.saved_table = spec.copy_table(self.table)
+            except FabError:
+                pass
         if err:
             self.run_lines += ["", "Generate failed: " + plain_error(err)]
             self.run_err = True

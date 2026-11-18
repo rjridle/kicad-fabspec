@@ -225,17 +225,36 @@ defined in the library, described in [LIBRARY.md](LIBRARY.md).
 **Where a field's value comes from,** first match wins:
 1. Board Setup, for the fields with `from_board` (layers, thickness, copper weights, finish,
    mask and legend colour, base material, impedance, IPC type): it is their only source. They
-   can't be changed here, and a `[spec.values]` entry for one is ignored with a warning. A
-   fact Board Setup leaves unset refuses the run (change it in Board Setup);
+   can't be changed here, and a `[spec.values]` or `[spec.custom]` entry for one that says
+   otherwise is ignored with a warning. A fact Board Setup leaves unset refuses the run (change
+   it in Board Setup);
    for every other field:
 2. `[spec.values]` and `[spec.custom]`;
 3. the preset's values;
 4. a `sets` of another chosen choice;
 5. the field's `default`.
 
-A board finish of KiCad's "User defined" states nothing, so `finish` comes from step 2 on. The
-half profile tolerance `profile_tol_half` is worked out from `profile_tol` unless it is in
-`[spec.values]`.
+**Board Setup decides.** A value from step 2 or 3 whose choice `requires` a Board Setup field
+to be something it no longer is gives way: the field is worked out again as if the value were
+not there (the preset's value if Board Setup allows it, else step 4 or 5), and the run says so
+in one line, for example "Finish specification was IPC-4552B (ENIG); Board Setup's Surface
+finish is now HASL (hot-air solder leveling), tin-lead 63/37, so it is None named." It does not
+give way when the preset requires it (no override), or when the value worked out again is ruled
+out too: both are refused as a contradiction. A `requires` between two fields that are not
+Board Setup's is refused as before.
+
+Generate and `fab-package` then bring the file into step: they remove the value that gave way
+(its `[spec.values]` line, and its id from `locked`) and the step-1 entries Board Setup
+overrides, and say what they removed. Nothing else in the file changes; an entry that is not
+on a line of its own in `[spec.values]` / `[spec.custom]` (or in a one-line `locked`) is not
+removed, the file is left as it is and the run says so. The window and Refresh preview show
+the result and write nothing; the window lists what Generate will remove. A second run says
+nothing (only a preset's value that gives way is told on every run: it is not in the file).
+
+A board finish of KiCad's "User defined" states nothing, so Board Setup leaves `finish` unset
+and the run is refused until a finish is chosen there; an entry in `[spec.values]` or
+`[spec.custom]` does not stand in for it. The half profile tolerance `profile_tol_half` is
+worked out from `profile_tol` unless it is in `[spec.values]`.
 
 **Which notes are shown:** a note is on when its `when` is true and it isn't `default = false`.
 Then the chosen choices' `notes_on`/`notes_off` apply, then the preset's, then
