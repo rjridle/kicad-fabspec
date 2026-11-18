@@ -15,9 +15,15 @@ the strict `resolve` (the command line, Generate, Refresh preview) refuses a spe
 option, naming each Board Setup field to fill in; `board_when` on an option says when the board
 must state it (inner copper only with more than two layers).  For every other option: `[spec.values]`
 / `[spec.custom]` (a preset-required key only with an override), the preset's values, a `sets` of
-another chosen option, the option's `default`.  `Spec.conflicts` lists the ways a spec contradicts
-itself; the strict `resolve` refuses such a spec too, the GUI cannot save it.  With no board facts
-(`facts` empty: library-only resolution) no option is owned by Board Setup.
+another chosen option, the option's `default`.  A value from `[spec.values]` or the preset whose
+`requires` names an option the board states otherwise gives way (Board Setup decides): it is derived
+again as if it had not been set (the preset's value, a `sets`, the default), `Spec.followed` says so in
+one line, and `Spec.stale` lists the drawing file's entries Generate and the command line then remove
+(`follow_board`), with those of the board-owned options that the board overrides.  It does not give way
+when the preset requires it, or when the value derived again is ruled out too: then it is a conflict.
+`Spec.conflicts` lists the ways a spec contradicts itself; the strict `resolve` refuses such a spec too,
+the GUI cannot save it.  With no board facts (`facts` empty: library-only resolution) no option is owned
+by Board Setup.
 
 A drawing element can be paired with notes (elements.toml `notes`): the two are on or off together.
 `element_change` / `note_change` (the window's logic) switch both; `resolve` only warns, in
@@ -33,6 +39,7 @@ Usage:
   s = spec.resolve(lib, table, facts, strict=True)      # -> Spec; raises FabError on a contradiction
   lines = spec.render_notes(s)                          # -> the LABEL|TEXT lines for [notes].text
   spec.write_spec(TOML, table)                          # saves [spec], every other byte kept
+  spec.follow_board(TOML, lib, facts, data)             # removes Spec.stale from the file -> lines to show
   spec.output_rules(chosen)                             # -> (outputs to make, the ones forced on by the zip)
   spec.window_mode(toml_exists, can_draft, drafted)     # "draft" | "drafted" | "normal" (the FabSpec window)
   spec.generate_blocked(s, chosen, mode)                # why Generate cannot run now, or ""
@@ -40,7 +47,8 @@ Usage:
 
 Outputs:
   None from the functions except write_spec, which rewrites only the [spec] tables of the toml
-  it is given.  User-facing errors are raised as FabError; nothing is printed.
+  it is given, and follow_board, which removes only `Spec.stale` from it.  User-facing errors are
+  raised as FabError; nothing is printed.
 
 Library: imported by fabspec/drawing.py (lazily, when the toml has a [spec] table), by
 fabspec/package.py and by fabspec/gui.py
@@ -63,7 +71,7 @@ NOTE_KINDS = ("note", "sub", "item")
 BOARD_OWNED = ("board", "unset")            # `Spec.source` of an option only Board Setup sets
 OUTPUT_FORCED = {"zip": ("fab_pdf", "gerbers", "schematic")}      # an output that needs others made too
 UNSET = ("", "none", "not specified", "user defined")   # board values that mean "the board does not say"
-                                            # ("User defined": KiCad's free-text finish; [spec.values] gives it)
+                                            # ("User defined": KiCad's free-text finish: the finish is unset)
 _STACKUP = "Board Setup > Board Stackup > Physical Stackup"
 _FINISH = "Board Setup > Board Stackup > Board Finish"
 _SAVED = "; save the board after changing it"
@@ -399,9 +407,12 @@ def shown_value(opt, v, custom=None):
 
 
 def _name(opt, v, custom=None):
-    """How a value is named in a message: a choice's label, else what `{v:}` prints."""
+    """How a value is named in a message: a choice's label, else what `{v:}` prints ("Custom" for a
+    Custom choice with no text)."""
     ch = Library.choice(opt, v) if opt["type"] == "choice" else None
-    return str(ch.get("label", ch["value"])) if ch else shown_value(opt, v, custom)
+    if ch:
+        return str(ch.get("label", ch["value"]))
+    return shown_value(opt, v, custom) or ("Custom" if v == "custom" and opt["type"] == "choice" else "")
 
 
 def note_title(lib, nid):
@@ -456,7 +467,10 @@ class Spec:
     needs that are not drawn (a note on only by default, which then counts as off), `hand_on` the
     ids in `[spec.notes].on`, `printed` the option ids a shown note prints, `unused` option id ->
     why no shown note uses it, `outputs`, `warnings`, `table` (the input `[spec]` table) and
-    `facts`."""
+    `facts`.  `followed` has one line per kept value that gave way to Board Setup ("<Setting> was
+    <old>; Board Setup's <setting> is now <value>, so it is <new>."); `stale` the drawing file's
+    entries that Board Setup has made stale, as (table, id) with table "values", "custom" or "locked"
+    (follow_board removes them)."""
 
     def __init__(self):
         self.lib = None
@@ -478,6 +492,7 @@ class Spec:
         self.auto_off, self.hand_on, self.printed, self.unused = {}, set(), set(), {}
         self.outputs = list(OUTPUTS)
         self.warnings = []
+        self.followed, self.stale = [], []
 
     @property
     def preset_id(self):
@@ -506,6 +521,14 @@ def _unmet(ch, values):
         if k not in values or values[k] not in want:
             out.append((k, want))
     return out
+
+
+def _ruled_out(lib, opt, values, src):
+    """-> the options the board states (source "board") whose value the chosen choice of `opt` does
+    not meet the `requires` of."""
+    if opt["type"] != "choice":
+        return []
+    return [k for k, _ in _unmet(lib.choice(opt, values[opt["id"]]), values) if src.get(k) == "board"]
 
 
 def resolve(lib, spec_table, facts, strict=True, groups=None, samples=None):
@@ -565,7 +588,7 @@ def resolve(lib, spec_table, facts, strict=True, groups=None, samples=None):
             custom[k] = "" if ctext is None else str(ctext)
 
     owned = {o["id"] for o in lib.options if o.get("from_board")} if facts else set()
-    missing = []
+    missing, stale = [], []
     for opt in lib.options:                      # 1. the board, 2. [spec.values], 3. the preset
         k = opt["id"]
         found, v, ctext = _board_value(opt, facts, w)
@@ -576,6 +599,9 @@ def resolve(lib, spec_table, facts, strict=True, groups=None, samples=None):
             if k in user and (user[k] != v or (v == "custom" and str(ucustom.get(k, "")) != ctext)):
                 w.append(f"{opt['label']}: the board states {shown_value(opt, v, ctext)}; "
                          f"your value {user[k]!r} is ignored")
+                stale.append(("values", k))
+            if k in ucustom and (("values", k) in stale or v != "custom" or str(ucustom[k]) != ctext):
+                stale.append(("custom", k))
             if k in locks:
                 w.append(f"{opt['label']}: follows the board, so it cannot be locked")
             continue
@@ -592,20 +618,56 @@ def resolve(lib, spec_table, facts, strict=True, groups=None, samples=None):
         if k in pvals:
             put(opt, pvals[k], "preset", pcustom.get(k), f"preset {pid}")
 
-    pending = [o for o in lib.options if o["id"] not in values]
-    while pending:                               # 4. a `sets`, 5. the default
-        sets = {}
-        for opt in lib.options:
-            if opt["id"] in values and opt["type"] == "choice":
-                for kk, vv in ((lib.choice(opt, values[opt["id"]]) or {}).get("sets") or {}).items():
-                    sets.setdefault(kk, vv)
-        pick = next((o for o in pending if o["id"] in sets), None)
-        if pick is not None:
-            put(pick, sets[pick["id"]], "sets", None, "sets")
-        else:
-            pick = pending[0]
-            put(pick, _default(pick), "default", None, "default")
-        pending.remove(pick)
+    # Board Setup decides: a kept value whose `requires` the board's value does not meet gives way, unless
+    # the preset requires the option (no override): a conflict, as for a board value the preset requires
+    gave = {}                                    # id -> (kept value, its custom text, its source, the board option)
+    for opt in lib.options:
+        k = opt["id"]
+        ruled = _ruled_out(lib, opt, values, src) if src.get(k) in ("values", "preset") else []
+        if not ruled or (k in s.required and k not in s.overridden):
+            continue
+        gave[k] = (values.pop(k), custom.pop(k, None), src.pop(k), ruled[0])
+        if gave[k][2] == "values" and k in pvals:            # then the preset's value, if the board allows it
+            put(opt, pvals[k], "preset", pcustom.get(k), f"preset {pid}")
+            if _ruled_out(lib, opt, values, src):
+                del values[k], src[k]
+                custom.pop(k, None)
+
+    def derive():                                # 4. a `sets`, 5. the default
+        pending = [o for o in lib.options if o["id"] not in values]
+        while pending:
+            sets = {}
+            for opt in lib.options:
+                if opt["id"] in values and opt["type"] == "choice":
+                    for kk, vv in ((lib.choice(opt, values[opt["id"]]) or {}).get("sets") or {}).items():
+                        sets.setdefault(kk, vv)
+            pick = next((o for o in pending if o["id"] in sets), None)
+            if pick is not None:
+                put(pick, sets[pick["id"]], "sets", None, "sets")
+            else:
+                pick = pending[0]
+                put(pick, _default(pick), "default", None, "default")
+            pending.remove(pick)
+    kept = dict(values), dict(src), dict(custom)
+    derive()
+    while back := [k for k in gave if _ruled_out(lib, lib.option(k), values, src)]:
+        for k in back:                           # derived again it is ruled out too: the kept value stays (a conflict)
+            v, c, how, _ = gave.pop(k)
+            kept[0][k], kept[1][k] = v, how
+            if c is not None:
+                kept[2][k] = c
+        for d, x in zip((values, src, custom), kept):
+            d.clear()
+            d.update(x)
+        derive()
+    for k, (v, c, how, b) in gave.items():
+        opt, bopt = lib.option(k), lib.option(b)
+        s.followed.append(f"{opt['label']} was {_name(opt, v, c)}; Board Setup's {bopt['label']} is now "
+                          f"{_name(bopt, values[b], custom.get(b))}, so it is {_name(opt, values[k], custom.get(k))}.")
+        if how == "values":
+            stale += [("values", k)] + ([("locked", k)] if k in locks else [])
+    order = {o["id"]: i for i, o in enumerate(lib.options)}
+    s.stale = sorted(stale, key=lambda e: (("values", "custom", "locked").index(e[0]), order[e[1]]))
     for k in missing:                            # Board Setup leaves it unset (or it does not apply here)
         opt = lib.option(k)
         if k in lib._board_when and not eval_when(lib._board_when[k], values, opt["board_when"], f"option {k!r}"):
@@ -629,7 +691,8 @@ def resolve(lib, spec_table, facts, strict=True, groups=None, samples=None):
         w.append(f"{lib.option('profile_tol_half')['label']}: {values['profile_tol_half']!r} is not half "
                  f"of the total {values['profile_tol']!r} (half is {half})")
     s.values, s.source, s.custom = values, src, custom
-    s.locked = {k for k in locks if k in lib._opt and src[k] not in ("board", "unset") and k not in owned}
+    s.locked = {k for k in locks if k in lib._opt and src[k] not in ("board", "unset") and k not in owned
+                and k not in gave}
     for k in ucustom:
         if values.get(k) != "custom":
             w.append(f"[spec.custom] {k!r} is not used: its value is not custom")
@@ -711,7 +774,8 @@ def _option_conflicts(s):
                 (opt["id"], k),
                 f"{opt['label']} {_name(opt, ch['value'])} needs {kopt['label']} {names}, "
                 f"but it is {_name(kopt, values[k], s.custom.get(k))}",
-                f"Change {kopt['label']} to {names}, or choose another {opt['label']}", "requires"))
+                f"Change {kopt['label']} to {names}{' in Board Setup' if s.source.get(k) == 'board' else ''}, "
+                f"or choose another {opt['label']}", "requires"))
     pvals = (s.preset or {}).get("values") or {}
     for opt in lib.options:
         k = opt["id"]
@@ -1828,15 +1892,102 @@ def write_spec(toml_path, spec_table):
             last = e0
         new += text[last:]
     if new != text:
-        tmp = Path(str(toml_path) + ".tmp")
-        try:
-            with open(tmp, "w", encoding="utf-8", newline="") as fh:
-                fh.write(new)
-            os.replace(tmp, toml_path)
-        except PermissionError:
-            raise FabError(f"{toml_path} is open in another program: close it")
-        except OSError as e:
-            raise FabError(f"{toml_path}: {e.strerror or e}")
+        _replace_text(toml_path, new)
+
+
+def _replace_text(toml_path, text):
+    """Write `text` (line endings as they are) to `toml_path` through a temporary file."""
+    tmp = Path(str(toml_path) + ".tmp")
+    try:
+        with open(tmp, "w", encoding="utf-8", newline="") as fh:
+            fh.write(text)
+        os.replace(tmp, toml_path)
+    except PermissionError:
+        raise FabError(f"{toml_path} is open in another program: close it")
+    except OSError as e:
+        raise FabError(f"{toml_path}: {e.strerror or e}")
+
+
+_SPEC_TABLE = re.compile(r"""\s*\[\s*(?:"spec"|'spec'|spec)\s*(?:\.\s*(?:"([\w-]+)"|'([\w-]+)'|([\w-]+))\s*)?\]\s*(?:#.*)?""")
+_ENTRY_KEY = re.compile(r"""\s*(?:"([\w-]+)"|'([\w-]+)'|([\w-]+))\s*=""")
+_LOCKED = re.compile(r"""\s*locked\s*=\s*\[([^\[\]#]*)\]""")
+
+
+def drop_spec_entries(text, entries):
+    """-> `text` (a drawing file) without the `[spec]` entries `entries`, every other byte kept, or None
+    when one of them cannot be removed safely.  An entry is ("values" | "custom", id): its own `id = ...`
+    line in `[spec.values]` / `[spec.custom]`, or ("locked", id): the string `id` in a one-line
+    `locked = [...]` of `[spec]`.  Nothing is removed unless the result reads as the file less exactly
+    those entries."""
+    try:
+        expect = tomllib.loads(text)
+        for t, k in entries:
+            if t == "locked":
+                expect["spec"]["locked"].remove(k)
+            else:
+                del expect["spec"][t][k]
+    except (tomllib.TOMLDecodeError, KeyError, TypeError, ValueError, AttributeError):
+        return None
+    todo, cuts, table = set(entries), [], None
+    for _, is_header, start, end, _ in _scan(text):
+        line = text[start:end].rstrip("\r\n")
+        if is_header:
+            m = _SPEC_TABLE.fullmatch(line)
+            table = next((g for g in m.groups() if g), "") if m else None
+            continue
+        m = _ENTRY_KEY.match(line) if table in ("values", "custom") else None
+        key = (table, next(g for g in m.groups() if g)) if m else None
+        if key in todo:                          # the entry's whole line, its line end included
+            todo.discard(key)
+            cuts.append((start, end, ""))
+        m = _LOCKED.match(line) if table == "" else None
+        if m:
+            inner = m.group(1)
+            for _, k in sorted(e for e in todo if e[0] == "locked"):
+                q = rf"""(?:"{re.escape(k)}"|'{re.escape(k)}')"""
+                new = re.sub(rf"{q}\s*,\s*", "", inner, count=1)           # an item and the comma after it
+                new = re.sub(rf",?\s*{q}", "", new, count=1) if new == inner else new   # the last item
+                if new != inner:
+                    todo.discard(("locked", k))
+                    inner = new
+            cuts.append((start + m.start(1), start + m.end(1), inner))
+    if todo:
+        return None
+    out = text
+    for s0, e0, rep in sorted(cuts, reverse=True):
+        out = out[:s0] + rep + out[e0:]
+    try:
+        return out if tomllib.loads(out) == expect else None
+    except tomllib.TOMLDecodeError:
+        return None
+
+
+def entry_names(entries):
+    """`Spec.stale` in words: "[spec.values] finish_spec, [spec.custom] finish, finish_spec in [spec] locked"."""
+    return ", ".join(f"{k} in [spec] locked" if t == "locked" else f"[spec.{t}] {k}" for t, k in entries)
+
+
+def follow_board(toml_path, lib, facts, data):
+    """At Generate and on the command line: bring the drawing file at `toml_path` (`data` is what it
+    holds) into step with Board Setup by removing `Spec.stale` (drop_spec_entries: every other byte is
+    kept).  -> the lines to show: `Spec.followed`, then what was removed, or why the file was left as
+    it is.  [] when the run is refused anyway (a setting unset, or a spec that contradicts itself)."""
+    s = resolve(lib, data.get("spec"), facts, strict=False, groups=item_groups(data))
+    if s.unset or s.conflicts:
+        return []
+    if not s.stale:
+        return list(s.followed)
+    name, names = Path(toml_path).name, entry_names(s.stale)
+    try:
+        with open(toml_path, encoding="utf-8", newline="") as fh:
+            new = drop_spec_entries(fh.read(), s.stale)
+    except OSError as e:
+        raise FabError(f"{toml_path}: {e.strerror or e}")
+    if new is None:
+        return s.followed + [f"{name} is left as it is: {names} could not be removed safely, "
+                             "so remove them by hand."]
+    _replace_text(toml_path, new)
+    return s.followed + [f"Removed from {name}, so it follows Board Setup: {names}."]
 
 
 # ---------------------------------------------------------------- board facts
