@@ -491,8 +491,9 @@ class Draft:
 
     def drill_table(self):
         rows, n_pl, n_np, todo = [], 0, 0, []
-        # the via note that prints follows the via protection setting, so cite whichever of the three prints
-        vias = ("vias_open", "vias_protected", "vias_mask")
+        # the via note that prints follows the via protection setting, so cite whichever of the three prints,
+        # or their parent (the drill note) when each of them is switched off by hand
+        vias = ("vias_open", "vias_protected", "vias_mask", "drill")
         vnote = (f"NOTE {{note[{', '.join(repr(i) for i in vias)}]}}" if any(i in self.note_no for i in vias)
                  else self.note("drill"))
         for tag, (via, plated, d, slot), hs in self.groups:
