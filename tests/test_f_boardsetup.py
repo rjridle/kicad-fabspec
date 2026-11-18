@@ -27,7 +27,7 @@ import unittest
 from pathlib import Path
 
 from fabspec import FabError
-from fabspec import drawing, spec
+from fabspec import draft, drawing, spec
 from tests import boardfill
 
 FX = Path(__file__).resolve().parent / "fixtures" / "e"
@@ -154,6 +154,40 @@ class NotesThatAreOff(unittest.TestCase):
             ns["data"]
         self.assertIn("'data'", str(cm.exception))
         self.assertIn("not printed", str(cm.exception))
+
+    def test_several_ids_give_the_first_one_that_prints(self):
+        ns = drawing.NoteNumbers({"b": "4.2", "c": "4.3"})
+        self.assertEqual(ns["a", "b", "c"], "4.2")
+        self.assertEqual(ns["c"], "4.3")
+
+    def test_none_of_several_ids_printing_is_refused(self):
+        with self.assertRaisesRegex(FabError, "'a' or 'b'.*none of which is printed"):
+            drawing.NoteNumbers({"c": "1"})["a", "b"]
+
+    def test_a_note_whose_when_is_false_names_the_setting(self):
+        ns = drawing.NoteNumbers({}, {"vias_open": 'Via protection (IPC-4761) is "Open"'}.get)
+        with self.assertRaises(FabError) as cm:
+            ns["vias_open"]
+        msg = str(cm.exception)
+        self.assertEqual(msg, "cites note 'vias_open', which is not printed: 'vias_open' is printed only when "
+                              'Via protection (IPC-4761) is "Open". Change that setting, or take the citation out '
+                              "of this item")
+
+    def test_a_drawing_file_citing_a_note_the_setting_hides_names_the_setting(self):
+        import tomllib
+        from tests import boardfill
+        fx = Path(__file__).resolve().parent / "fixtures" / "b" / "rect"
+        pcb = fx / "rect.kicad_pcb"
+        with boardfill.patch():
+            text = draft.draft(pcb, "nasa-gsfc-class3a-space", "2026-01-02", lambda s: None)
+            old = "{note['vias_open', 'vias_protected', 'vias_mask', 'drill']}"
+            self.assertIn(old, text)
+            data = tomllib.loads(text.replace(old, "{note['vias_protected']}"))     # the draft before issue 2
+            data["spec"].setdefault("values", {})["via_protection"] = "open"
+            with self.assertRaises(FabError) as cm:
+                drawing.edit_text(data, pcb.read_bytes().decode("utf-8"), pcb)
+        self.assertIn("Via protection", str(cm.exception))
+        self.assertIn("Change that setting", str(cm.exception))
 
     def test_an_expression_citing_it_fails_with_that_message(self):
         class Fake:
