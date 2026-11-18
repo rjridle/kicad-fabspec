@@ -346,7 +346,7 @@ class StackUpFollowsBoardSetup(Base):
         self.assertIn(".034 [0.86] NOM", printed)
         self.assertIn(".047 [1.20]", printed)
         self.assertIn("FINISH: ORGANIC SOLDERABILITY PRESERVATIVE", printed.upper())
-        self.assertNotIn("typed before Board Setup changed", msg)          # an expression is never stale
+        self.assertNotIn("stack-up", msg.lower())                           # an expression is never corrected
         base, _ = scratch_edit(self, toml, board)                           # and the unchanged board prints as before
         self.assertIn("BLACK SOLDER MASK, NOTE", " | ".join(texts(base)))
 
@@ -366,20 +366,23 @@ class StackUpFollowsBoardSetup(Base):
             t = t.replace(k, keep.get(k, v))
         return t
 
-    def test_an_old_label_that_disagrees_gets_one_warning_naming_it(self):
-        _, msg = scratch_edit(self, self.old_toml(), board_text("rect"))
-        self.assertEqual(msg.count("typed before Board Setup changed"), 1)
-        self.assertEqual(msg.count("warning:"), 1)
-        for part in ("Stack-up diagram: ", "'GREEN SOLDER MASK, NOTE …' says GREEN, but Board Setup says the "
-                     "solder mask colour is BLACK", "'FINISH: FUSED TIN-LEAD,' says FUSED TIN-LEAD, but Board Setup "
-                     "says the finish is ENIG", "'L1 PRIMARY: 2 OZ CU' says 2 OZ, but Board Setup says the copper "
-                     "weight of layer 1 is 1 OZ", "'.048 [1.21] NOM' does not match Board Setup, which says the "
-                     "layer's thickness is .050 [1.26]", "'.062 [1.57]' does not match Board Setup, which says "
-                     "the board thickness is .063 [1.60]"):
+    def test_old_typed_labels_are_drawn_as_board_setup_says(self):
+        out, msg = scratch_edit(self, self.old_toml(), board_text("rect"))
+        printed = " | ".join(texts(out))
+        for now in ("BLACK SOLDER MASK, NOTE", "FINISH: ELECTROLESS NICKEL IMMERSION GOLD (ENIG),", "L1 PRIMARY: 1 OZ CU",
+                    ".050 [1.26] NOM", ".063 [1.60]"):
+            self.assertIn(now, printed)
+        for old in ("GREEN", "FUSED", "2 OZ", ".048 [1.21]", ".062 [1.57]"):
+            self.assertNotIn(old, printed)
+        self.assertEqual(msg.count("will be corrected at Generate"), 1)     # edit_text writes no drawing file
+        self.assertNotIn("warning:", msg)
+        for part in ("Stack-up diagram: ", "'GREEN SOLDER MASK, NOTE …', the solder mask colour: GREEN -> BLACK",
+                     "'FINISH: FUSED TIN-LEAD,', the finish: FUSED TIN-LEAD -> ELECTROLESS NICKEL IMMERSION GOLD (ENIG)",
+                     "'L1 PRIMARY: 2 OZ CU', the copper weight of layer 1: 2 -> 1",
+                     "'.048 [1.21] NOM', the layer's thickness: .048 [1.21] -> .050 [1.26]",
+                     "'.062 [1.57]', the board thickness: .062 [1.57] -> .063 [1.60]"):
             self.assertIn(part, msg)
-        self.assertEqual(msg.count("'GREEN SOLDER MASK, NOTE …'"), 1)        # top and bottom are one finding
-        main = msg.partition("To fix it")[0]
-        self.assertNotIn("{", main)                                          # no toml syntax before the fix
+        self.assertEqual(msg.count("'GREEN SOLDER MASK, NOTE …'"), 1)        # top and bottom are one correction
 
     def test_labels_that_agree_or_say_nothing_comparable_do_not_warn(self):
         t = self.old_toml(**{"{mask_colour + ' ' if mask_colour else ''}": "BLACK ",
@@ -388,15 +391,15 @@ class StackUpFollowsBoardSetup(Base):
                              "[{dielectrics[1].thickness:.2f}]": ".050 [1.26]", "{inch(thickness)} [{thickness:.2f}]":
                              ".063 [1.60]"})
         _, msg = scratch_edit(self, t, board_text("rect"))
-        self.assertNotIn("typed before Board Setup changed", msg)
+        self.assertNotIn("stack-up", msg.lower())
         t = t.replace("FINISH: ELECTROLESS NICKEL IMMERSION GOLD (ENIG)", "FINISH: PER NOTE")   # names no finish
-        self.assertNotIn("typed before Board Setup changed", scratch_edit(self, t, board_text("rect"))[1])
+        self.assertNotIn("stack-up", scratch_edit(self, t, board_text("rect"))[1].lower())
 
     def test_a_stack_up_that_does_not_print_is_not_judged(self):
         data = tomllib.loads(self.old_toml())
         data["spec"].setdefault("elements", {})["off"] = ["stackup"]
         out = drawing.edit_text(data, board_text("rect"), FXB / "rect" / "rect.kicad_pcb")[1]
-        self.assertNotIn("typed before Board Setup changed", out)
+        self.assertNotIn("stack-up", out.lower())
 
     def test_helpers(self):
         from fabspec import facts, spec
@@ -407,6 +410,167 @@ class StackUpFollowsBoardSetup(Base):
                                            "ELECTROLESS NICKEL ELECTROLESS PALLADIUM IMMERSION GOLD", "SEE NOTE 9")],
                          ["snpb", "hasl", "enig", "enepig", None])
         self.assertEqual(spec.finish_family_of("hasl_pbfree"), "hasl")
+
+
+def in_stack(board, old, new, count=-1):
+    """`board` with `old` replaced by `new` inside its Board Setup stack-up (all of them, or the first `count`)."""
+    a, b = board.index("(stackup"), board.index("(copper_finish")
+    return board[:a] + board[a:b].replace(old, new, count) + board[b:]
+
+
+def typed_toml():
+    """A drafted toml of the rect board whose stack-up labels state the board facts in typed words, as Board
+    Setup gives them now (an older draft, or one edited by hand)."""
+    t = drafted()
+    t = re.sub(r"\{oz_text\(coppers\[\d\]\.thickness\)\}", "1", t)
+    t = re.sub(r"\{inch\(dielectrics\[(\d)\]\.thickness\)\} \[\{dielectrics\[\1\]\.thickness:\.2f\}\]",
+               lambda m: ".050 [1.26]" if m.group(1) == "1" else ".004 [0.10]", t)
+    for expr, words in (("{inch(thickness)} [{thickness:.2f}]", ".063 [1.60]"),
+                        ("{mask_colour + ' ' if mask_colour else ''}", "BLACK "),
+                        ("FINISH: {finish}", "FINISH: ELECTROLESS NICKEL IMMERSION GOLD (ENIG)"),
+                        ("LEGEND: {legend_colour}", "LEGEND: WHITE")):
+        assert expr in t, expr
+        t = t.replace(expr, words)
+    return t
+
+
+# (fact, the Board Setup change, the typed label before, after, the value before, after)
+FACTS = (("board thickness", lambda b: b.replace("(thickness 1.6)", "(thickness 2.4)", 1),
+          ".063 [1.60]", ".094 [2.40]", ".063 [1.60]", ".094 [2.40]"),
+         ("dielectric thickness", lambda b: in_stack(b, "(thickness 1.26)", "(thickness 0.86)"),
+          ".050 [1.26] NOM", ".034 [0.86] NOM", ".050 [1.26]", ".034 [0.86]"),
+         ("copper weight", lambda b: in_stack(b, "(thickness 0.035)", "(thickness 0.0175)", 1),
+          "L1 PRIMARY: 1 OZ CU", "L1 PRIMARY: 1/2 OZ CU", "1", "1/2"),
+         ("mask colour", lambda b: in_stack(b, '(color "Black")', '(color "Red")'),
+          "BLACK SOLDER MASK, NOTE {note['solder_mask']}", "RED SOLDER MASK, NOTE {note['solder_mask']}", "BLACK", "RED"),
+         ("legend colour", lambda b: in_stack(b, '(type "Top Silk Screen")', '(type "Top Silk Screen")\n\t\t\t\t(color "Yellow")', 1),
+          "LEGEND: WHITE,", "LEGEND: YELLOW,", "WHITE", "YELLOW"),
+         ("finish", lambda b: b.replace('(copper_finish "ENIG")', '(copper_finish "OSP")', 1),
+          "FINISH: ELECTROLESS NICKEL IMMERSION GOLD (ENIG),", "FINISH: ORGANIC SOLDERABILITY PRESERVATIVE (OSP),",
+          "ELECTROLESS NICKEL IMMERSION GOLD (ENIG)", "ORGANIC SOLDERABILITY PRESERVATIVE (OSP)"))
+
+
+class TypedLabelsAreCorrected(Base):
+    """Issue 7: a typed stack-up label that disagrees with Board Setup is corrected, in the drawing and in the
+    drawing file, on every Generate; Refresh preview draws it corrected and writes nothing."""
+
+    def project(self, board, toml):
+        """-> (drawing file, board) of a scratch project holding the board text `board` and the toml text `toml`."""
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        pcb, path = tmp / "rect.kicad_pcb", tmp / "fabrication" / "fab_drawing.toml"
+        path.parent.mkdir()
+        pcb.write_bytes(board.encode("utf-8"))
+        path.write_bytes(toml.encode("utf-8"))
+        return path, pcb
+
+    def test_typed_labels_that_agree_are_left_alone(self):
+        toml, pcb = self.project(board_text("rect"), typed_toml())
+        before = toml.read_bytes()
+        _, msg = drawing.edit_file(toml, pcb)
+        self.assertEqual(toml.read_bytes(), before)
+        self.assertNotIn("stack-up", msg.lower())
+
+    def test_each_fact_is_corrected_in_the_drawing_and_the_file_and_only_once(self):
+        for fact, change, old, new, was, now in FACTS:
+            with self.subTest(fact):
+                toml, pcb = self.project(change(board_text("rect")), typed_toml())
+                before = toml.read_bytes()
+                _, msg = drawing.edit_file(toml, pcb)
+                want = before.replace(f'"{old}"'.encode(), f'"{new}"'.encode())
+                self.assertNotEqual(want, before)
+                self.assertEqual(toml.read_bytes(), want)                   # those label strings, nothing else
+                printed = " | ".join(texts(pcb.read_text(encoding="utf-8")))
+                self.assertIn(new.split("{")[0], printed)
+                self.assertNotIn(old.split("{")[0], printed)
+                self.assertIn("corrected to Board Setup", msg)
+                self.assertIn(f"{drawing._BRACES.sub('…', old)!r}", msg)
+                self.assertIn(f": {was} -> {now}", msg)
+                self.assertNotIn("warning:", msg)
+                _, again = drawing.edit_file(toml, pcb)                       # no Board Setup change since
+                self.assertEqual(toml.read_bytes(), want)
+                self.assertNotIn("stack-up", again.lower())
+
+    def test_the_wording_around_a_value_survives(self):
+        t = typed_toml()
+        for a, b in (('label = ".063 [1.60]"', 'label = ".063 [1.60] ±.008 [0.20]"'),
+                     ('"BLACK SOLDER MASK, NOTE', '"LPI BLACK SOLDER MASK PER IPC-SM-840, NOTE'),
+                     ('"FINISH: ELECTROLESS NICKEL IMMERSION GOLD (ENIG),"', '"FINISH: ENIG PER IPC-4552B,"')):
+            self.assertIn(a, t)
+            t = t.replace(a, b)
+        board = board_text("rect").replace("(thickness 1.6)", "(thickness 2.4)", 1)
+        board = in_stack(board, '(color "Black")', '(color "Red")').replace('(copper_finish "ENIG")', '(copper_finish "OSP")')
+        toml, pcb = self.project(board, t)
+        drawing.edit_file(toml, pcb)
+        want = (t.replace('".063 [1.60] ±.008 [0.20]"', '".094 [2.40] ±.008 [0.20]"')
+                .replace('"LPI BLACK SOLDER MASK PER', '"LPI RED SOLDER MASK PER')
+                .replace('"FINISH: ENIG PER IPC-4552B,"', '"FINISH: ORGANIC SOLDERABILITY PRESERVATIVE (OSP) PER IPC-4552B,"'))
+        self.assertEqual(toml.read_bytes(), want.encode("utf-8"))
+
+    def test_a_value_that_cannot_be_isolated_is_left_with_a_warning(self):
+        for case, labels, change, stays in (
+                ("two colour words", [('"BLACK SOLDER MASK, NOTE', '"BLACK OR GREEN SOLDER MASK, NOTE')],
+                 lambda b: in_stack(b, '(color "Black")', '(color "Red")'), "BLACK OR GREEN SOLDER MASK"),
+                ("the same label at two layers that now differ", [],      # dielectrics 0 and 2 both say .004 [0.10]
+                 lambda b: in_stack(b, "(thickness 0.1)", "(thickness 0.15)", 1), ".004 [0.10] NOM"),
+                ("L numbers that do not reach the board's last copper layer",   # L2 of 2 is not the board's layer 2 of 4
+                 [('"L2: 1 OZ CU"', '"L2 SECONDARY: 2 OZ CU"'), ('"L3: 1 OZ CU"', '"CU"'), ('"L4 SECONDARY: 1 OZ CU"', '"CU"')],
+                 lambda b: b, "L2 SECONDARY: 2 OZ CU")):
+            with self.subTest(case):
+                t = typed_toml()
+                for a, b in labels:
+                    self.assertIn(a, t)
+                    t = t.replace(a, b)
+                toml, pcb = self.project(change(board_text("rect")), t)
+                before = toml.read_bytes()
+                _, msg = drawing.edit_file(toml, pcb)
+                self.assertEqual(toml.read_bytes(), before)
+                self.assertIn("warning:", msg)
+                self.assertIn("could not be corrected", msg)
+                self.assertIn("edit them by hand", msg)
+                self.assertNotIn("corrected to Board Setup", msg)
+                printed = " | ".join(texts(pcb.read_text(encoding="utf-8")))
+                self.assertIn(stays, printed)
+
+    def test_a_changed_number_of_copper_layers_stops_and_says_to_redraft(self):
+        board = re.sub(r'\n\t\t\(\d+ "In[12]\.Cu" signal\)', "", board_text("rect"))
+        toml, pcb = self.project(board, typed_toml())
+        before, board_before = toml.read_bytes(), pcb.read_bytes()
+        with self.assertRaises(FabError) as cm:
+            drawing.edit_file(toml, pcb)
+        msg = str(cm.exception)
+        for part in ("stack-up", "4 copper layers", "Board Setup now has 2", "re-draft"):
+            self.assertIn(part, msg)
+        self.assertFalse(msg.startswith("check failed"))
+        self.assertEqual((toml.read_bytes(), pcb.read_bytes()), (before, board_before))
+
+    def test_a_file_without_spec_is_corrected_too(self):
+        layers = ["BLACK SOLDER MASK", "L1 PRIMARY: 1 OZ CU", "PREPREG|.004 [0.10] NOM", "L2: 1 OZ CU",
+                  "CORE|.050 [1.26] NOM", "L3: 1 OZ CU", "PREPREG|.004 [0.10] NOM", "L4 SECONDARY: 1 OZ CU",
+                  "BLACK SOLDER MASK"]
+        rows = "".join("  { h = 3, fill = \"solid\", labels = [%s] },\n" % ", ".join(f'"{x}"' for x in ly.split("|"))
+                       for ly in layers)
+        t = ('[page]\npaper = "B"\n\n[[sheet1]]\ntype = "stackup"\nat = [300, 40]\ntitle = "STACK-UP"\nwidth = 18\n'
+             f'layers = [\n{rows}]\nthickness = {{ label = ".063 [1.60]", from = 1, to = 8 }}\n')
+        board = in_stack(board_text("rect").replace("(thickness 1.6)", "(thickness 2.4)", 1), '(color "Black")', '(color "Red")')
+        toml, pcb = self.project(board, t)
+        _, msg = drawing.edit_file(toml, pcb)
+        want = t.replace('".063 [1.60]"', '".094 [2.40]"').replace('"BLACK SOLDER MASK"', '"RED SOLDER MASK"')
+        self.assertEqual(toml.read_bytes(), want.encode("utf-8"))
+        self.assertIn("BLACK -> RED", msg)
+        self.assertIn(".063 [1.60] -> .094 [2.40]", msg)
+
+    def test_refresh_preview_draws_the_correction_and_writes_nothing(self):
+        from fabspec import preview
+        toml, pcb = self.project(FACTS[0][1](board_text("rect")), typed_toml())
+        before, board_before = toml.read_bytes(), pcb.read_bytes()
+        said = []
+        out = preview.edit(pcb, toml.read_text(encoding="utf-8"), None, said)
+        self.assertIn(".094 [2.40]", texts(out))
+        self.assertEqual((toml.read_bytes(), pcb.read_bytes()), (before, board_before))
+        self.assertEqual(len(said), 1)
+        self.assertIn("will be corrected at Generate", said[0])
+        self.assertIn(".063 [1.60] -> .094 [2.40]", said[0])
 
 
 class ViewTitles(Base):

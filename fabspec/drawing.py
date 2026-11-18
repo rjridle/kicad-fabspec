@@ -19,12 +19,16 @@ Usage:
 
 Outputs:
   None by itself: edit_text returns the new board text and a message (warnings, such as a
-  literal note number); the caller writes the file.  User-facing errors are raised as FabError.
+  literal note number); the caller writes the file.  edit_file(TOML, PCB) writes the board, and
+  corrects in TOML the typed stack-up labels that disagree with Board Setup (only those label
+  strings change; FORMAT.md, "Typed stack-up labels").  User-facing errors are raised as FabError.
 
 Library: imported by fabspec/package.py, draft.py and the command-line
 shims in bin/
 """
+import copy
 import math
+import os
 import re
 import tomllib
 import uuid
@@ -870,82 +874,256 @@ def literal_note_warning(refs, labels):
 _BRACES = re.compile(r"\{[^{}]*\}")
 _OZ = re.compile(r"(?<![\d./])(\d/\d|\d(?: \d/\d)?)\s+OZ\b")
 _MM = re.compile(r"^\s*(\.?\d*\.?\d+)\s*\[(\d+(?:\.\d+)?)\]")
+_OZ_ANY = re.compile(_OZ.pattern, re.I)
+_FINISH_AT = re.compile(r"\bFINISH\b\s*:?\s*", re.I)
+_COPPER_CHECK = re.compile(r"\s*copper_layers\s*==\s*(\d+)\s*")
+# A toml comment or string (multi-line ones too), so that only real strings are read as labels
+_TOML_STR = re.compile(r'#[^\n]*|"""(?:[^\\]|\\[\s\S])*?"{3,5}|\'\'\'[\s\S]*?\'{3,5}|"(?:[^"\\\n]|\\.)*"|\'[^\'\n]*\'')
+
+
+def _stackups(d, off, two):
+    """-> [((sheet key, index), item)] of the stack-up items that print."""
+    return [((sh, n), it) for sh in ("sheet1", "sheet2") if sh == "sheet1" or two
+            for n, it in enumerate(d.get(sh, [])) if it.get("type") == "stackup" and it.get("group") not in off]
+
+
+def _typed(text):
+    """-> [(start, end)] of the typed parts of a label: the text outside its {} parts."""
+    out, i = [], 0
+    for m in _BRACES.finditer(text):
+        out.append((i, m.start()))
+        i = m.end()
+    return out + [(i, len(text))]
+
+
+def _only(text, pattern):
+    """-> the one match of `pattern` in the typed parts of `text`; None when there is none or more than one."""
+    found = [m for a, b in _typed(text) for m in pattern.finditer(text, a, b)]
+    return found[0] if len(found) == 1 else None
+
+
+def _finish_span(text, opt):
+    """-> (start, end) of the finish a label names right after "FINISH:", or None when it can't be isolated.  The
+    finish is the longest of the library's words for one (a choice's text, or a KiCad name in its `board`), else
+    a run of the finish words FINISH_WORDS lists that reaches a comma or the end of the typed words; and no other
+    typed word of the label may name a finish."""
+    from . import spec
+    m = _only(text, _FINISH_AT)
+    if not m:
+        return None
+    rest = text[m.end():next(b for a, b in _typed(text) if a <= m.end() <= b)]
+    names = sorted({w for ch in opt.get("choice", []) for w in [ch.get("text")] + list(ch.get("board", [])) if w},
+                   key=len, reverse=True)
+    n = next((len(w) for w in names if rest[:len(w)].upper() == w.upper() and not rest[len(w):len(w) + 1].isalnum()), 0)
+    if not n:
+        words = "|".join(sorted((re.escape(w) for _, ws in spec.FINISH_WORDS for w in ws), key=len, reverse=True))
+        run = re.match(r"(?:%s)(?:\s+(?:%s))*(?=\s*(?:,|$))" % (words, words), rest, re.I)
+        n = run.end() if run else 0
+    s, e = m.end(), m.end() + n
+    if not n or spec.finish_family(_BRACES.sub("", text[:s] + text[e:])):
+        return None
+    return s, e
 
 
 def stackup_disagreements(d, off, two, ctx):
-    """-> [(group, label, says)]: the stack-up labels whose typed words plainly disagree with Board Setup:
-    a colour word (solder mask, legend), a finish, an ounce weight (an "L<n>" label), a thickness (the
-    thickness label and a layer's NOM label).  A label is judged by its typed text only: the parts in {}
-    follow the board.  A label with nothing to compare is not judged.  `ctx` is what resolve_spec returns;
-    `label` is as printed, each {} part an ellipsis."""
+    """-> [(path, group, label, what, said, is_, span)], one per stack-up label and fact whose typed words plainly
+    disagree with Board Setup: a colour word (solder mask, legend), a finish, an ounce weight (an "L<n>" label), a
+    thickness (the thickness label and a layer's NOM label).  A label is judged by its typed text only: the parts
+    in {} follow the board.  A label with nothing to compare is not judged.  `ctx` is what resolve_spec returns
+    (or board_context).  `path` locates the label in `d` (sheet key, item index, then keys and indices), `label`
+    is as typed, `what` names the fact ("solder mask colour"), `said` is the value the label states and `is_`
+    Board Setup's, in the words a label prints; `span` is (start, end) of `said` in `label`, or None when the
+    value cannot be isolated there (two colour words, a thickness after a {} part, ...) or an "L<n>" label cannot
+    be paired with the board's layer n (the stack-up's highest L number is not the board's copper layer count)."""
     from . import spec
-    if not any(it.get("type") == "stackup" and it.get("group") not in off
-               for sh in ("sheet1", "sheet2") for it in d.get(sh, [])):
+    if not _stackups(d, off, two):
         return []                                       # nothing that prints a stack-up: nothing to judge
     s, lib, bf, words = ctx.s, ctx.lib, ctx.bfacts, ctx.words
     opt = lib._opt.get("mask_colour")
     colours = {c["text"] for c in (opt or {}).get("choice", []) if c.get("text")}
+    colour = re.compile(r"\b(?:%s)\b" % "|".join(map(re.escape, sorted(colours, key=len, reverse=True))), re.I)
     board = [x for x in bf["stackup"] if not any(w in (x["type"] or "").lower() for w in ("silk", "paste"))]
     coppers = [x for x in board if x["type"] == "copper"]
     fin = None if "finish" in s.unset or "finish" not in lib._opt else s.values.get("finish")
     out = []
 
-    def judge(g, text, said, is_):
-        row = (g, _BRACES.sub("…", text), (f"says {said}, but Board Setup says " if said
-                                           else "does not match Board Setup, which says ") + is_)
-        if row not in out:               # the same label on both sides of the stack-up is one finding
-            out.append(row)
+    def judge(path, g, text, what, said, is_, span):
+        out.append((path, g, text, what, text[span[0]:span[1]] if span else said, is_, span))
 
-    def thickness(g, text, up, mm, what):
+    def thickness(path, g, text, up, mm, what):
         m = _MM.match(up.strip())
         if m and (m.group(1) != inch(mm) or round(float(m.group(2)), 2) != round(mm, 2)):
-            judge(g, text, "", f"the {what} is {inch(mm)} [{mm:.2f}]")
+            t = _MM.match(text)
+            judge(path, g, text, what, f"{m.group(1)} [{m.group(2)}]", f"{inch(mm)} [{mm:.2f}]",
+                  (t.start(1), t.end()) if t and t.groups() == m.groups() else None)
 
-    for sh in ("sheet1", "sheet2"):
-        if sh == "sheet2" and not two:
-            continue
-        for it in d.get(sh, []):
-            if it.get("type") != "stackup" or it.get("group") in off:
-                continue
-            g, layers = it.get("group"), it.get("layers", [])
-            labels = [(i, t) for i, ly in enumerate(layers) for t in ly.get("labels", [])]
-            for key in ("legend", "legend_primary"):
-                labels += [(None, t) for t in (it.get(key) or {}).get("labels", [])]
-            for i, text in labels:
-                up = _BRACES.sub("", text).upper()
-                typed = [w for w in colours if re.search(r"\b%s\b" % re.escape(w), up)]
-                for key, word, what in (("SOLDER MASK", "mask_colour", "solder mask colour"),
-                                        ("LEGEND", "legend_colour", "legend colour")):
-                    if key in up and typed and words[word] and words[word] not in typed:
-                        judge(g, text, typed[0], f"the {what} is {words[word]}")
-                if "FINISH" in up and fin is not None:
-                    fam = spec.finish_family(up)
-                    if fam and fam != spec.finish_family_of(fin):
-                        said = re.sub(r"^.*?FINISH:?\s*", "", up).split(",")[0].strip()
-                        judge(g, text, said, f"the finish is {spec._name(lib.option('finish'), fin)}")
-                m, n = _OZ.search(up), re.match(r"\s*L(\d+)\b", up)
-                if m and n and 1 <= int(n.group(1)) <= len(coppers) and coppers[int(n.group(1)) - 1]["thickness"]:
-                    want = facts.oz_text(coppers[int(n.group(1)) - 1]["thickness"])
-                    if m.group(1) != want:
-                        judge(g, text, f"{m.group(1)} OZ", f"the copper weight of layer {n.group(1)} is {want} OZ")
-                if "NOM" in up and i is not None and len(layers) == len(board) and board[i]["thickness"]:
-                    thickness(g, text, up, board[i]["thickness"], "layer's thickness")
-            lab = (it.get("thickness") or {}).get("label")
-            if lab and bf["thickness"]:
-                thickness(g, lab, _BRACES.sub("", lab).upper(), bf["thickness"], "board thickness")
+    for (sh, n), it in _stackups(d, off, two):
+        g, layers = it.get("group"), it.get("layers", [])
+        labels = [((sh, n, "layers", i, "labels", j), i, t)
+                  for i, ly in enumerate(layers) for j, t in enumerate(ly.get("labels", []))]
+        for key in ("legend", "legend_primary"):
+            labels += [((sh, n, key, "labels", j), None, t) for j, t in enumerate((it.get(key) or {}).get("labels", []))]
+        ls = [int(k.group(1)) for _, _, t in labels for k in [re.match(r"\s*L(\d+)\b", _BRACES.sub("", t).upper())] if k]
+        paired = max(ls, default=0) == len(coppers)     # its L<n> reach the board's last copper layer: L<n> = coppers[n-1]
+        for path, i, text in labels:
+            up = _BRACES.sub("", text).upper()
+            typed = [w for w in colours if re.search(r"\b%s\b" % re.escape(w), up)]
+            for key, word, what in (("SOLDER MASK", "mask_colour", "solder mask colour"),
+                                    ("LEGEND", "legend_colour", "legend colour")):
+                if key in up and typed and words[word] and words[word] not in typed:
+                    m = _only(text, colour)
+                    judge(path, g, text, what, typed[0], words[word], m and m.span())
+            if "FINISH" in up and fin is not None:
+                fam = spec.finish_family(up)
+                if fam and fam != spec.finish_family_of(fin):
+                    said = re.sub(r"^.*?FINISH:?\s*", "", up).split(",")[0].strip()
+                    judge(path, g, text, "finish", said, words["finish"], _finish_span(text, lib.option("finish")))
+            m, k = _OZ.search(up), re.match(r"\s*L(\d+)\b", up)
+            if m and k and 1 <= int(k.group(1)) <= len(coppers) and coppers[int(k.group(1)) - 1]["thickness"]:
+                want = facts.oz_text(coppers[int(k.group(1)) - 1]["thickness"])
+                if m.group(1) != want:
+                    o = _only(text, _OZ_ANY)
+                    judge(path, g, text, f"copper weight of layer {k.group(1)}", m.group(1), want,
+                          o.span(1) if paired and o and o.group(1) == m.group(1) else None)
+            if "NOM" in up and i is not None and len(layers) == len(board) and board[i]["thickness"]:
+                thickness(path, g, text, up, board[i]["thickness"], "layer's thickness")
+        lab = (it.get("thickness") or {}).get("label")
+        if lab and bf["thickness"]:
+            thickness((sh, n, "thickness", "label"), g, lab, _BRACES.sub("", lab).upper(), bf["thickness"],
+                      "board thickness")
     return out
 
 
-def stackup_warning(found, labels):
-    """-> one warning, in the window's words, for `found` (stackup_disagreements); `labels` maps a group to
-    the name the Drawing elements page gives it."""
+def stackup_fixes(found):
+    """-> (fixes, stuck) for `found` (stackup_disagreements): fixes = [(path, group, label, new label, rows)], one
+    per label whose disagreeing values can each be replaced by Board Setup's (`rows` the rows of `found` it
+    corrects); stuck = the rows that cannot: no span, two values on one span, or a new value with a {} in it.
+    A row whose label already says Board Setup's words is dropped."""
     by = {}
-    for g, text, says in found:
-        by.setdefault(labels.get(g) or (g if g else "Items without an element"), []).append(f"{text!r} {says}")
-    detail = "; ".join(f"{el}: " + "; ".join(parts) for el, parts in by.items())
-    return ("these labels were typed before Board Setup changed, so they print values the board no longer has. "
-            f"{detail}. Change each label to follow Board Setup. To fix it, in fab_drawing.toml write the label "
+    for row in found:
+        by.setdefault(row[0], []).append(row)
+    fixes, stuck = [], []
+    for path, rows in by.items():
+        rows = [r for r in rows if r[4] != r[5]]
+        spans = {}
+        for r in rows:
+            if r[6] is not None and not re.search(r"[{}]", r[5]):
+                spans.setdefault(r[6], []).append(r)
+        good = [rs for sp, rs in spans.items() if len({r[5] for r in rs}) == 1 and not any(
+            o != sp and o[0] < sp[1] and sp[0] < o[1] for o in spans)]
+        done = [r for rs in good for r in rs]
+        stuck += [r for r in rows if r not in done]
+        if good:
+            text = rows[0][2]
+            for (a, b), new in sorted(((rs[0][6], rs[0][5]) for rs in good), reverse=True):
+                text = text[:a] + new + text[b:]
+            fixes.append((path, rows[0][1], rows[0][2], text, done))
+    return fixes, stuck
+
+
+def _put(d, path, value):
+    for k in path[:-1]:
+        d = d[k]
+    d[path[-1]] = value
+
+
+def correct_labels(toml_text, fixes):
+    """-> (`toml_text` with the labels of `fixes` (stackup_fixes) corrected, the fixes made, the fixes not made).
+    Only the characters of those label strings change.  A label is corrected only where every string in the file
+    with its text is a label that `fixes` corrects the same way, each written on one line without escapes (as the
+    draft writes them); and the result must read back as the file did with only those labels changed, else
+    nothing is corrected."""
+    try:
+        before = tomllib.loads(toml_text)
+    except tomllib.TOMLDecodeError:
+        return toml_text, [], list(fixes)
+
+    def strings(v, path=()):
+        if isinstance(v, str):
+            yield path, v
+        for k, x in v.items() if isinstance(v, dict) else enumerate(v) if isinstance(v, list) else ():
+            yield from strings(x, path + (k,))
+    where, tokens = {}, {}
+    for path, v in strings(before):
+        where.setdefault(v, set()).add(path)
+    for m in _TOML_STR.finditer(toml_text):
+        if not m.group(0).startswith("#"):
+            try:
+                tokens.setdefault(tomllib.loads("x = " + m.group(0))["x"], []).append(m)
+            except tomllib.TOMLDecodeError:
+                continue
+    by = {}
+    for f in fixes:
+        by.setdefault(f[2], []).append(f)
+    done, stuck, edits = [], [], []
+    for old, fs in by.items():
+        new, ms = fs[0][3], tokens.get(old, [])
+        if all(f[3] == new for f in fs) and {f[0] for f in fs} == where.get(old) and len(ms) == len(fs) and all(
+                m.group(0)[1:-1] == old and not re.search(r"[\x00-\x1f\x7f\\%s]" % m.group(0)[0], new) for m in ms):
+            edits += [(m.start() + 1, m.end() - 1, new) for m in ms]
+            done += fs
+        else:
+            stuck += fs
+    text = toml_text
+    for a, b, new in sorted(edits, reverse=True):
+        text = text[:a] + new + text[b:]
+    for f in done:
+        _put(before, f[0], f[3])
+    try:
+        if tomllib.loads(text) == before:
+            return text, done, stuck
+    except tomllib.TOMLDecodeError:
+        pass
+    return toml_text, [], list(fixes)
+
+
+def _by_element(rows, labels, line):
+    """-> "Element: line; line; Element: line" for `rows` (stackup_disagreements), each distinct line once."""
+    by = {}
+    for r in rows:
+        el = labels.get(r[1]) or (r[1] if r[1] else "Items without an element")
+        if line(r) not in by.setdefault(el, []):
+            by[el].append(line(r))
+    return "; ".join(f"{el}: " + "; ".join(ls) for el, ls in by.items())
+
+
+def stackup_message(fixes, labels, written=None):
+    """-> one sentence, in the window's words, naming every correction of `fixes` (stackup_fixes): the label, the
+    fact, the old value and the new.  `labels` maps a group to the name the Drawing elements page gives it;
+    `written` is the name of the drawing file corrected, None when it is not written (the preview)."""
+    where = (f"in the drawing and in {written}" if written else
+             "in the drawing; the drawing file will be corrected at Generate")
+    return f"stack-up labels corrected to Board Setup {where}: " + _by_element(
+        [r for f in fixes for r in f[4]], labels, lambda r: f"{_BRACES.sub('…', r[2])!r}, the {r[3]}: {r[4]} -> {r[5]}")
+
+
+def stackup_warning(stuck, labels):
+    """-> one warning, in the window's words, for the rows of stackup_disagreements that could not be corrected
+    (stackup_fixes, correct_labels); `labels` maps a group to the name the Drawing elements page gives it."""
+    detail = _by_element(stuck, labels, lambda r: f"{_BRACES.sub('…', r[2])!r}, the {r[3]}: {r[4]} in the label, "
+                                                  f"{r[5]} in Board Setup")
+    return ("these stack-up labels disagree with Board Setup and could not be corrected (FORMAT.md, \"Typed stack-up "
+            f"labels\", says when), so edit them by hand. {detail}. To fix it, in fab_drawing.toml write the label "
             "with the names FORMAT.md lists, for example {mask_colour} for the solder mask colour")
+
+
+def stackup_layers_error(drawn, board):
+    """-> the error for a stack-up drawn for `drawn` copper layers on a board that has `board`."""
+    return (f"the stack-up is drawn for {drawn} copper layers but Board Setup now has {board}, so it cannot be "
+            "corrected label by label: re-draft it (draft the board into another file, copy its stack-up item and "
+            "copper_layers check into fab_drawing.toml; FORMAT.md, \"A changed number of copper layers\")")
+
+
+def board_context(pcb):
+    """-> what stackup_disagreements needs for a drawing without [spec]: Board Setup's facts and words, as the
+    library words them (no preset; nothing comes from the drawing file)."""
+    from . import spec
+    from types import SimpleNamespace
+    pcb = Path(pcb)
+    lib = spec.load_library(pcb.parent)
+    bfacts = spec.board_facts(pcb)
+    s = spec.resolve(lib, {}, bfacts, strict=False)
+    return SimpleNamespace(s=s, lib=lib, bfacts=bfacts, words=spec.board_words(s, bfacts))
 
 
 def resolve_spec(d, pcb):
@@ -985,12 +1163,26 @@ def load_data(path):
         raise FabError(f"{path}: {e}")
 
 
-def edit_text(data, text, pcb=None):
+def edit_text(data, text, pcb=None, toml_text=None, said=None):
     """Write the drawing described by `data` into the board contents `text`.
 
     `text` is the board file exactly as read (newline=""), CRLF or LF.  Returns (new text with
     the same line endings, one-line summary).  Runs `checks` first: FabError naming the failed
-    expression.  `pcb` (the board path) is only needed when `data` has a [spec] table."""
+    expression.  `pcb` (the board path) is only needed when `data` has a [spec] table; with it,
+    a typed stack-up label that disagrees with Board Setup is drawn corrected (FORMAT.md), and
+    the summary says the drawing file will be corrected at Generate: nothing is written here
+    (edit_file writes it).  `toml_text` is the drawing file's text that `data` was read from: a
+    label is then drawn corrected only if it can be corrected in that text.  `said`, a list,
+    gets the summary's sentences about the stack-up too (the window shows them)."""
+    new, msg, _, stack = _edit(data, text, pcb, toml_text)
+    if said is not None:
+        said += stack
+    return new, msg
+
+
+def _edit(data, text, pcb, toml_text=None, written=None):
+    """edit_text's work.  -> (new board text, summary, `toml_text` with the stack-up labels corrected, the
+    summary's sentences about the stack-up).  `written`: the name of the drawing file edit_file writes."""
     d, off, numbers, ctx = resolve_spec(data, pcb)
     crlf = "\r\n" in text
     t = text.replace("\r\n", "\n")
@@ -1006,9 +1198,30 @@ def edit_text(data, text, pcb=None):
     style = dict(STYLE, **d.get("style", {}))
     draw = Draw(Out(page[0], style, mirror2=view2 == "secondary"))
     data = Data(board, d, page, draw, numbers, ctx.words if ctx else None)
+    two = bool(d.get("sheet2")) and "sheet2" not in off
     for c in d.get("checks", []):
         if not data.ev(c, "check"):
+            m = _COPPER_CHECK.fullmatch(c)
+            if m and _stackups(d, off, two):             # the draft's stack-up layer count
+                raise FabError(stackup_layers_error(int(m.group(1)), data.ev("copper_layers")))
             raise FabError(f"check failed: {c}")
+
+    # typed stack-up labels that disagree with Board Setup: drawn corrected (and written by edit_file)
+    stack, fixed = [], toml_text
+    if pcb is not None and _stackups(d, off, two):
+        from . import spec
+        ctx = ctx or board_context(pcb)
+        fixes, stuck = stackup_fixes(stackup_disagreements(d, off, two, ctx))
+        if fixes and toml_text is not None:
+            fixed, fixes, more = correct_labels(toml_text, fixes)
+            stuck += [r for f in more for r in f[4]]
+        if fixes:
+            d = dict(d, **{sh: copy.deepcopy(d[sh]) for sh in ("sheet1", "sheet2") if sh in d})
+            for f in fixes:
+                _put(d, f[0], f[3])
+        labels = {r[1]: spec.element_label(ctx.lib, r[1]) for r in stuck + [r for f in fixes for r in f[4]] if r[1]}
+        stack = ([stackup_message(fixes, labels, written)] if fixes else []) + (
+            ["warning: " + stackup_warning(stuck, labels)] if stuck else [])
 
     # remove every top-level item on the drawing layers
     keep, last, removed = [], 0, 0
@@ -1032,7 +1245,6 @@ def edit_text(data, text, pcb=None):
         i = t.index("\n", t.index("(paper")) + 1
         t = t[:i] + "\t" + title_block(d.get("title_block", {})) + "\n" + t[i:]
 
-    two = bool(d.get("sheet2")) and "sheet2" not in off
     notes = Notes(d.get("notes", {}), style, two)
     for sh in (1, 2) if two else (1,):
         draw.outline(sh, board.edges)
@@ -1058,20 +1270,32 @@ def edit_text(data, text, pcb=None):
         refs = literal_note_items(d, off, two)
         if refs:
             msg += "; warning: " + literal_note_warning(refs, {g: spec.element_label(ctx.lib, g) for g, _ in refs if g})
-        stale = stackup_disagreements(d, off, two, ctx)
-        if stale:
-            msg += "; warning: " + stackup_warning(stale, {g: spec.element_label(ctx.lib, g) for g, _, _ in stale if g})
-    return (t.replace("\n", "\r\n") if crlf else t), msg
+    msg += "".join("; " + s for s in stack)
+    return (t.replace("\n", "\r\n") if crlf else t), msg, fixed, stack
 
 
 def edit_file(toml, pcb):
-    """Edit the board `pcb` from `toml`.  -> (changed?, summary).  Writes only if the bytes change."""
+    """Edit the board `pcb` from `toml`.  -> (changed?, summary).  Writes the board only if its bytes change,
+    and `toml` only to correct its typed stack-up labels to Board Setup (those strings; every other byte stays)."""
     data = load_data(toml)
+    try:
+        with open(toml, encoding="utf-8", newline="") as fh:
+            toml_text = fh.read()
+    except OSError as e:
+        raise FabError(f"{toml}: {e.strerror or e}")
     try:
         raw = Path(pcb).read_bytes().decode("utf-8")
     except OSError as e:
         raise FabError(f"{pcb}: {e.strerror or e}")
-    new, msg = edit_text(data, raw, pcb)
+    new, msg, fixed, _ = _edit(data, raw, pcb, toml_text, Path(toml).name)
+    if fixed != toml_text:
+        tmp = Path(str(toml) + ".tmp")
+        try:
+            with open(tmp, "w", encoding="utf-8", newline="") as fh:
+                fh.write(fixed)
+            os.replace(tmp, toml)
+        except OSError as e:
+            raise FabError(f"{toml}: can't write ({e.strerror or e}); is it open in another program?")
     if new == raw:
         return False, msg
     try:

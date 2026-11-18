@@ -137,13 +137,52 @@ Each is read from Board Setup when the drawing is generated, so a label written
 with them ("{mask_colour} SOLDER MASK", "{oz_text(coppers[0].thickness)} OZ CU",
 "{inch(dielectrics[1].thickness)} [{dielectrics[1].thickness:.2f}] NOM",
 "FINISH: {finish},") follows a Board Setup change. A new draft writes every
-stack-up label that states a board fact this way. An older toml keeps its typed
-words; when one plainly disagrees with Board Setup (a colour word, a finish
-family, an OZ weight, a layer or board thickness), Generate adds one warning
-that names the label and what Board Setup says. Not checked: material names,
-labels that name none of these, a "none" legend, and a thickness label when the
-number of layers differs from the stack-up's (its layers cannot be paired).
+stack-up label that states a board fact this way. A label typed in words (an
+older toml, or one edited by hand) is corrected to Board Setup instead: see
+"Typed stack-up labels" below.
 ```
+
+## Typed stack-up labels
+
+A stack-up label whose typed words state a board fact that disagrees with Board Setup is
+corrected on every run, with or without `[spec]`: the value is replaced by Board Setup's, in
+the words a label prints, and the rest of the label (a tolerance after the value, a note
+citation, a material specification) stays as typed. Only the parts outside `{}` are read.
+
+| Fact | The value replaced | Example |
+|---|---|---|
+| Board thickness | the `inch [mm]` the thickness label starts with | `.062 [1.57] ±10%` -> `.063 [1.60] ±10%` |
+| A dielectric's thickness | the `inch [mm]` a layer's `NOM` label starts with | `.048 [1.21] NOM` -> `.050 [1.26] NOM` |
+| Copper weight | the ounces before `OZ` in an `L<n>` label (layer n of the stack-up) | `L1 PRIMARY: 2 OZ CU` -> `L1 PRIMARY: 1 OZ CU` |
+| Solder mask colour | the colour word of a `SOLDER MASK` label | `GREEN SOLDER MASK, NOTE {note['solder_mask']}` -> `BLACK SOLDER MASK, NOTE {note['solder_mask']}` |
+| Legend colour | the colour word of a `LEGEND` label | `LEGEND: WHITE,` -> `LEGEND: YELLOW,` |
+| Finish | the finish right after `FINISH:`: the library's words for one or a KiCad finish name (`ENIG`), else a run of finish words (`FUSED TIN-LEAD`) up to a comma | `FINISH: ENIG PER IPC-4552B,` -> `FINISH: ORGANIC SOLDERABILITY PRESERVATIVE (OSP) PER IPC-4552B,` |
+
+Generate and the command line (`fab-package`, `fab-drawing-edit.py`) write the corrected labels
+into the drawing file, changing only those label strings, and their message lists each
+correction: the label, the fact, the old value and the new. Refresh preview draws the corrected
+labels and says the drawing file will be corrected at Generate; it writes nothing. A run with
+nothing to correct says nothing about the stack-up. A label is left as typed, with a warning to
+edit it by hand, when its value cannot be isolated (two colour words, a second finish word,
+the thickness after a `{}` part), when an `L<n>` label cannot be paired with the board's layer n
+(the stack-up's highest L number is not the board's number of copper layers), when the same text
+stands at two places that Board Setup now gives different values, or when its string is written
+with an escape or over several lines.
+Not checked: material names, labels that name none of these, a "none" legend, and a thickness
+label when the number of layers differs from the stack-up's (its layers cannot be paired).
+
+### A changed number of copper layers
+
+A stack-up drawn for another number of copper layers cannot be corrected label by label. The
+draft guards it with the check `copper_layers == N`; when that check fails and the stack-up is
+drawn, the run stops and says so. Re-draft the stack-up:
+
+1. Draft the board again into another file: `fab-package draft BOARD_DIR --preset NAME -o
+   new.toml` (NAME is `[spec] preset` in the drawing file).
+2. In `fabrication/fab_drawing.toml`, replace the `[[sheet1]]` item with `type = "stackup"` by
+   the one in `new.toml` (with any `[geometry]` name it uses that the file lacks, such as
+   `DT_BOTTOM`), and the `copper_layers == N` check by its new one.
+3. Generate again; delete `new.toml`.
 
 ## `group` (any `[[sheet1]]` / `[[sheet2]]` item)
 

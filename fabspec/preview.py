@@ -39,9 +39,11 @@ from . import FabError, drawing, plot, spec
 from .runner import Cli
 
 
-def edit(pcb, toml_text, table=None):
+def edit(pcb, toml_text, table=None, said=None):
     """The board `pcb` as last saved, with the drawing of `toml_text` (and `table` as its [spec],
-    if given) written into it.  Nothing is written to disk."""
+    if given) written into it.  Nothing is written to disk: a typed stack-up label that disagrees
+    with Board Setup is drawn corrected, and `said` (a list, if given) gets the sentence saying so
+    and that the drawing file will be corrected at Generate (drawing.edit_text)."""
     if not str(toml_text).strip():
         raise FabError("this board has no drawing file yet, so there is no drawing to preview")
     try:
@@ -55,7 +57,7 @@ def edit(pcb, toml_text, table=None):
         raw = pcb.read_bytes().decode("utf-8")
     except OSError as e:
         raise FabError(f"{pcb}: {e.strerror or e}")
-    return drawing.edit_text(data, raw, pcb)[0]
+    return drawing.edit_text(data, raw, pcb, toml_text, said)[0]
 
 
 def find_cli(exe=None):
