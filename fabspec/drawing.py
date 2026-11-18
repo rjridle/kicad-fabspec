@@ -625,12 +625,34 @@ class Notes:
 
 # ---------------------------------------------------------------- data evaluation
 class NoteNumbers(dict):
-    """`note` in an expression: note id -> printed number.  A note that is not printed (switched off,
-    or off with the drawing element it belongs to) says so, instead of a bare KeyError."""
+    """`note` in an expression: note id -> printed number.  `note['a', 'b']` gives the number of the
+    first of those notes that is printed.  A note that is not printed (switched off, or off with the
+    drawing element it belongs to) says so, instead of a bare KeyError.  `why(id)` gives the condition a note waits on when its `when` is false ("" otherwise), so the
+    refusal can name the setting to change."""
+
+    def __init__(self, numbers=(), why=None):
+        super().__init__(numbers)
+        self.why = why or (lambda nid: "")
 
     def __missing__(self, nid):
-        raise FabError(f"cites note {nid!r}, which is not printed (it is switched off, perhaps with the "
-                       "drawing element it belongs to): switch it on, or take the citation out of this item")
+        if isinstance(nid, tuple):
+            for one in nid:
+                if one in self:
+                    return self[one]
+            raise FabError(self.refusal(nid))
+        raise FabError(self.refusal((nid,)))
+
+    def refusal(self, ids):
+        named = " or ".join(repr(i) for i in ids)
+        reasons = [f"{i!r} is printed only when {self.why(i)}" for i in ids if self.why(i)]
+        if reasons:
+            return (f"cites {'note' if len(ids) == 1 else 'notes'} {named}, "
+                    f"{'which is not printed' if len(ids) == 1 else 'none of which is printed'}: "
+                    + "; ".join(reasons) + ". Change that setting, or take the citation out of this item")
+        return (f"cites {'note' if len(ids) == 1 else 'notes'} {named}, "
+                f"{'which is not printed' if len(ids) == 1 else 'none of which is printed'} "
+                "(it is switched off, perhaps with the drawing element it belongs to): switch it on, "
+                "or take the citation out of this item")
 
 
 class Data:
@@ -646,7 +668,7 @@ class Data:
             "circles": board.circles, "zones": board.zones,
         }
         if note is not None:                         # with [spec]: note id -> printed number
-            self.ns["note"] = NoteNumbers(note)
+            self.ns["note"] = note if isinstance(note, NoteNumbers) else NoteNumbers(note)
         self.ns["table_bottom"] = lambda group, sheet=1: self.table_bottom(d, group, sheet)
         for k, v in {**facts.extra(board), **(words or {})}.items():   # names the board facts add (never replace one)
             self.ns.setdefault(k, v)
@@ -1142,7 +1164,14 @@ def resolve_spec(d, pcb):
     s = spec.resolve(lib, d["spec"], bfacts, groups=spec.item_groups(d))
     d = dict(d, notes=dict(d.get("notes", {}), text=spec.render_notes(s)))
     ctx = SimpleNamespace(s=s, lib=lib, bfacts=bfacts, words=spec.board_words(s, bfacts))
-    return d, set(spec.elements_off(s)), spec.note_numbers(s), ctx
+    def why(nid):                       # the condition a note waits on, when it is false now
+        n = lib._note.get(nid)
+        if n and n.get("when") and nid in lib._when and nid not in s.numbers and \
+                not spec.eval_when(lib._when[nid], s.values, n["when"], f"note {nid!r}"):
+            return spec.describe_when(lib, nid)
+        return ""
+
+    return d, set(spec.elements_off(s)), NoteNumbers(spec.note_numbers(s), why), ctx
 
 
 def apply_spec(d, pcb):

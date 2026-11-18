@@ -98,6 +98,38 @@ class Drafts(unittest.TestCase):
     def setUp(self):
         self.enterContext(boardfill.patch())     # the fixtures leave Board Setup settings unset; read in place
 
+    def test_the_via_row_draws_with_each_via_protection(self):
+        """Issue 2: the drill table's via row cites whichever via note prints, so the drawing runs
+        with the default spec straight after the draft and with each via protection setting."""
+        import copy
+        for name in GOOD:
+            for preset in ("nasa-gsfc-class3a-space", "ipc-6012-class3", "general-pcb"):
+                text = draft.draft(FX / name / f"{name}.kicad_pcb", preset, TODAY, lambda s: None)
+                self.assertIn("{note['vias_open', 'vias_protected', 'vias_mask', 'drill']}", text)
+                for setting in (None, "vi", "open", "mask_over"):
+                    with self.subTest(name=name, preset=preset, via_protection=setting):
+                        data = copy.deepcopy(tomllib.loads(text))
+                        if setting:
+                            data["spec"].setdefault("values", {})["via_protection"] = setting
+                        out, _ = drawing.edit_text(data, board_text(name), FX / name / f"{name}.kicad_pcb")
+                        self.assertIn("VIAS, NOTE ", out)
+
+    def test_the_via_row_cites_the_drill_note_when_the_via_notes_are_off(self):
+        """Issue 2: with the via note that would print switched off by hand, the via row falls back to
+        the drill note instead of stopping the drawing."""
+        import copy
+        name = GOOD[0]
+        text = draft.draft(FX / name / f"{name}.kicad_pcb", "nasa-gsfc-class3a-space", TODAY, lambda s: None)
+        data = copy.deepcopy(tomllib.loads(text))
+        data["spec"].setdefault("values", {})["via_protection"] = "open"
+        notes = data["spec"].setdefault("notes", {})
+        notes["off"] = list(notes.get("off", [])) + ["vias_open"]
+        pcb = FX / name / f"{name}.kicad_pcb"
+        _, _, numbers, _ = drawing.resolve_spec(data, pcb)
+        self.assertNotIn("vias_open", numbers)
+        out, _ = drawing.edit_text(data, board_text(name), pcb)
+        self.assertIn(f"VIAS, NOTE {numbers['drill']}", out)
+
     def test_good_fixtures_edit_clean(self):
         for name in GOOD:
             with self.subTest(name):
