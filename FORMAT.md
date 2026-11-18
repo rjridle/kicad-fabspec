@@ -151,20 +151,27 @@ citation, a material specification) stays as typed. Only the parts outside `{}` 
 
 | Fact | The value replaced | Example |
 |---|---|---|
-| Board thickness | the `inch [mm]` the thickness label starts with | `.062 [1.57] ±10%` -> `.063 [1.60] ±10%` |
-| A dielectric's thickness | the `inch [mm]` a layer's `NOM` label starts with | `.048 [1.21] NOM` -> `.050 [1.26] NOM` |
+| Board thickness | the inch and mm nominals of the `inch [mm]` the thickness label starts with; a tolerance after either is kept | `.062 [1.57] ±10%` -> `.063 [1.60] ±10%`; `.063 ±.007 [1.60 ±0.18]` -> `.094 ±.007 [2.40 ±0.18]` |
+| A dielectric's thickness | the same, in a layer's `NOM` label | `.048 [1.21] NOM` -> `.050 [1.26] NOM` |
 | Copper weight | the ounces before `OZ` in an `L<n>` label (layer n of the stack-up) | `L1 PRIMARY: 2 OZ CU` -> `L1 PRIMARY: 1 OZ CU` |
 | Solder mask colour | the colour word of a `SOLDER MASK` label | `GREEN SOLDER MASK, NOTE {note['solder_mask']}` -> `BLACK SOLDER MASK, NOTE {note['solder_mask']}` |
 | Legend colour | the colour word of a `LEGEND` label | `LEGEND: WHITE,` -> `LEGEND: YELLOW,` |
-| Finish | the finish right after `FINISH:`: the library's words for one or a KiCad finish name (`ENIG`), else a run of finish words (`FUSED TIN-LEAD`) up to a comma | `FINISH: ENIG PER IPC-4552B,` -> `FINISH: ORGANIC SOLDERABILITY PRESERVATIVE (OSP) PER IPC-4552B,` |
+| Finish | the finish right after `FINISH:`: the library's words for one or a KiCad finish name (`ENIG`), else a run of finish words (`FUSED TIN-LEAD`, `TIN/LEAD`) up to a comma; a bracket right after it that holds only a composition or a finish word (`(63/37)`, `(ENIG)`) goes with it | `FINISH: ENIG PER IPC-4552B,` -> `FINISH: ORGANIC SOLDERABILITY PRESERVATIVE (OSP) PER IPC-4552B,`; `FINISH: TIN/LEAD (63/37),` -> `FINISH: ELECTROLESS NICKEL IMMERSION GOLD (ENIG),` |
+
+An inch value within .001 of Board Setup's agrees (`.062` for a 1.6 mm board); a millimetre value
+agrees to two decimals. A finish label is never judged when Board Setup's finish is free text
+(not one of KiCad's listed finishes): free text may name more than one finish, so a label that
+names one of them is not wrong.
 
 Generate and the command line (`fab-package`, `fab-drawing-edit.py`) write the corrected labels
 into the drawing file, changing only those label strings, and their message lists each
 correction: the label, the fact, the old value and the new. Refresh preview draws the corrected
 labels and says the drawing file will be corrected at Generate; it writes nothing. A run with
 nothing to correct says nothing about the stack-up. A label is left as typed, with a warning to
-edit it by hand, when its value cannot be isolated (two colour words, a second finish word,
-the thickness after a `{}` part), when an `L<n>` label cannot be paired with the board's layer n
+edit it by hand, when its value cannot be isolated (two colour words, a second finish word, more
+than the finish before the comma of a run of finish words, a thickness label that starts with an
+inch value in another form such as `.063` alone, the thickness after a `{}` part), when an `L<n>`
+label cannot be paired with the board's layer n
 (the stack-up's highest L number is not the board's number of copper layers), when the same text
 stands at two places that Board Setup now gives different values, or when its string is written
 with an escape or over several lines.

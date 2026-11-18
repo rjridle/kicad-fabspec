@@ -10,18 +10,21 @@ file ee-reference/eda-tools/kicad-file-formats/kicad-fab-drawing-recipe.md.
 What it changes in BOARD, and nothing else (every other byte is kept, line endings
 too): every top-level gr_*/dimension item on the three drawing layers is removed and
 regenerated (Dwgs.User = sheet 1 graphics, Cmts.User = sheet 1 notes, Eco1.User =
-sheet 2), and (paper ...) and (title_block ...). Re-running it is safe: the output
-depends only on DATA.toml and the board. Needs Python 3.11+ (tomllib).
+sheet 2), and (paper ...) and (title_block ...). What it changes in DATA.toml: only a
+typed stack-up label whose value disagrees with Board Setup, corrected to Board Setup's
+value (FORMAT.md, "Typed stack-up labels"); every other byte is kept. Re-running it is
+safe: the output depends only on DATA.toml and the board. Needs Python 3.11+ (tomllib).
 
 Usage:
   fab-drawing-edit.py DATA.toml BOARD.kicad_pcb
   fab-drawing-edit.py -h | --help
 
 Outputs:
-  BOARD.kicad_pcb rewritten in place, only if its bytes change. Prints
-  "fab-drawing-edit: BOARD: removed N drawing items, wrote M..." on stdout. On an
-  error it prints "fab-drawing-edit: MESSAGE" on stderr, leaves BOARD untouched and
-  exits 1.
+  BOARD.kicad_pcb rewritten in place, only if its bytes change; DATA.toml rewritten
+  in place only to correct its typed stack-up labels. Prints
+  "fab-drawing-edit: BOARD: removed N drawing items, wrote M..." on stdout, with each
+  correction listed. On an error it prints "fab-drawing-edit: MESSAGE" on stderr,
+  leaves BOARD untouched and exits 1.
 """
 import sys
 from pathlib import Path

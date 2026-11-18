@@ -407,8 +407,9 @@ class StackUpFollowsBoardSetup(Base):
                          ["1/2", "1", "1 1/2", "2", "TBD"])
         fam = spec.finish_family
         self.assertEqual([fam(x) for x in ("FUSED TIN-LEAD", "HASL WITH TIN-LEAD (63/37) SOLDER", "ENIG",
-                                           "ELECTROLESS NICKEL ELECTROLESS PALLADIUM IMMERSION GOLD", "SEE NOTE 9")],
-                         ["snpb", "hasl", "enig", "enepig", None])
+                                           "ELECTROLESS NICKEL ELECTROLESS PALLADIUM IMMERSION GOLD", "SEE NOTE 9",
+                                           "TIN/LEAD (63/37)", "HASL WITH TIN/LEAD SOLDER")],
+                         ["snpb", "hasl", "enig", "enepig", None, "snpb", "hasl"])
         self.assertEqual(spec.finish_family_of("hasl_pbfree"), "hasl")
 
 
@@ -544,14 +545,21 @@ class TypedLabelsAreCorrected(Base):
         self.assertFalse(msg.startswith("check failed"))
         self.assertEqual((toml.read_bytes(), pcb.read_bytes()), (before, board_before))
 
-    def test_a_file_without_spec_is_corrected_too(self):
+    @staticmethod
+    def plain_toml(finish="FINISH: ELECTROLESS NICKEL IMMERSION GOLD (ENIG),"):
+        """A drawing file without [spec] for the rect board: one stack-up item, no group, typed labels that agree
+        with the rect board, `finish` the label under the last layer."""
         layers = ["BLACK SOLDER MASK", "L1 PRIMARY: 1 OZ CU", "PREPREG|.004 [0.10] NOM", "L2: 1 OZ CU",
                   "CORE|.050 [1.26] NOM", "L3: 1 OZ CU", "PREPREG|.004 [0.10] NOM", "L4 SECONDARY: 1 OZ CU",
                   "BLACK SOLDER MASK"]
         rows = "".join("  { h = 3, fill = \"solid\", labels = [%s] },\n" % ", ".join(f'"{x}"' for x in ly.split("|"))
                        for ly in layers)
-        t = ('[page]\npaper = "B"\n\n[[sheet1]]\ntype = "stackup"\nat = [300, 40]\ntitle = "STACK-UP"\nwidth = 18\n'
-             f'layers = [\n{rows}]\nthickness = {{ label = ".063 [1.60]", from = 1, to = 8 }}\n')
+        return ('[page]\npaper = "B"\n\n[[sheet1]]\ntype = "stackup"\nat = [300, 40]\ntitle = "STACK-UP"\nwidth = 18\n'
+                f'layers = [\n{rows}]\nlegend = {{ labels = ["{finish}"] }}\n'
+                'thickness = { label = ".063 [1.60]", from = 1, to = 8 }\n')
+
+    def test_a_file_without_spec_is_corrected_too(self):
+        t = self.plain_toml()
         board = in_stack(board_text("rect").replace("(thickness 1.6)", "(thickness 2.4)", 1), '(color "Black")', '(color "Red")')
         toml, pcb = self.project(board, t)
         _, msg = drawing.edit_file(toml, pcb)
@@ -559,6 +567,101 @@ class TypedLabelsAreCorrected(Base):
         self.assertEqual(toml.read_bytes(), want.encode("utf-8"))
         self.assertIn("BLACK -> RED", msg)
         self.assertIn(".063 [1.60] -> .094 [2.40]", msg)
+        self.assertIn("Stack-up diagram: ", msg)                    # the item has no group: still the stack-up's name
+        self.assertNotIn("Items without an element", msg)
+
+    def test_a_free_text_finish_in_board_setup_never_corrects_a_finish_label(self):
+        """Round 2, 1: Board Setup's finish is free text naming two finishes; a label naming one of them stays."""
+        free = lambda b: b.replace('(copper_finish "ENIG")', '(copper_finish "Immersion silver (pads) + ENIG")', 1)
+        listed = lambda b: b.replace('(copper_finish "ENIG")', '(copper_finish "OSP")', 1)
+        for case, label, t in (("without [spec]", "FINISH: ENIG, NOTE 9.1.2", self.plain_toml("FINISH: ENIG, NOTE 9.1.2")),
+                               ("with [spec]", "FINISH: ENIG,", typed_toml().replace(
+                                   "FINISH: ELECTROLESS NICKEL IMMERSION GOLD (ENIG),", "FINISH: ENIG,"))):
+            with self.subTest(case):
+                toml, pcb = self.project(free(board_text("rect")), t)
+                before = toml.read_bytes()
+                _, msg = drawing.edit_file(toml, pcb)
+                self.assertEqual(toml.read_bytes(), before)
+                self.assertNotIn("stack-up", msg.lower())
+                self.assertIn(label, texts(pcb.read_text(encoding="utf-8")))
+                toml, pcb = self.project(listed(board_text("rect")), t)      # a listed finish still corrects it
+                before = toml.read_bytes()
+                _, msg = drawing.edit_file(toml, pcb)
+                new = label.replace("ENIG", "ORGANIC SOLDERABILITY PRESERVATIVE (OSP)")
+                self.assertEqual(toml.read_bytes(), before.replace(label.encode(), new.encode()))
+                self.assertIn("ENIG -> ORGANIC SOLDERABILITY PRESERVATIVE (OSP)", msg)
+
+    def test_a_thickness_with_tolerances_is_corrected_and_its_tolerances_kept(self):
+        """Round 2, 2."""
+        t = typed_toml()
+        for a, b in (('label = ".063 [1.60]"', 'label = ".063 ±.007 [1.60 ±0.18]"'),
+                     ('".050 [1.26] NOM"', '".050 ±.002 [1.26 ±0.05] NOM"')):
+            self.assertIn(a, t)
+            t = t.replace(a, b)
+        board = in_stack(board_text("rect").replace("(thickness 1.6)", "(thickness 2.4)", 1),
+                         "(thickness 1.26)", "(thickness 0.86)")
+        toml, pcb = self.project(board, t)
+        _, msg = drawing.edit_file(toml, pcb)
+        want = t.replace(".063 ±.007 [1.60 ±0.18]", ".094 ±.007 [2.40 ±0.18]").replace(
+            ".050 ±.002 [1.26 ±0.05] NOM", ".034 ±.002 [0.86 ±0.05] NOM")
+        self.assertEqual(toml.read_bytes(), want.encode("utf-8"))
+        self.assertIn(".063 ±.007 [1.60 ±0.18] -> .094 ±.007 [2.40 ±0.18]", msg)
+        printed = texts(pcb.read_text(encoding="utf-8"))
+        self.assertIn(".094 ±.007 [2.40 ±0.18]", printed)
+        self.assertIn(".034 ±.002 [0.86 ±0.05] NOM", printed)
+        self.assertNotIn("stack-up", drawing.edit_file(toml, pcb)[1].lower())         # and only once
+
+    def test_a_thickness_in_a_form_it_cannot_correct_is_warned_about(self):
+        """Round 2, 2: a label that starts with an inch value that disagrees is never left silent."""
+        for case, label in (("inch only, then words", ".063 IN NOMINAL"), ("inch only", ".063")):
+            with self.subTest(case):
+                t = typed_toml().replace('label = ".063 [1.60]"', f'label = "{label}"')
+                toml, pcb = self.project(board_text("rect").replace("(thickness 1.6)", "(thickness 2.4)", 1), t)
+                before = toml.read_bytes()
+                _, msg = drawing.edit_file(toml, pcb)
+                self.assertEqual(toml.read_bytes(), before)
+                self.assertIn("could not be corrected", msg)
+                self.assertIn(f"'{label}', the board thickness: .063 in the label, .094 [2.40] in Board Setup", msg)
+                unchanged = self.project(board_text("rect"), t)                # 1.6 mm: .063 agrees, nothing said
+                self.assertNotIn("stack-up", drawing.edit_file(*unchanged)[1].lower())
+
+    def test_a_finish_spelled_tin_slash_lead(self):
+        """Round 2, 3: the bracketed ratio belongs to the finish, so none is left behind the new name."""
+        t = typed_toml().replace("FINISH: ELECTROLESS NICKEL IMMERSION GOLD (ENIG),", "FINISH: TIN/LEAD (63/37),")
+        toml, pcb = self.project(board_text("rect"), t)                     # Board Setup: ENIG, a listed finish
+        _, msg = drawing.edit_file(toml, pcb)
+        self.assertEqual(toml.read_bytes(), t.replace("FINISH: TIN/LEAD (63/37),", "FINISH: ELECTROLESS NICKEL "
+                                                      "IMMERSION GOLD (ENIG),").encode("utf-8"))
+        self.assertIn("TIN/LEAD (63/37) -> ELECTROLESS NICKEL IMMERSION GOLD (ENIG)", msg)
+        t = typed_toml().replace("FINISH: ELECTROLESS NICKEL IMMERSION GOLD (ENIG),", "FINISH: TIN/LEAD (63/37) PER "
+                                 "MIL-STD-275,")                            # more than the finish before the comma
+        toml, pcb = self.project(board_text("rect"), t)
+        before = toml.read_bytes()
+        _, msg = drawing.edit_file(toml, pcb)
+        self.assertEqual(toml.read_bytes(), before)
+        self.assertIn("could not be corrected", msg)
+        self.assertIn("'FINISH: TIN/LEAD (63/37) PER MIL-STD-275,', the finish", msg)
+
+    def test_every_fixture_drawing_with_a_stack_up_is_left_alone_on_its_own_board(self):
+        """Round 2, 1: nothing changed in Board Setup, so nothing is corrected or said (files are only read)."""
+        fx = HERE / "fixtures"
+        tomls = [p for p in sorted(fx.rglob("*.toml")) if 'type = "stackup"' in p.read_text(encoding="utf-8")]
+        self.assertTrue(tomls)
+        for path in tomls:
+            text, ran = path.read_text(encoding="utf-8"), 0
+            for pcb in sorted(path.parent.glob("*.kicad_pcb")):
+                if ".golden." in pcb.name:
+                    continue
+                said = []
+                try:
+                    _, msg = drawing.edit_text(tomllib.loads(text), pcb.read_bytes().decode("utf-8"), pcb, text, said)
+                except FabError:
+                    continue                                    # the drawing is not for this board
+                ran += 1
+                with self.subTest(f"{path.relative_to(fx)} on {pcb.name}"):
+                    self.assertEqual(said, [])
+                    self.assertNotIn("stack-up", msg.lower())
+            self.assertGreater(ran, 0, path)
 
     def test_refresh_preview_draws_the_correction_and_writes_nothing(self):
         from fabspec import preview
