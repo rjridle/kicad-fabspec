@@ -200,7 +200,9 @@ with the list of conflicts.
 
 With `[spec]`, an item's text (a table's cells and a stack-up's labels too) can cite a note by id: `"SEE NOTE {note['material']}"` prints the
 number the note has in this drawing, so the citation follows when notes are switched on or off.
-A note that is not shown cannot be cited (the run stops and names the note), and a literal `NOTE 2` in any item that prints
+`note['vias_open', 'vias_protected', 'vias_mask']` (several ids) prints the number of the first of those notes that is printed, for a
+citation that must follow a setting (the draft's via row uses it); it is refused only when none of them prints.
+A note that is not shown cannot be cited (the run stops and names the note; when the note's condition is false it names the setting to change), and a literal `NOTE 2` in any item that prints
 is reported as one warning in the run's summary (an item whose group is switched off is not reported). Without `[spec]` there is no `note` name.
 
 ## `[export]`

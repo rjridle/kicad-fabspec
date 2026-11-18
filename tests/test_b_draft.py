@@ -98,6 +98,22 @@ class Drafts(unittest.TestCase):
     def setUp(self):
         self.enterContext(boardfill.patch())     # the fixtures leave Board Setup settings unset; read in place
 
+    def test_the_via_row_draws_with_each_via_protection(self):
+        """Issue 2: the drill table's via row cites whichever via note prints, so the drawing runs
+        with the default spec straight after the draft and with each via protection setting."""
+        import copy
+        for name in GOOD:
+            for preset in ("nasa-gsfc-class3a-space", "ipc-6012-class3", "general-pcb"):
+                text = draft.draft(FX / name / f"{name}.kicad_pcb", preset, TODAY, lambda s: None)
+                self.assertIn("{note['vias_open', 'vias_protected', 'vias_mask']}", text)
+                for setting in (None, "vi", "open", "mask_over"):
+                    with self.subTest(name=name, preset=preset, via_protection=setting):
+                        data = copy.deepcopy(tomllib.loads(text))
+                        if setting:
+                            data["spec"].setdefault("values", {})["via_protection"] = setting
+                        out, _ = drawing.edit_text(data, board_text(name), FX / name / f"{name}.kicad_pcb")
+                        self.assertIn("VIAS, NOTE ", out)
+
     def test_good_fixtures_edit_clean(self):
         for name in GOOD:
             with self.subTest(name):
