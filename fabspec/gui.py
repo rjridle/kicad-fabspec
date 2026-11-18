@@ -762,6 +762,7 @@ class PreviewFeed:
         self.views = []
         self.gen, self.images, self.sheets = 0, {}, 1        # images: sheet -> (gen, svg bytes)
         self.error = ""
+        self.said = ""                       # what the last drawing says about the drawing file (stack-up labels)
         self.active = self.closed = self.paused = False
         self.running, self.queued, self.timer, self.last = None, {}, None, None
 
@@ -802,7 +803,7 @@ class PreviewFeed:
             return "The preview could not be drawn: " + _short(self.error)
         if self.active and (self.running or self.queued or any(not self.current(s) for s in self.wanted())):
             return "Updating preview…"
-        return ""
+        return self.said
 
     def refresh_now(self, pressed=False):
         """Draw every sheet that is shown again, now.  `pressed`: the user pressed the button, so the
@@ -836,9 +837,9 @@ class PreviewFeed:
 
     def _work(self, sheet, job):
         gen, pcb, toml_text, table = job
-        data, n, err = None, 1, ""
+        data, n, err, said = None, 1, "", []
         try:
-            edited = preview.edit(pcb, toml_text, table)
+            edited = preview.edit(pcb, toml_text, table, said)
             n = preview.sheets(edited)
             if sheet <= n:
                 svg = preview.render(pcb, toml_text, table, sheet, edited=edited, cli=preview.find_cli(self.exe))
@@ -850,12 +851,12 @@ class PreviewFeed:
             err = str(e)
         except Exception as e:                  # a worker thread must report, not die silently
             err = f"{type(e).__name__}: {e}"
-        wx.CallAfter(self._done, sheet, gen, data, n, err)
+        wx.CallAfter(self._done, sheet, gen, data, n, err, " ".join(s[:1].upper() + s[1:] + "." for s in said))
 
-    def _done(self, sheet, gen, data, n, err):
+    def _done(self, sheet, gen, data, n, err, said=""):
         if self.closed:
             return
-        self.running, self.sheets = None, n
+        self.running, self.sheets, self.said = None, n, "" if err else said
         if err:
             self.error = SAVE_FIRST if err.startswith(spec.UNSET_START) else plain_error(err)
             self.images.pop(sheet, None)    # never leave the last good drawing up as if it were the current one
@@ -1811,6 +1812,8 @@ class SpecDialog(wx.Dialog):
             self.btn_log.Show(True)
         else:
             self.run_lines += ["", text or "Done."]
+        if not self.draw.changed:                            # Generate may have corrected stack-up labels in it
+            self.draw = spec.DrawText(self._toml_text())
         self.run_table = spec.copy_table(self.table)
         self.feed.refresh_now()                              # the board on disk changed
         self.refresh()

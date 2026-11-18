@@ -2001,7 +2001,7 @@ def board_words(s, facts):
 FINISH_WORDS = (("enepig", ("ENEPIG", "PALLADIUM")), ("enig", ("ENIG", "IMMERSION GOLD")),
                 ("hasl", ("HASL", "HOT-AIR", "HOT AIR")), ("hard_gold", ("HARD GOLD",)),
                 ("iag", ("IMMERSION SILVER",)), ("isn", ("IMMERSION TIN",)), ("osp", ("OSP", "ORGANIC SOLDERABILITY")),
-                ("snpb", ("TIN-LEAD", "TIN LEAD", "SNPB", "FUSED", "REFLOW")))
+                ("snpb", ("TIN-LEAD", "TIN LEAD", "TIN/LEAD", "SNPB", "FUSED", "REFLOW")))
 
 
 def finish_family(text):

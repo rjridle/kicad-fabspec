@@ -207,6 +207,17 @@ class NotesThatAreOff(unittest.TestCase):
         self.assertIn(2, feed.images)
         self.assertEqual(feed.error, "text: boom")
 
+    @unittest.skipIf(gui is None, "needs wx (KiCad's Python)")
+    def test_the_preview_says_what_generate_will_correct(self):      # issue 7
+        feed = gui.PreviewFeed(lambda: (None, "", {}))
+        feed.running = 1
+        feed._done(1, 1, b"svg", 1, "", "Stack-up labels corrected to Board Setup in the drawing; the drawing file "
+                                        "will be corrected at Generate: ...")
+        self.assertIn("will be corrected at Generate", feed.status())
+        feed.running = 1
+        feed._done(1, 2, None, 1, "text: boom", "")
+        self.assertNotIn("Generate", feed.status())
+
 
 if __name__ == "__main__":
     unittest.main()
