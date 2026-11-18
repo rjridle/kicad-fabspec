@@ -180,7 +180,7 @@ class NotesThatAreOff(unittest.TestCase):
         pcb = fx / "rect.kicad_pcb"
         with boardfill.patch():
             text = draft.draft(pcb, "nasa-gsfc-class3a-space", "2026-01-02", lambda s: None)
-            old = "{note['vias_open', 'vias_protected', 'vias_mask']}"
+            old = "{note['vias_open', 'vias_protected', 'vias_mask', 'drill']}"
             self.assertIn(old, text)
             data = tomllib.loads(text.replace(old, "{note['vias_protected']}"))     # the draft before issue 2
             data["spec"].setdefault("values", {})["via_protection"] = "open"
