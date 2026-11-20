@@ -86,7 +86,9 @@ WKS_SETTING = "${KIPRJMOD}/fabrication/" + WKS
 
 # hole tags start at D (A, B, C are the datums); no I, O, Q; V is the vias'
 TAG_LETTERS = [c for c in "DEFGHJKLMNPRSTUWXYZ"]
-PTH_TOL, NPTH_TOL, VIA_TOL = "±.003 [0.08]", "±.002 [0.05]", "NOT CONTROLLED"
+# +/-.003 for every finished hole: the tightest tolerance common fabs offer (often a custom
+# spec, with no plated/non-plated split); tighter callouts draw holds
+PTH_TOL, NPTH_TOL, VIA_TOL = "±.003 [0.08]", "±.003 [0.08]", "NOT CONTROLLED"
 CH_MM = drawing.CH * drawing.STYLE["TXT"]          # text advance per character
 ROW_H = drawing.TABLE_ROW_H                        # drawing.Draw.table row height
 PITCH = drawing.LINE * drawing.STYLE["TXT"]

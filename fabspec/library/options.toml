@@ -1090,11 +1090,11 @@ id = "pth_tol"
 label = "Plated hole tolerance (+/-)"
 tab = "holes"
 type = "text"
-default = "TBD"
+default = ".003 [0.08]"
 help = "The finished plated hole size tolerance, as printed after the plus/minus sign, inch [mm]. Used when the tolerances are given in the note."
 suggest = [
-  { value = ".003 [0.08]", label = "+/-0.003 in (0.08 mm), the usual for plated holes" },
-  { value = ".002 [0.05]", label = "+/-0.002 in (0.05 mm), tight" },
+  { value = ".003 [0.08]", label = "+/-0.003 in (0.08 mm), the default: the tightest most fabs offer" },
+  { value = ".002 [0.05]", label = "+/-0.002 in (0.05 mm), tighter than most fabs offer: expect a hold" },
   { value = ".004 [0.10]", label = "+/-0.004 in (0.10 mm)" },
   { value = "TBD", label = "To be decided" },
 ]
@@ -1105,12 +1105,12 @@ id = "npth_tol"
 label = "Non-plated hole tolerance (+/-)"
 tab = "holes"
 type = "text"
-default = "TBD"
+default = ".003 [0.08]"
 help = "The finished non-plated hole size tolerance, as printed after the plus/minus sign, inch [mm]. Used when the tolerances are given in the note."
 suggest = [
-  { value = ".002 [0.05]", label = "+/-0.002 in (0.05 mm), the usual for non-plated holes" },
-  { value = ".001 [0.03]", label = "+/-0.001 in (0.03 mm), tight" },
-  { value = ".003 [0.08]", label = "+/-0.003 in (0.08 mm)" },
+  { value = ".003 [0.08]", label = "+/-0.003 in (0.08 mm), the default: the tightest most fabs offer" },
+  { value = ".002 [0.05]", label = "+/-0.002 in (0.05 mm), tighter than most fabs offer: expect a hold" },
+  { value = ".001 [0.03]", label = "+/-0.001 in (0.03 mm), tighter than most fabs offer: expect a hold" },
   { value = "TBD", label = "To be decided" },
 ]
 cite = "IPC-6012F 3.4.1"
