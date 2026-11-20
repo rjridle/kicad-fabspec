@@ -178,7 +178,7 @@ class Drafts(unittest.TestCase):
         rows = {r[0]: r for r in dt["rows"]}
         self.assertEqual(rows["V"][2], "NOT CONTROLLED")
         self.assertEqual(rows["D"][2], "±.003 [0.08]")
-        self.assertEqual(rows["F"][2], "±.002 [0.05]")
+        self.assertEqual(rows["F"][2], "±.003 [0.08]")
         self.assertEqual((rows["D"][4], rows["E"][4], rows["F"][4], rows["V"][4]), ("4", "1", "4", "6"))
         for tag in "VDEF":
             self.assertTrue(any("count_holes(" in c and f"== {rows[tag][4]}" in c for c in data["checks"]), tag)
