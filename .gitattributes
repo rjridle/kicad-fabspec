@@ -1,22 +1,51 @@
-# Adapted from dotfiles/.gitattributes (its master copy), keeping the rules for files this repo has.
+# MASTER COPY: dotfiles/.gitattributes. Every repo starts with these exact bytes (copy the file; change it here first);
+# a repo's own rules, if any, go below the end marker (docs/adr/0017).
 # Rule: every text file is stored LF and checked out LF, so a flip between editors never shows as a whole-file rewrite.
 * text=auto eol=lf
 
-# KiCad s-expression files: stored LF, checked out CRLF (what KiCad writes).
+# KiCad s-expression files and library tables: stored LF, checked out CRLF (what KiCad writes).
 *.kicad_sch text eol=crlf
 *.kicad_pcb text eol=crlf
+*.kicad_sym text eol=crlf
+*.kicad_mod text eol=crlf
 *.kicad_wks text eol=crlf
+*.kicad_dru text eol=crlf
+sym-lib-table text eol=crlf
+fp-lib-table text eol=crlf
+fp-info-cache text eol=crlf
+
+# KiCad fab output (Gerber, drill, job, placement, IPC-D-356): stored LF, checked out CRLF.
+*.gbr text eol=crlf
+*.gbrjob text eol=crlf
+*.drl text eol=crlf
+*.pos text eol=crlf
+*.d356 text eol=crlf
+
+# Windows batch files need CRLF to run reliably.
+*.bat text eol=crlf
+*.cmd text eol=crlf
 
 # 3D models and CAD exchange files: never converted.
 *.step -text
 *.stp -text
 *.wrl -text
 *.wrz -text
+*.igs -text
+*.iges -text
 *.stl -text
+*.STEP -text
+*.STP -text
+*.WRL -text
 
-# Binary files git does not detect itself: never converted.
+# Vendor SPICE models keep the bytes of the maker's archive (ltspice/README.md): never converted.
+ltspice/models/** -text
+kicad/libs/*/spice/** -text
+
+# Binary files git may not detect itself: never converted.
 *.png -text
 *.ttf -text
 
-# tests/fixtures/.gitattributes sets "* -text": the tests cover CRLF and LF handling, so
-# every fixture keeps its exact bytes whatever the rules above say.
+# END OF MASTER COPY. A repo's own rules (if any) go below this line.
+
+# kicad-fabspec: tests/fixtures/.gitattributes sets "* -text": the tests cover CRLF and LF handling,
+# so every fixture keeps its exact bytes whatever the rules above say.
