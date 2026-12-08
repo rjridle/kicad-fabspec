@@ -61,7 +61,12 @@ Copy the whole plugin folder (the one holding `plugin.json`) to a folder named
 If you are not sure, **Preferences → Configure Paths** and the PCM install above avoid
 the question.
 
-### From a clone of the repository (Windows KiCad, run from WSL)
+### From a clone of the repository (WSL only: Windows KiCad)
+
+**This installer is WSL-only, by design:** it finds Windows KiCad and its `pythonw.exe` from
+inside WSL, and there is no native Linux or macOS installer. On every other setup install with
+the Plugin and Content Manager above (Install from File today; the PCM repository once it is
+published) or the manual copy.
 
 `tools/install.py` copies the plugin from a clone into KiCad's plugins folder and sets KiCad's
 API interpreter and server, so a `git pull` and a re-run bring the plugin up to date:
