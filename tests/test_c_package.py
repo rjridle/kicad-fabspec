@@ -2,8 +2,8 @@
 
 Tests for the plugin's packaging (WP-C): plugin.json, metadata.json and build-pcm.py
 
-Schema validation needs the jsonschema package and KiCad's schema files (api.v1 and
-pcm.v2); either missing skips that test. Everything else needs only the standard library.
+Schema validation (tests/manifest_schema.py) needs KiCad's schema files (api.v1 and pcm.v2);
+either missing skips that test. Everything else needs only the standard library.
 
 Usage:
   python3 -m unittest tests.test_c_package      (from the plugin tree root, PYTHONPATH=.)
@@ -23,6 +23,7 @@ import zipfile
 from pathlib import Path
 
 import fabspec
+from tests.manifest_schema import validate
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -83,26 +84,43 @@ class SchemaFinder(unittest.TestCase):
             Path.iterdir = real
 
 
+class SchemaValidator(unittest.TestCase):
+    SCHEMA = {"definitions": {"id": {"type": "string", "pattern": "^[a-z.]+$"}},
+              "type": "object", "required": ["id", "kind"], "additionalProperties": False,
+              "properties": {"id": {"$ref": "#/definitions/id"}, "kind": {"enum": ["a", "b"]}}}
+
+    def test_a_valid_document_passes(self):
+        validate({"id": "a.b", "kind": "a"}, self.SCHEMA)
+
+    def test_a_missing_required_field_is_caught(self):
+        with self.assertRaisesRegex(ValueError, "missing required 'kind'"):
+            validate({"id": "a.b"}, self.SCHEMA)
+
+    def test_a_pattern_mismatch_is_caught(self):
+        with self.assertRaisesRegex(ValueError, "doesn't match"):
+            validate({"id": "A B", "kind": "a"}, self.SCHEMA)
+
+    def test_a_bad_enum_value_is_caught(self):
+        with self.assertRaisesRegex(ValueError, "not one of"):
+            validate({"id": "a.b", "kind": "c"}, self.SCHEMA)
+
+    def test_an_unknown_schema_keyword_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "not supported"):
+            validate({"id": "a.b"}, {"type": "object", "oneOf": []})
+
+
 class Manifests(unittest.TestCase):
     def test_plugin_json_matches_the_api_schema(self):
-        try:
-            import jsonschema
-        except ImportError:
-            self.skipTest("jsonschema not installed")
         sch = schema("api.v1.schema.json")
         if sch is None:
             self.skipTest("KiCad's api.v1.schema.json not found")
-        jsonschema.validate(load("plugin.json"), sch)
+        validate(load("plugin.json"), sch)
 
     def test_metadata_json_matches_the_pcm_schema(self):
-        try:
-            import jsonschema
-        except ImportError:
-            self.skipTest("jsonschema not installed")
         sch = schema("pcm.v2.schema.json")
         if sch is None:
             self.skipTest("KiCad's pcm.v2.schema.json not found")
-        jsonschema.validate(load("metadata.json"), sch)
+        validate(load("metadata.json"), sch)
 
     def test_plugin_json_points_at_files_that_exist(self):
         plugin = load("plugin.json")
