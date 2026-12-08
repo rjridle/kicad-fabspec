@@ -125,8 +125,15 @@ def apply_copy(src, dest, wanted, write, gone):
     for rel in gone:
         os.remove(os.path.join(dest, rel))
         folder = os.path.dirname(os.path.join(dest, rel))
-        while folder != dest and not os.listdir(folder):   # drop folders that became empty
-            os.rmdir(folder)
+        while folder != dest and os.path.isdir(folder):
+            under = os.path.relpath(folder, dest).replace(os.sep, "/") + "/"
+            if any(w.startswith(under) for w in wanted):    # a file of ours is still in here
+                break
+            shutil.rmtree(os.path.join(folder, "__pycache__"), ignore_errors=True)   # never in the manifest
+            try:
+                os.rmdir(folder)                            # only if empty: a file the user put there stays
+            except OSError:
+                break
             folder = os.path.dirname(folder)
     tmp = os.path.join(dest, MANIFEST + ".dotfiles-tmp")
     with open(tmp, "w", encoding="utf-8", newline="\n") as f:
