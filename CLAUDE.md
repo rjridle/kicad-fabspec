@@ -21,7 +21,9 @@ issue, branch and merge flow is in `CONTRIBUTING.md`; how to cut a release is in
   a pull request with `Closes #n`, then a squash merge. The gate is `tests/check.sh` and
   `python3 build-pcm.py`. Workers open the pull request; the master session merges it, except when
   it carries `needs-hands-on`: those wait for the user. Details: `CONTRIBUTING.md`.
-- **Never run or add CI** until the user says Actions is available.
+- **CI runs only on a pushed release tag** (`.github/workflows/release.yml`). Never add a trigger for
+  branches, pull requests, `main` or a schedule, and never run the workflow by hand: the user's choice,
+  to keep the number of runs down.
 - **KiCad placement is the user's.** Render, check and report; don't iterate graphic positions by
   eye. Tests never synthesize key or mouse events on the user's desktop: stub popups.
 - **Line endings:** text files are stored LF (`.gitattributes`). Check a commit with

@@ -1,7 +1,7 @@
 # Releasing
 
 A release is a version bump, a tag and a GitHub Release with the PCM zip attached, built locally.
-There is no CI. Release only when the user asks.
+CI runs only when the release tag is pushed (step 6). Release only when the user asks.
 
 ## Steps
 
@@ -16,6 +16,11 @@ There is no CI. Release only when the user asks.
 6. Tag and publish from `main`:
 
        git tag vX.Y.Z && git push origin vX.Y.Z
+
+   Pushing the tag starts the release gate (`.github/workflows/release.yml`: `tests/check.sh` and
+   `python3 build-pcm.py` on the tagged commit). Wait for it to pass
+   (`gh run watch <id> --exit-status`, `<id>` from `gh run list --limit 1`), and only then:
+
        gh release create vX.Y.Z dist/<identifier>-X.Y.Z.zip --title "vX.Y.Z" --notes-file <notes>
 
    The notes list the closed issues. The release's SHA-256 for the zip must equal what
@@ -44,6 +49,8 @@ of it lives here.
 ## Rules
 
 - Commits and releases happen only when the user asks.
-- Never run or add CI until the user says Actions is available.
+- **CI runs only on a pushed release tag** (`.github/workflows/release.yml`). Never add a trigger for
+  branches, pull requests, `main` or a schedule, and never run the workflow by hand: the user's choice,
+  to keep the number of runs down.
 - The plugin is MIT licensed (`LICENSE`); contact details appear only in `metadata.json`,
   `LICENSE` and `README.md`. Name nobody else in a document or drawing.

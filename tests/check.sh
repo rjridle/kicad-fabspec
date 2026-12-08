@@ -9,7 +9,7 @@
 # folders only), then compiles every Python file, the bin/ commands and tools/ with
 # Python 3.11, skipped with a message if uv can't fetch it. Tests that need kicad-cli
 # skip themselves without it. The other half of the gate is `python3 build-pcm.py`
-# (CONTRIBUTING.md). There is no CI: run it by hand before every pull request.
+# (CONTRIBUTING.md). CI runs only on a release tag: run it by hand before every pull request.
 #
 # Usage:
 #   tests/check.sh
