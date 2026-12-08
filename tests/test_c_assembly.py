@@ -130,6 +130,31 @@ class Glyphs(unittest.TestCase):
             self.assertTrue(any("DejaVuSans" in f for f in fonts), fonts)
 
 
+class SheetNumbers(unittest.TestCase):
+    def test_sheet_copy_writes_number_and_count_as_literals(self):
+        # ${#} is the sheet number, ${##} the sheet count
+        out = assembly.sheet_copy('"${#}" of "${##}"', 3, 4)
+        self.assertEqual(out, '"3" of "4"')
+
+    def test_a_failed_plot_leaves_the_board_and_folder_untouched(self):
+        class Boom:
+            def run(self, args, cwd):
+                raise FabError("plot failed")
+
+        d = Path(tempfile.mkdtemp(prefix="fabspec-c-"))
+        try:
+            board = d / "board"
+            shutil.copytree(BOARD, board)
+            before = {p: p.read_bytes() for p in board.rglob("*") if p.is_file()}
+            with self.assertRaises(FabError):
+                assembly.build(Boom(), board / "demo.kicad_pcb", {}, lambda m: None)
+            after = {p: p.read_bytes() for p in board.rglob("*") if p.is_file()}
+            self.assertEqual(before, after)
+            self.assertEqual(list(board.glob(".fabspec-*")), [])
+        finally:
+            shutil.rmtree(d, True)
+
+
 @unittest.skipUnless(CLI, "kicad-cli not found")
 class WithKicad(unittest.TestCase):
     """Each build takes about half a minute (several kicad-cli runs), so two are shared."""
@@ -169,6 +194,18 @@ class WithKicad(unittest.TestCase):
         self.assertEqual((self.board / "demo.kicad_pcb").read_bytes(), self.pcb_before,
                          "the board file must not change")
         self.assertEqual(list(self.board.glob(".fabspec-*")), [], "temporary folder left behind")
+
+    @unittest.skipUnless(shutil.which("pdftotext"), "pdftotext not found")
+    def test_views_carry_their_own_sheet_number_and_the_assembly_title(self):
+        # kicad-cli plots every view as "1 of 1" on the board's own title block (issue 25)
+        for n in (2, 3):
+            text = subprocess.run(["pdftotext", "-f", str(n), "-l", str(n), "-layout",
+                                   str(self.out), "-"], capture_output=True, text=True,
+                                  check=True).stdout
+            self.assertRegex(text, rf"SHEET:\s*{n}\s*of\s*4", f"page {n}")
+            self.assertNotRegex(text, r"SHEET:\s*1\s*of\s*1", f"page {n}")
+            self.assertIn("ASSEMBLY DRAWING", text, f"page {n}")
+            self.assertIn("demo_ASSEMBLY.pdf", text, f"page {n}")
 
     def test_page_text(self):
         flat = self.plain.replace("\n", " ")

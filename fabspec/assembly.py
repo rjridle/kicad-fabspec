@@ -13,7 +13,10 @@ fabrication/PnP/*-all-pos.csv, and writes fabrication/<name>_ASSEMBLY.pdf:
   4. 3D reference renders
 Pages 2 and 3 are plotted by kicad-cli from a temporary copy of the board in
 .fabspec-XXXX.tmp/ inside the board directory (removed afterwards), on the
-tree's own templates/500-PG-8700.2.5.kicad_wks sheet.
+tree's own templates/500-PG-8700.2.5.kicad_wks sheet. kicad-cli numbers every
+single-view plot "1 of 1", so each page gets its own copy of the sheet with its
+sheet number and the document's sheet count written in, and the title block's
+third title line (COMMENT1) reads ASSEMBLY DRAWING. The board file is not changed.
 
 Optional fabrication/assembly_overrides.csv (Reference, Value, Description,
 Manufacturer, MPN, Note) installs a part the BOM marks DNP, with the given
@@ -54,6 +57,7 @@ from . import FabError
 from .runner import TEMPLATES, replace_file
 
 SHEET_NAME = "500-PG-8700.2.5.kicad_wks"  # GSFC title block
+SHEETS = 4  # pages of the assembly PDF: notes, top, bottom, 3D reference
 PLOT_LAYERS = {"Edge.Cuts", "F.Fab", "B.Fab"}
 FONTS = Path(__file__).resolve().parent / "fonts"
 
@@ -203,6 +207,12 @@ def title_block(pcb_text):
     return {"title": " ".join(x for x in (get("title"), get("company"), get("comment 1")) if x),
             "rev": get("rev"),
             "date": (re.search(r'\(comment 3 "([^"]*)"', tb) or [None, get("date")])[1]}
+
+
+def sheet_copy(sheet_text, number, count):
+    """Drawing sheet text with the sheet number (${#}) and sheet count (${##}) as literals:
+    kicad-cli plots each view as its own document, so it would print "1 of 1"."""
+    return sheet_text.replace("${##}", str(count)).replace("${#}", str(number))
 
 
 def sides(board_dir, pcb_text):
@@ -431,6 +441,8 @@ def build(cli, pcb, cfg, report):
     plot_text, frames = plot_copy(pcb_text, overrides, s["paper"], s["min_ref_mm"])
     # COMMENT5 is the title block's DRAWING FILE: this drawing, not the fabrication drawing.
     plot_text = re.sub(r'\(comment 5 "[^"]*"\)', f'(comment 5 "{out.name}")', plot_text, count=1)
+    # COMMENT1 is the third title line; page 1 calls this document the assembly drawing.
+    plot_text = re.sub(r'\(comment 1 "[^"]*"\)', '(comment 1 "ASSEMBLY DRAWING")', plot_text, count=1)
 
     fab.mkdir(exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix=".fabspec-", suffix=".tmp", dir=board_dir))
@@ -450,15 +462,20 @@ def build(cli, pcb, cfg, report):
         pro = board_dir / f"{name}.kicad_pro"
         if pro.exists():
             shutil.copyfile(pro, tmp / pro.name)
-        shutil.copyfile(TEMPLATES / SHEET_NAME, tmp / SHEET_NAME)
+        sheet_text = (TEMPLATES / SHEET_NAME).read_text(encoding="utf-8")
+        for number in (2, 3):  # each view is its own sheet of the document
+            (tmp / f"sheet{number}.kicad_wks").write_text(
+                sheet_copy(sheet_text, number, SHEETS), encoding="utf-8", newline="\n")
         common = ["--mode-single", "--ibt", "--cdnp", "--ev", "--black-and-white",
-                  "--scale", f"{s['scale']:g}", "--drawing-sheet", f"{rel}/{SHEET_NAME}"]
+                  "--scale", f"{s['scale']:g}"]
         tpcb = f"{rel}/{name}.kicad_pcb"
         report("Plotting the top assembly view")
         cli.run(["pcb", "export", "pdf", *common, "-l", "F.Fab,Edge.Cuts",
+                 "--drawing-sheet", f"{rel}/sheet2.kicad_wks",
                  "-o", f"{rel}/2_top.pdf", tpcb], board_dir)
         report("Plotting the bottom assembly view")
         cli.run(["pcb", "export", "pdf", *common, "--mirror", "-l", "B.Fab,Edge.Cuts",
+                 "--drawing-sheet", f"{rel}/sheet3.kicad_wks",
                  "-o", f"{rel}/3_bottom.pdf", tpcb], board_dir)
         # 3D renders use the real board so 3D model paths resolve.
         for side_name in ("top", "bottom"):
