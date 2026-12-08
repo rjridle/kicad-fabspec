@@ -120,6 +120,8 @@ One `[[note]]` block per note:
 **Placeholders in `text`:**
 - `{v:id}` prints the field's value: a choice's `text`, a number or text value as typed, a bool
   as `YES` or `NO`.
+- `{dim:thickness}` prints the board thickness and its plus/minus (`thickness_tol_abs`) as
+  `.062 ±.007 [1.57 ±0.18]`, whatever unit (`thickness_unit`) the values are in.
 - `{note:id}` prints that note's number in this drawing (`12`, `12.1`, or `2a` for a list item),
   so it follows renumbering.
 - **Any other `{...}` is printed as written,** so KiCad's escapes (`{dblquote}`, `{slash}`)
@@ -172,7 +174,7 @@ rename an id), so `mask_colour` stays.
 | SHALL, SHALL NOT | SHOULD, SHOULD NOT | A drawing note is a requirement: SHOULD is only a recommendation. |
 | OR EQUIVALENT APPROVED BY THE PROCURING ACTIVITY | OR SIMILAR | "Similar" can't be inspected; this clause names who decides. |
 | US spelling: COLOR, LEVELED, CENTER | COLOUR, LEVELLED, CENTRE | US drawing practice (ASME). |
-| `.062 [1.57]`: inch, no leading zero, then mm in brackets | `0.062 in`, `1.57mm` | One format for dimensions and tolerances. Exceptions: the board thickness, a number field printed with its unit (`0.062"`), and percent tolerances. |
+| `.062 [1.57]`: inch, no leading zero, then mm in brackets | `0.062 in`, `1.57mm` | One format for dimensions and tolerances. Exception: percent tolerances. |
 | PLATED, NON-PLATED | PTH, NPTH, UNPLATED (in notes and callouts) | Spelled out; PTH and NPTH stay only in file names. |
 | FINISHED | FINAL, COMPLETED | After plating and the surface finish: a finished hole size is measured after the finish note's finish. |
 | STARTING COPPER FOIL | COPPER WEIGHT | The foil weight before plating: outer layers end thicker. |

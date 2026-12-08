@@ -439,21 +439,21 @@ cite = "IPC-2221B (board thickness on the drawing); IPC-6012F 3.4 (dimensional r
 
 [[option]]
 id = "thickness_unit"
-label = "Thickness unit as printed"
+label = "Thickness unit"
 tab = "materials"
 type = "choice"
 default = "in"
 custom = false
-help = "How the unit is printed after the thickness: inches with a plain double quote, inches with KiCad's {dblquote} escape (KiCad turns it into a double quote in drawing-sheet text), or MM."
+help = "The unit the thickness and its plus/minus are given in. The note prints both, as .062 [1.57]. (The two inch choices print alike; both are kept for existing specs.)"
 cite = "ASME Y14.5 (units)"
   [[option.choice]]
   value = "in"
-  label = "Inches, printed with \""
+  label = "Inches"
   text = "\""
   cite = "ASME Y14.5"
   [[option.choice]]
   value = "in_dblquote"
-  label = "Inches, printed with KiCad's {dblquote}"
+  label = "Inches (same as above)"
   text = "{dblquote}"
   cite = "ASME Y14.5"
   [[option.choice]]

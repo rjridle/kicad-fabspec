@@ -683,7 +683,7 @@ class ViewTitles(Base):
     def spans(board):
         """-> [(text, left x, right x)] of the view titles on `board` text (the texts that end the sheets' titles)."""
         out = []
-        for m in re.finditer(r'\(gr_text "([^"]*(?:SIDE \(LAYER \d+\)|VIEWED FROM[^"]*))"\s+\(at ([-\d.]+) ', board):
+        for m in re.finditer(r'\(gr_text "([^"\\]*(?:SIDE \(LAYER \d+\)|VIEWED FROM[^"\\]*))"\s+\(at ([-\d.]+) ', board):
             w = len(m.group(1)) * drawing.CH * (drawing.STYLE["VIEW"] if "LAYER" in m.group(1) else
                                                  drawing.STYLE["TXT"])
             out.append((m.group(1), float(m.group(2)) - w / 2, float(m.group(2)) + w / 2))

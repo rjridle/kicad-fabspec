@@ -409,6 +409,25 @@ def shown_value(opt, v, custom=None):
     return str(v)
 
 
+_THICK_IDS = ("thickness", "thickness_tol_abs", "thickness_unit")     # what `{dim:thickness}` reads
+
+
+def format_thickness(value, unit="in", tol=0):
+    """The board thickness and its plus/minus in the drawing's units format: `.062 ±.007 [1.57 ±0.18]`
+    (inch, no leading zero, then mm in brackets).  `value` and `tol` are in `unit` ("mm" or an inch
+    unit); a `tol` of 0 prints no plus/minus."""
+    mm = unit == "mm"
+    t_mm, tol_mm = (value, tol) if mm else (value * 25.4, tol * 25.4)
+
+    def inch(mm_):
+        s = f"{mm_ / 25.4:.3f}"
+        return s[1:] if s.startswith("0.") else s
+
+    if not tol:
+        return f"{inch(t_mm)} [{t_mm:.2f}]"
+    return f"{inch(t_mm)} ±{inch(tol_mm)} [{t_mm:.2f} ±{tol_mm:.2f}]"
+
+
 def _name(opt, v, custom=None):
     """How a value is named in a message: a choice's label, else what `{v:}` prints ("Custom" for a
     Custom choice with no text)."""
@@ -426,7 +445,7 @@ def note_title(lib, nid):
     if n.get("title"):
         return str(n["title"])
     text = n.get("text", "").replace("{dblquote}", '"').replace("{slash}", "/")
-    words = re.sub(r"\{(?:v|note):[^{}]*\}", "...", text).split()
+    words = re.sub(r"\{(?:v|dim|note):[^{}]*\}", "...", text).split()
     return " ".join(words[:6]) + (" ..." if len(words) > 6 else "") if words else nid
 
 
@@ -991,6 +1010,9 @@ def _resolve_notes(s, t, strict):
             if kind == "v" and ref in lib._opt:
                 s.printed.add(ref)
                 return shown_value(lib.option(ref), values[ref], s.custom.get(ref))
+            if kind == "dim" and ref == "thickness":
+                s.printed.update(_THICK_IDS)
+                return format_thickness(values["thickness"], values["thickness_unit"], values["thickness_tol_abs"])
             if kind == "note" and ref in numbers:
                 s.note_refs.setdefault(ref, []).append(nid)
                 return numbers[ref]
@@ -1004,13 +1026,13 @@ def _resolve_notes(s, t, strict):
                         f"Switch note '{note_title(lib, ref)}' on, or switch note '{note_title(lib, nid)}' off",
                         "note_ref"))
                 return m.group(0)
-            msg = f"note {nid!r}: {{{kind}:{ref}}} {'is not an option' if kind == 'v' else 'is not a note'}"
+            msg = f"note {nid!r}: {{{kind}:{ref}}} {'is not a note' if kind == 'note' else 'is not an option'}"
             if strict:
                 raise FabError(msg)
             w.append(msg)
             return m.group(0)
         text = edits.get(nid, text) if not nodes[nid]["custom"] else text
-        text = re.sub(r"\{(v|note):([^{}]*)\}", one, text)
+        text = re.sub(r"\{(v|dim|note):([^{}]*)\}", one, text)
         return " ".join(text.strip().replace("\r\n", "\n").split("\n"))
 
     s.inlined_text = {k: sub_text(nodes[k]["text"], k) for k in inlined}
@@ -1076,7 +1098,8 @@ def _unused_options(s):
             continue
         why = []
         for n in lib.notes:
-            if re.search(r"\{v:" + re.escape(oid) + r"\}", str(n.get("text", ""))):
+            if re.search(r"\{v:" + re.escape(oid) + r"\}", str(n.get("text", ""))) or \
+                    (oid in _THICK_IDS and "{dim:thickness}" in str(n.get("text", ""))):
                 if n["id"] in s.auto_off:
                     why.append(", ".join(element_label(lib, e) for e in s.auto_off[n["id"]]) + " is drawn")
                 elif n["id"] in lib._when and not eval_when(lib._when[n["id"]], s.values, n["when"],
