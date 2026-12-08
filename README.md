@@ -20,7 +20,7 @@ assembly drawing, from one **FabSpec** button in the PCB editor's toolbar. From 
 Everything it runs is `kicad-cli` from your KiCad install. Licence: MIT.
 Author and contact: Ryan Ridley, ryan.j.ridley@nasa.gov.
 
-Status: version 0.1.0, **testing**. Tested on **Windows** with KiCad 10.0.8 only.
+Status: version 0.2.0, **testing**. Tested on **Windows** with KiCad 10.0.8 only.
 **Linux and macOS are untested**: the plugin is written to work there, but nobody has
 run it.
 
@@ -40,7 +40,8 @@ run it.
 
 ### Plugin and Content Manager (all platforms)
 
-1. Download `com.github.rjridle.kicad-fabspec-0.1.0.zip` (or build it: see
+1. Download `com.github.rjridle.kicad-fabspec-0.2.0.zip` from the
+   [latest release](https://github.com/rjridle/kicad-fabspec/releases/latest) (or build it: see
    [Notes for developers](#notes-for-developers)).
 2. KiCad's main window: **Plugin and Content Manager** → **Install from File...** →
    pick the zip → **Apply Pending Changes**.
