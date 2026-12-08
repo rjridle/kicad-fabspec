@@ -1,0 +1,193 @@
+"""test_i_closing.py -- the FabSpec window closes when its KiCad project is gone (issue #39)
+
+Runs without KiCad and without wx: `fabspec.closing.ProjectWatch` gets stand-ins for the board
+check, the Generate state and the popups.  Covers the decision (a running Generate finishes first;
+unsaved edits are asked about once, saved or discarded; nothing unsaved closes silently and writes
+nothing) and `ui.board_still_open` against a fake KiCad.  What only a running KiCad can show is
+listed in the pull request.
+
+Usage:
+  python3 -m unittest tests.test_i_closing      (from the plugin tree root, PYTHONPATH=.)
+  tests/run.sh                                  (runs every test file by discovery)
+
+Outputs:
+  unittest's report; writes no file.
+
+Library: imported by tests/run.sh (unittest discovery)
+"""
+import sys
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+from fabspec import closing
+
+try:
+    import ui
+except ImportError:                      # ui.py needs nothing of KiCad at import; skip if the tree lacks it
+    ui = None
+
+
+class Window:
+    """What the real window is, as far as the watch cares, with popups stubbed."""
+
+    def __init__(self, dirty=False, can_save=True, answer="save", save_ok=True):
+        self.board_open, self.running, self.popup = True, False, False
+        self.dirty, self.can_save, self.answer, self.save_ok = dirty, can_save, answer, save_ok
+        self.asked, self.saved, self.closed, self.drawing_file = [], 0, 0, "as it was"
+        self.watch = closing.ProjectWatch(lambda: self.board_open, lambda: self.running or self.popup,
+                                          lambda: self.dirty, lambda: self.can_save, self.ask, self.save,
+                                          self.close)
+
+    def ask(self, can_save):
+        self.asked.append(can_save)
+        return self.answer
+
+    def save(self):
+        self.saved += 1
+        if self.save_ok:
+            self.drawing_file = "written"
+        return self.save_ok
+
+    def close(self):
+        self.closed += 1
+
+    def ticks(self, n):
+        return [self.watch.tick() for _ in range(n)]
+
+
+class TestClosing(unittest.TestCase):
+    def test_a_window_whose_project_is_open_stays_open(self):
+        w = Window(dirty=True)
+        self.assertEqual(set(w.ticks(10)), {closing.OPEN})
+        self.assertEqual((w.closed, w.asked, w.saved), (0, [], 0))
+
+    def test_nothing_unsaved_closes_silently_and_writes_nothing(self):
+        w = Window()
+        w.board_open = False
+        self.assertEqual(w.ticks(2), [closing.UNSURE, closing.CLOSED])
+        self.assertEqual((w.closed, w.asked, w.saved, w.drawing_file), (1, [], 0, "as it was"))
+
+    def test_one_miss_is_not_enough_and_a_return_resets_the_count(self):
+        w = Window()
+        w.board_open = False
+        self.assertEqual(w.ticks(1), [closing.UNSURE])
+        w.board_open = True                              # KiCad answered again (e.g. after reloading the board)
+        self.assertEqual(w.ticks(1), [closing.OPEN])
+        w.board_open = False
+        self.assertEqual(w.ticks(1), [closing.UNSURE])
+        self.assertEqual(w.closed, 0)
+
+    def test_unsaved_edits_are_asked_about_once_and_saved(self):
+        w = Window(dirty=True, answer="save")
+        w.board_open = False
+        self.assertEqual(w.ticks(2), [closing.UNSURE, closing.SAVED])
+        self.assertEqual((w.asked, w.saved, w.closed, w.drawing_file), ([True], 1, 1, "written"))
+
+    def test_unsaved_edits_discarded_write_nothing(self):
+        w = Window(dirty=True, answer="discard")
+        w.board_open = False
+        self.assertEqual(w.ticks(2), [closing.UNSURE, closing.DISCARDED])
+        self.assertEqual((w.asked, w.saved, w.closed, w.drawing_file), ([True], 0, 1, "as it was"))
+
+    def test_edits_that_cannot_be_saved_offer_only_discard(self):
+        w = Window(dirty=True, can_save=False, answer="save")     # whatever the popup says, nothing is written
+        w.board_open = False
+        self.assertEqual(w.ticks(2), [closing.UNSURE, closing.DISCARDED])
+        self.assertEqual((w.asked, w.saved, w.closed), ([False], 0, 1))
+
+    def test_a_failed_save_keeps_the_window_and_does_not_ask_again(self):
+        w = Window(dirty=True, answer="save", save_ok=False)
+        w.board_open = False
+        self.assertEqual(w.ticks(2), [closing.UNSURE, closing.KEPT])
+        self.assertEqual(set(w.ticks(5)), {closing.BUSY})
+        self.assertEqual((w.asked, w.saved, w.closed), ([True], 1, 0))
+
+    def test_a_running_generate_finishes_first_and_the_window_closes_after_it(self):
+        w = Window(dirty=False)
+        w.running = True
+        w.board_open = False
+        self.assertEqual(set(w.ticks(6)), {closing.RUNNING})      # however long it runs, nothing closes
+        self.assertEqual(w.closed, 0)
+        w.running = False                                          # Generate ends
+        self.assertEqual(w.ticks(2), [closing.UNSURE, closing.CLOSED])    # then two sightings of the gone project
+        self.assertEqual(w.closed, 1)
+
+    def test_a_running_generate_with_unsaved_edits_asks_only_after_it_ends(self):
+        w = Window(dirty=True, answer="discard")
+        w.running = True
+        w.board_open = False
+        w.ticks(4)
+        self.assertEqual((w.asked, w.closed), ([], 0))
+        w.running = False
+        w.ticks(2)
+        self.assertEqual((w.asked, w.closed), ([True], 1))
+
+    def test_a_popup_open_in_the_window_makes_the_watch_wait(self):
+        w = Window()
+        w.popup = True
+        w.board_open = False
+        self.assertEqual(set(w.ticks(4)), {closing.RUNNING})
+        self.assertEqual(w.closed, 0)
+
+    def test_the_question_popup_cannot_start_a_second_decision(self):
+        w = Window(dirty=True)
+        w.board_open = False
+        again = []
+        w.ask = lambda can: again.append(w.watch.tick()) or "discard"     # the timer fires inside the popup
+        w.watch.ask = w.ask
+        w.ticks(2)
+        self.assertEqual((again, w.closed), ([closing.BUSY], 1))
+
+    def test_after_closing_nothing_more_happens(self):
+        w = Window()
+        w.board_open = False
+        w.ticks(2)
+        self.assertEqual(set(w.ticks(3)), {closing.BUSY})
+        self.assertEqual(w.closed, 1)
+
+
+@unittest.skipIf(ui is None, "ui.py not importable")
+class TestBoardStillOpen(unittest.TestCase):
+    """ui.board_still_open against a fake KiCad whose kipy types are stand-ins."""
+
+    PCB = Path("/work/proj/board.kicad_pcb")
+
+    def setUp(self):
+        types = SimpleNamespace(DocumentType=SimpleNamespace(DOCTYPE_PCB=3))
+        for name in ("kipy", "kipy.proto", "kipy.proto.common", "kipy.proto.common.types"):
+            p = mock.patch.dict(sys.modules, {name: types if name.endswith("types") else mock.Mock()})
+            p.start()
+            self.addCleanup(p.stop)
+
+    @staticmethod
+    def doc(folder, name):
+        return SimpleNamespace(project=SimpleNamespace(path=folder), board_filename=name)
+
+    def kicad(self, docs=None, error=None):
+        def get(kind):
+            self.kind = kind
+            if error:
+                raise error
+            return docs
+        return SimpleNamespace(get_open_documents=get)
+
+    def test_the_boards_document_in_the_list_is_open(self):
+        k = self.kicad([self.doc("/work/proj", "board.kicad_pcb")])
+        self.assertTrue(ui.board_still_open(k, self.PCB))
+        self.assertEqual(self.kind, 3)                         # asked for PCB documents
+
+    def test_no_pcb_editor_open_is_not_open(self):
+        self.assertFalse(ui.board_still_open(self.kicad([]), self.PCB))
+
+    def test_another_project_in_its_place_is_not_open(self):
+        self.assertFalse(ui.board_still_open(self.kicad([self.doc("/work/other", "board.kicad_pcb")]), self.PCB))
+        self.assertFalse(ui.board_still_open(self.kicad([self.doc("/work/proj", "other.kicad_pcb")]), self.PCB))
+
+    def test_a_failing_call_is_not_open(self):
+        self.assertFalse(ui.board_still_open(self.kicad(error=ConnectionError("KiCad quit")), self.PCB))
+
+
+if __name__ == "__main__":
+    unittest.main()

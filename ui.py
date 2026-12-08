@@ -178,6 +178,17 @@ def _connect():
                        f"and enable Preferences -> Plugins -> Enable KiCad API ({e}).")
 
 
+def board_still_open(kicad, pcb):
+    """True when KiCad lists `pcb` among its open PCB documents. Any failure to ask (KiCad gone,
+    no PCB editor, a refused call) is False: the window closes only after two such answers in a row."""
+    try:
+        from kipy.proto.common.types import DocumentType
+        docs = kicad.get_open_documents(DocumentType.DOCTYPE_PCB)
+        return any(Path(d.project.path) / d.board_filename == pcb for d in docs)
+    except Exception:
+        return False
+
+
 def _layer_name(enum_name):
     """kipy's 'BL_In1_Cu' -> the file's 'In1.Cu'."""
     return enum_name[3:].replace("_", ".") if enum_name.startswith("BL_") else enum_name
@@ -407,7 +418,8 @@ def _action(kind, log, ctx):
 
     create_draft = None if toml.exists() else (lambda preset: _create_draft(pcb, toml, preset, log))
     gui.fabspec_window(None, pcb, toml, facts=facts, cli_exe=exe, generate=generate, create_draft=create_draft,
-                       read_facts=lambda: board_facts_ipc(board, pcb, log))
+                       read_facts=lambda: board_facts_ipc(board, pcb, log),
+                       board_open=lambda: board_still_open(kicad, pcb))
 
 
 def run_action(kind):

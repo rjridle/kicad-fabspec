@@ -25,12 +25,14 @@ drawing, schematic) and opens the chosen one in the system's viewer; nothing ope
 Without a drawing file and with `create_draft` given the window opens in draft mode: a
 banner, only the Standard and preset page works, "Create draft" calls `create_draft(preset)`
 and the window then loads the file it wrote.
+The title names the board (`FabSpec — <board file>`).  With `board_open` the window closes by itself
+when its project is closed in KiCad (decision and its tests: fabspec/closing.py).
 `progress` runs work in a thread behind a pulsing wx.ProgressDialog.
 
 Usage:
   from fabspec import gui
   app = gui.make_app()                                  # once, before any window
-  gui.fabspec_window(parent, pcb, toml, facts=None, cli_exe=None, generate=fn, create_draft=fn, read_facts=fn)  # returns when closed
+  gui.fabspec_window(parent, pcb, toml, facts=None, cli_exe=None, generate=fn, create_draft=fn, read_facts=fn, board_open=fn)  # returns when closed
   with gui.progress(parent, "Packaging") as p: p.run(work, report=p.report)
 
 Outputs:
@@ -52,7 +54,7 @@ from pathlib import Path
 
 import wx
 
-from . import FabError, preview, runner, spec
+from . import FabError, closing, preview, runner, spec
 
 OUTPUT_HELP = {
     "fab_pdf": "Writes the drawing sheets into the board, then plots them to a PDF in the fabrication folder.",
@@ -63,6 +65,7 @@ OUTPUT_HELP = {
            "the schematic, so it turns those three on.",
     "assembly": "The assembly drawing as a PDF in the fabrication folder.",
 }
+WATCH_MS = 2000                          # how often the window asks KiCad whether its board is still open
 GENERATE_TIP = ("Save the settings, then make the ticked outputs: the board is saved in KiCad, the drawing "
                 "is written into it and the board is reloaded.")
 DRAFT_BANNER = "This board has no fabrication drawing yet. Choose a preset, then Create draft."
@@ -379,6 +382,47 @@ class DiffDialog(wx.Dialog):
         box.Add(self.CreateStdDialogButtonSizer(wx.OK | wx.CANCEL), 0, wx.EXPAND | wx.ALL, 8)
         self.FindWindowById(wx.ID_OK).SetLabel("Replace the notes")
         self.SetSizerAndFit(box)
+
+
+class SaveBeforeClosing(wx.Dialog):
+    """KiCad's "save changes before closing" question: buttons at the bottom right.  `.choice` is
+    "save" or "discard"; without `can_save` only Discard changes is offered."""
+
+    def __init__(self, parent, name, can_save):
+        super().__init__(parent, title="FabSpec", style=wx.CAPTION | wx.STAY_ON_TOP)
+        self.choice = "save" if can_save else "discard"     # no close box: only a button answers
+        box = wx.BoxSizer(wx.VERTICAL)
+        head = wx.StaticText(self, label=f"Save changes to '{name}' before closing?" if can_save
+                             else f"The settings contradict themselves, so they cannot be saved to '{name}'.")
+        _bold(head)
+        body = wx.StaticText(self, label="The KiCad project was closed. If you don't save, your changes will be "
+                             "permanently lost." if can_save else "The KiCad project was closed. The window "
+                             "closes and your changes are permanently lost.")
+        head.Wrap(460)
+        body.Wrap(460)
+        box.Add(head, 0, wx.ALL, 12)
+        box.Add(body, 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, 12)
+        row = wx.BoxSizer(wx.HORIZONTAL)
+        row.AddStretchSpacer(1)
+        discard = wx.Button(self, wx.ID_NO, "Discard changes")
+        _tip("Close the window and throw away the changes made in it; the drawing file stays as it is", discard)
+        row.Add(discard, 0, wx.RIGHT, 8)
+        discard.Bind(wx.EVT_BUTTON, lambda e: self._done("discard"))
+        if can_save:
+            save = wx.Button(self, wx.ID_SAVE, "Save")
+            _tip("Save the changes to the drawing file, then close the window", save)
+            save.Bind(wx.EVT_BUTTON, lambda e: self._done("save"))
+            save.SetDefault()
+            row.Add(save, 0)
+        else:
+            discard.SetDefault()
+        box.Add(row, 0, wx.EXPAND | wx.ALL, 12)
+        self.SetSizerAndFit(box)
+        self.SetEscapeId(wx.ID_NONE)
+
+    def _done(self, choice):
+        self.choice = choice
+        self.EndModal(wx.ID_SAVE)
 
 
 # ---------------------------------------------------------------- one option's row
@@ -1048,11 +1092,13 @@ class EnlargedSheet(wx.Frame):
 
 class SpecDialog(wx.Dialog):
     """The spec editor.  `library` overrides the library directory (tests); `facts` are the board
-    facts (from the open board), else they are read from the saved file."""
+    facts (from the open board), else they are read from the saved file.  `board_open() -> bool`
+    says whether the board is still open in KiCad: when it is not (the project was closed), the
+    window closes (see fabspec.closing); without it the window stays until closed."""
 
     def __init__(self, parent, toml_path, pcb, library=None, facts=None, cli_exe=None,
-                 generate=None, create_draft=None, read_facts=None):
-        super().__init__(parent, title="FabSpec", size=(1240, 780),
+                 generate=None, create_draft=None, read_facts=None, board_open=None):
+        super().__init__(parent, title=f"FabSpec — {Path(pcb).name}", size=(1240, 780),
                          style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.toml_path, self.pcb = Path(toml_path), Path(pcb)
         self.data, orig = ({}, None) if not self.toml_path.exists() else spec.read_spec_table(self.toml_path)
@@ -1081,6 +1127,7 @@ class SpecDialog(wx.Dialog):
         self.generate_fn, self.draft_fn = generate, create_draft
         self.mode = spec.window_mode(self.toml_path.exists(), create_draft is not None)
         self.running = self.closed = self.confirmed = False
+        self.popups = 0                        # our own modal questions that are open (the watch waits for them)
         self.run_lines, self.run_err, self.run_table = [], False, None     # what the status box shows of a run
         self.out_none = False                  # every output unticked (the table cannot say that)
 
@@ -1141,6 +1188,14 @@ class SpecDialog(wx.Dialog):
         self.SetSizer(root)
         self.SetMinSize((1160, 600))
         self.refresh()
+        self.watch = self.watch_timer = None
+        if board_open:
+            self.watch = closing.ProjectWatch(board_open, lambda: self.running or self._popup_open(), self._unsaved,
+                                              lambda: not self.spec.conflicts, self.ask_save, self._save_for_closing,
+                                              lambda: self.EndModal(wx.ID_CANCEL))
+            self.watch_timer = wx.Timer(self)
+            self.Bind(wx.EVT_TIMER, lambda e: self.watch.tick(), self.watch_timer)
+            self.watch_timer.Start(WATCH_MS)
 
     # ------------------------------------------------------------ state
     def apply(self, change):
@@ -1268,10 +1323,35 @@ class SpecDialog(wx.Dialog):
         dlg = wx.MessageDialog(self, text, title, wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION)
         if yes:
             dlg.SetYesNoLabels(yes, no or "Cancel")
+        self.popups += 1
         try:
             return dlg.ShowModal() == wx.ID_YES
         finally:
+            self.popups -= 1
             dlg.Destroy()
+
+    def _popup_open(self):
+        """A question of this window, or another modal dialog of it, is open: the close waits."""
+        return self.popups > 0 or any(isinstance(w, wx.Dialog) and w is not self and w.IsModal()
+                                      for w in wx.GetTopLevelWindows())
+
+    def _unsaved(self):
+        """The edits Apply would save (nothing in draft mode: it saves nothing there)."""
+        return self.mode != "draft" and (spec.copy_table(self.table) != self.saved_table or self.draw.changed)
+
+    def ask_save(self, can_save):
+        """The one question when the project closes: "save" or "discard" (tests replace this)."""
+        dlg = SaveBeforeClosing(self, self.toml_path.name, can_save)
+        self.popups += 1
+        try:
+            dlg.ShowModal()
+            return dlg.choice
+        finally:
+            self.popups -= 1
+            dlg.Destroy()
+
+    def _save_for_closing(self):
+        return self.write()
 
     def on_preset(self, _evt=None):
         if self.busy:
@@ -1603,6 +1683,8 @@ class SpecDialog(wx.Dialog):
         evt.Skip()
         if evt.GetEventObject() is self:
             self.closed = True
+            if self.watch_timer:
+                self.watch_timer.Stop()
             if self.generate_fn:
                 self.pulse.Stop()                  # a timer must not outlive its window
                 self.Unbind(wx.EVT_TIMER)
@@ -1952,14 +2034,17 @@ class SpecDialog(wx.Dialog):
         self.EndModal(wx.ID_OK)
 
 
-def fabspec_window(parent, pcb, toml, *, facts=None, cli_exe=None, generate, create_draft=None, read_facts=None):
+def fabspec_window(parent, pcb, toml, *, facts=None, cli_exe=None, generate, create_draft=None, read_facts=None,
+                   board_open=None):
     """The one FabSpec window: the spec pages with the sheet preview, the Outputs page, Generate and
     OK, Cancel and Apply.  `generate(outputs, report) -> summary text` runs in a worker thread (it
     raises FabError on failure; `report(line)` may be called from it).  `create_draft(preset_id)`
     is given when the board has no drawing file: the window then waits on the Standard and preset
-    page for "Create draft", which calls it and loads the file it wrote.  Returns when closed."""
+    page for "Create draft", which calls it and loads the file it wrote.  `board_open() -> bool` says
+    whether the board is still open in KiCad; when it no longer is, the window closes (a running
+    Generate finishes first; unsaved edits are asked about once).  Returns when closed."""
     dlg = SpecDialog(parent, toml, pcb, facts=facts, cli_exe=cli_exe, generate=generate,
-                     create_draft=create_draft, read_facts=read_facts)
+                     create_draft=create_draft, read_facts=read_facts, board_open=board_open)
     try:
         dlg.ShowModal()
     finally:
