@@ -206,5 +206,41 @@ class TestBoardStillOpen(unittest.TestCase):
         self.assertFalse(ui.board_still_open(self.kicad(error=ConnectionError("KiCad quit")), self.PCB))
 
 
+@unittest.skipIf(ui is None, "ui.py not importable")
+class TestGenerateIsPinnedToItsBoard(unittest.TestCase):
+    """ui._run_package saves and reloads the window's own board, and refuses when it is not open."""
+
+    PCB = Path("/work/proj/board.kicad_pcb")
+
+    def run_package(self, still_open):
+        self.kicad = mock.Mock(name="kicad")                   # kicad.get_board() must never be asked
+        self.board = mock.Mock(name="the window's board")
+        self.log, self.said, self.steps = [], [], []
+
+        def package_run(pcb, cli, steps, on_board_written=None, report=None):
+            self.steps.append(steps)
+            on_board_written()
+            return []
+        with mock.patch.object(ui, "board_still_open", lambda k, p: still_open), \
+                mock.patch("fabspec.package.run", package_run), \
+                mock.patch.object(ui, "changed_files", lambda pcb, start: []):
+            return ui._run_package(self.kicad, self.board, "kicad-cli", self.PCB, ["gerbers"], self.log,
+                                   self.said.append)
+
+    def test_it_saves_and_reloads_the_captured_board_not_whichever_is_open(self):
+        self.run_package(True)
+        self.board.save.assert_called_once_with()
+        self.board.revert.assert_called_once_with()
+        self.assertEqual(self.kicad.method_calls, [])          # no get_board(), nothing asked of KiCad here
+
+    def test_a_board_that_is_no_longer_open_is_refused_and_nothing_is_changed(self):
+        with self.assertRaises(ui.FabError) as e:
+            self.run_package(False)
+        self.assertIn("no longer open in KiCad", str(e.exception))
+        self.assertIn("board.kicad_pcb", str(e.exception))
+        self.assertEqual((self.board.method_calls, self.kicad.method_calls, self.steps, self.said),
+                         ([], [], [], []))                       # no save, no steps, no reload, not even "Saving..."
+
+
 if __name__ == "__main__":
     unittest.main()

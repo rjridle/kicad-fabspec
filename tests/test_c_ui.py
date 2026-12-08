@@ -387,6 +387,7 @@ class FabSpecFlow(Scratch):
                         mock.patch.object(fabspec, "gui", gui, create=True),
                         mock.patch.object(ui, "_connect", lambda: (self.kicad, self.board, self.pcb)),
                         mock.patch.object(ui, "board_facts_ipc", lambda board, pcb, log: {"facts": 1}),
+                        mock.patch.object(ui, "board_still_open", lambda k, p: True),
                         mock.patch.object(ui, "_message", lambda *a, **k: self.fail(f"message box: {a}")),
                         mock.patch.object(ui, "open_path", lambda p: self.fail("opened a path"))):
             patcher.start()

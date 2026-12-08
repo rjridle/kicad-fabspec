@@ -346,9 +346,13 @@ def board_facts_ipc(board, pcb=None, log=None):
     return facts
 
 
-def _run_package(kicad, exe, pcb, steps, log, report):
+def _run_package(kicad, board, exe, pcb, steps, log, report):
     """Save the board in KiCad, run the steps, reload the board if the drawing changed it.
     Returns the summary text (warnings and files written); FabError when a step fails.
+
+    `board` is the document the window was opened on: it is saved and reloaded, never "whichever
+    board KiCad has open now" (another project may be open by now). When `pcb` is no longer open,
+    FabError and nothing is changed.
 
     Runs in the window's worker thread. kipy needs no marshalling for that: it talks over one
     pynng Req0 socket with no thread affinity and no locks, and only this thread uses the
@@ -361,11 +365,13 @@ def _run_package(kicad, exe, pcb, steps, log, report):
         log.append(line)
         report(line)
 
+    if not board_still_open(kicad, pcb):
+        raise FabError(f"{pcb.name} is no longer open in KiCad, so nothing was saved or changed. "
+                       "Open the board in the PCB editor and start FabSpec again.")
     say("Saving the board in KiCad...")
-    kicad.get_board().save()
+    board.save()
     start = time.time()
-    warnings = package.run(pcb, Cli(exe), steps, on_board_written=lambda: kicad.get_board().revert(),
-                           report=say)
+    warnings = package.run(pcb, Cli(exe), steps, on_board_written=board.revert, report=say)
     files = changed_files(pcb, start)
     log.append("Done.")
     log += [f"warning: {w}" for w in warnings or []]
@@ -405,7 +411,7 @@ def _action(kind, log, ctx):
         # the window's "Open log" button opens fabspec.log as soon as this returns or raises,
         # so this run's lines are written here, not at the end of the whole action
         try:
-            return _run_package(kicad, exe, pcb, steps_for(outputs), log, report)
+            return _run_package(kicad, board, exe, pcb, steps_for(outputs), log, report)
         except FabError as e:
             log.append(f"error: {e}")
             raise
