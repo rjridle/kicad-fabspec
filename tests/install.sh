@@ -119,6 +119,20 @@ check "files it installed that left the tree are deleted, with their empty folde
   '[ "$rc" -eq 0 ] && [ ! -e "$D/icons/new.png" ] && [ ! -e "$D/fabspec" ] && grep -q "deleted" <<<"$out"'
 check "a file the user put there is never touched" '[ "$(cat "$D/my-notes.txt")" = mine ]'
 
+# a package folder that disappears between two installs (fabtools/ -> fabspec/): Python's __pycache__ is
+# never in the list, so it goes with the last file; the folder goes if then empty, else the user's file stays
+mkdir -p "$S/oldpkg" "$S/oldmix"; echo "x = 1" > "$S/oldpkg/m.py"; echo "x = 1" > "$S/oldmix/m.py"
+run "$P" "$C" "$INTERP" "$B" "$S"
+for f in oldpkg oldmix icons; do mkdir -p "$D/$f/__pycache__"; echo c > "$D/$f/__pycache__/m.pyc"; done
+echo mine > "$D/oldmix/my-notes.txt"
+rm -r "$S/oldpkg" "$S/oldmix"
+run "$P" "$C" "$INTERP" "$B" "$S"
+check "a folder that left the tree: its __pycache__ and the empty folder are deleted" '[ "$rc" -eq 0 ] && [ ! -e "$D/oldpkg" ]'
+check "a folder that left the tree with a user's file in it: __pycache__ deleted, the file and folder stay" \
+  '[ ! -e "$D/oldmix/__pycache__" ] && [ ! -e "$D/oldmix/m.py" ] && [ "$(cat "$D/oldmix/my-notes.txt")" = mine ]'
+check "a folder still in the tree keeps its __pycache__" '[ -f "$D/icons/__pycache__/m.pyc" ]'
+rm -r "$D/icons/__pycache__" "$D/oldmix"
+
 # the five per-action entry points that action_fabspec.py replaced: an install made from the old tree
 # lists them, so the next install deletes them and installs the new one
 OLDACT="spec package draft drawing assembly"
