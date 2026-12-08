@@ -1,0 +1,25 @@
+# Runs only when a release tag is pushed (RELEASING.md). No other trigger, on purpose:
+# the user wants CI only for a new public version (CLAUDE.md).
+name: release-gate
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install the test pins
+        run: pip install pypdf==7.0.1 reportlab==5.1.0
+      - name: Tests
+        run: tests/check.sh
+      - name: Build the PCM zip
+        run: python3 build-pcm.py

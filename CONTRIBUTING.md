@@ -34,7 +34,8 @@ must always pass the gate.
    `needs-hands-on` wait for the user.
 6. Never commit on `main`, never force-push, never `--no-verify`.
 
-There is no CI (GitHub Actions is refused until about 2026-11-25). The local gate is the merge rule.
+The local gate is the merge rule. CI runs only at release, when a `v*` tag is pushed
+(`RELEASING.md`); branches, pull requests and `main` never trigger it.
 
 ## Hooks
 
