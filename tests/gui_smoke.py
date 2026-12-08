@@ -461,11 +461,15 @@ def show_elements(wx, d):
 def preview_checks(wx, d, shot, tag, deep=True):
     """The sheet preview on the Drawing elements page, and (deep) its enlarged window."""
     show_elements(wx, d)
-    t = wait_for(wx, lambda: d.feed.current(1) or d.feed.error)
+    t = wait_for(wx, lambda: d.feed.current(1) or d.feed.error or d.feed.refuse)
+    if d.feed.refuse:                    # Board Setup leaves settings unset: nothing is drawn
+        check(f"[{tag}] sheet 1 is drawn on the page (refused: {d.feed.refuse})", False)
+        shot(d, f"real-preview-{tag}.png")
+        return
     check(f"[{tag}] sheet 1 is drawn on the page", t is not None and d.feed.current(1) and not d.feed.error
           and d.pane.view.bundle is not None)
     print(f"[{tag}] preview error: {d.feed.error or 'none'}")
-    if deep:
+    if deep and t is not None:
         print(f"[{tag}] sheet 1 first drawn {t:.1f} s after the page was shown")
     shot(d, f"real-preview-{tag}.png")
     if not deep:
