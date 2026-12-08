@@ -212,7 +212,7 @@
 		(start 61.2 41.2 rbcorner)
 		(end 0 41.2 rbcorner)
 	)
-	(tbtext "DRAWING INTERPRETED PER 500-PG-8700.2.5"
+	(tbtext "DRAWING INTERPRETED PER 500-PG-8700.2.5G"
 		(name "text30")
 		(pos 30.6 43.8 rbcorner)
 		(font
