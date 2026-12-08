@@ -182,6 +182,7 @@ hold three optional tables:
   | `high_z_parts` | `[]` | value prefixes of high-impedance parts |
   | `high_z_note` | `""` | note text for them; `{refs}` becomes their references. No note unless both are set |
   | `workmanship` | `""` | closing line of the notes. None unless set |
+  | `dwg_no` | `""` | the assembly drawing's own drawing number, printed in the DWG NO box of the top and bottom views. Empty: those views show the board's number (the fab drawing's) |
   | `polarized` | `SOIC\|SOT\|TO-\|Diode\|LED\|CP_\|Tantalum\|MMCX` | regex of footprints that get the "mind the orientation" note |
   | `to_can` | `TO-(18\|46\|5\|39)\b` | regex of footprints that get the metal-can note |
 

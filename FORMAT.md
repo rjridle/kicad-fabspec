@@ -305,7 +305,10 @@ endings, so an unchanged board gives a byte-identical file. It goes into the zip
 
 ## `[assembly]`
 
-Optional; passed as is to `fabspec/assembly.py`, which documents its keys.
+Optional; passed as is to `fabspec/assembly.py`, which documents its keys. One is `dwg_no`, the
+assembly drawing's own drawing number (a string): when set, the DWG NO box of the top and bottom
+views prints it instead of the board's number (`[title_block] comment2`); when empty or absent they
+print the board's. The README's `[assembly]` table lists the other keys.
 
 ## The zip
 
