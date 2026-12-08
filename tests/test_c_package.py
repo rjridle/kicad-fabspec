@@ -25,11 +25,28 @@ from pathlib import Path
 import fabspec
 
 ROOT = Path(__file__).resolve().parent.parent
-SCHEMA_DIRS = [Path("/mnt/d/Program Files/KiCad/10.0/share/kicad/schemas"),
-               Path("C:/Program Files/KiCad/10.0/share/kicad/schemas")]
 
 # Strings that must never appear in anything shipped: machine paths, repo and project names.
 FORBIDDEN = [r"/home/", r"\\\\wsl", r"dotfiles", r"trailblazer", r"opa928", r"/mnt/[a-z]/"]
+
+
+def schema_dirs():
+    """KiCad's schema folders, newest version first: every drive's `Program Files/KiCad/<version>`
+    (/mnt/<drive>/ under WSL, `C:/` under Windows Python), the way dotfiles' install.sh finds the
+    newest KiCad.  A drive that can't be read (OSError) has no KiCad."""
+    found = []
+    try:
+        mounts = list(Path("/mnt").glob("*/Program Files"))
+    except OSError:
+        mounts = []
+    for pf in [*mounts, *(Path(f"{d}:/Program Files") for d in "CDEF")]:
+        try:
+            for v in (pf / "KiCad").iterdir():
+                if re.fullmatch(r"\d+(\.\d+)*", v.name) and (v / "share/kicad/schemas").is_dir():
+                    found.append((tuple(int(x) for x in v.name.split(".")), v / "share/kicad/schemas"))
+        except OSError:
+            continue
+    return [d for _, d in sorted(found, key=lambda t: t[0], reverse=True)]
 
 
 def load(name):
@@ -44,10 +61,26 @@ def build_module():
 
 
 def schema(name):
-    for d in SCHEMA_DIRS:
-        if (d / name).is_file():
+    for d in schema_dirs():
+        try:
             return json.loads((d / name).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
     return None
+
+
+class SchemaFinder(unittest.TestCase):
+    def test_an_unreadable_drive_is_not_found(self):
+        real = Path.iterdir
+
+        def boom(self):
+            raise OSError("I/O error")
+        Path.iterdir = boom
+        try:
+            self.assertEqual(schema_dirs(), [])
+            self.assertIsNone(schema("api.v1.schema.json"))
+        finally:
+            Path.iterdir = real
 
 
 class Manifests(unittest.TestCase):
