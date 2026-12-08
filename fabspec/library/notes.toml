@@ -101,7 +101,7 @@ kind = "note"
 order = 30
 group = "materials"
 when = "thickness_tol == 0 and thickness_tol_abs == 0"
-text = "FINISHED BOARD THICKNESS SHALL BE {v:thickness}{v:thickness_unit}."
+text = "FINISHED BOARD THICKNESS SHALL BE {dim:thickness}."
 cite = "IPC-2221B (board thickness on the drawing); IPC-6012F 3.4"
 
 [[note]]
@@ -111,7 +111,7 @@ kind = "note"
 order = 30
 group = "materials"
 when = "thickness_tol != 0 and thickness_tol_abs == 0"
-text = "FINISHED BOARD THICKNESS SHALL BE {v:thickness}{v:thickness_unit} ±{v:thickness_tol}%."
+text = "FINISHED BOARD THICKNESS SHALL BE {dim:thickness} ±{v:thickness_tol}%."
 cite = "IPC-2221B (board thickness on the drawing); IPC-6012F 3.4"
 
 [[note]]
@@ -121,7 +121,7 @@ kind = "note"
 order = 30
 group = "materials"
 when = "thickness_tol_abs != 0"
-text = "FINISHED BOARD THICKNESS SHALL BE {v:thickness}{v:thickness_unit} ±{v:thickness_tol_abs}{v:thickness_unit}."
+text = "FINISHED BOARD THICKNESS SHALL BE {dim:thickness}."
 cite = "IPC-2221B (board thickness on the drawing); IPC-6012F 3.4"
 
 # -------------------------------------------------------------- 4. hole plating
