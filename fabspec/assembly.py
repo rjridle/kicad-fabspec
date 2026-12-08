@@ -17,6 +17,7 @@ tree's own templates/500-PG-8700.2.5.kicad_wks sheet. kicad-cli numbers every
 single-view plot "1 of 1", so each page gets its own copy of the sheet with its
 sheet number and the document's sheet count written in, and the title block's
 third title line (COMMENT1) reads ASSEMBLY DRAWING. The board file is not changed.
+Their DWG NO box (COMMENT2) is the board's own number unless cfg has dwg_no.
 
 Optional fabrication/assembly_overrides.csv (Reference, Value, Description,
 Manufacturer, MPN, Note) installs a part the BOM marks DNP, with the given
@@ -31,6 +32,8 @@ cfg is the board toml's [assembly] table (or {}); every key is optional:
   high_z_note  ""     note text when one is fitted; {refs} = their references.
                       No note without both keys.
   workmanship  ""     closing line of the notes; none when empty
+  dwg_no       ""     the assembly drawing's own drawing number, printed in the DWG NO
+                      box of the top and bottom views; empty keeps the board's number
   polarized    regex  footprints that get the orientation note
   to_can       regex  footprints that get the metal-can note
 
@@ -68,6 +71,7 @@ DEFAULTS = {
     "high_z_parts": [],
     "high_z_note": "",
     "workmanship": "",
+    "dwg_no": "",
     "polarized": r"SOIC|SOT|TO-|Diode|LED|CP_|Tantalum|MMCX",
     "to_can": r"TO-(18|46|5|39)\b",
 }
@@ -95,6 +99,9 @@ def settings(cfg):
         s["min_ref_mm"] = float(s["min_ref_mm"])
     except (TypeError, ValueError):
         raise FabError("[assembly] scale and min_ref_mm must be numbers")
+    if not isinstance(s["dwg_no"], str):
+        raise FabError("[assembly] dwg_no must be a string")
+    s["dwg_no"] = s["dwg_no"].strip()
     if not isinstance(s["high_z_parts"], (list, tuple)):
         raise FabError("[assembly] high_z_parts must be a list of strings")
     for k in ("polarized", "to_can"):
@@ -441,6 +448,12 @@ def build(cli, pcb, cfg, report):
     plot_text, frames = plot_copy(pcb_text, overrides, s["paper"], s["min_ref_mm"])
     # COMMENT5 is the title block's DRAWING FILE: this drawing, not the fabrication drawing.
     plot_text = re.sub(r'\(comment 5 "[^"]*"\)', f'(comment 5 "{out.name}")', plot_text, count=1)
+    if s["dwg_no"]:  # COMMENT2 is the DWG NO box: the assembly drawing's own number
+        text = s["dwg_no"].replace("\\", "\\\\").replace('"', '\\"')
+        plot_text, n = re.subn(r'\(comment 2 "[^"]*"\)', lambda m: f'(comment 2 "{text}")',
+                               plot_text, count=1)
+        if not n:
+            plot_text = plot_text.replace("(title_block", f'(title_block\n\t\t(comment 2 "{text}")', 1)
     # COMMENT1 is the third title line; page 1 calls this document the assembly drawing.
     plot_text = re.sub(r'\(comment 1 "[^"]*"\)', '(comment 1 "ASSEMBLY DRAWING")', plot_text, count=1)
 

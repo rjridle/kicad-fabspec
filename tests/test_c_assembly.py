@@ -61,6 +61,12 @@ class Settings(unittest.TestCase):
         self.assertEqual(s["high_z_parts"], ["TESTAMP"])
         self.assertEqual(s["paper"], "A3")
 
+    def test_dwg_no_is_empty_by_default_and_must_be_a_string(self):
+        self.assertEqual(assembly.settings({})["dwg_no"], "")
+        self.assertEqual(assembly.settings({"dwg_no": "  X-1 "})["dwg_no"], "X-1")
+        with self.assertRaises(FabError):
+            assembly.settings({"dwg_no": 12})
+
     def test_bad_values_are_fab_errors(self):
         for cfg in ({"nope": 1}, {"paper": "A9"}, {"scale": "big"}, {"polarized": "("}):
             with self.assertRaises(FabError, msg=cfg):
@@ -179,10 +185,12 @@ class WithKicad(unittest.TestCase):
         cls.board = cls.make_board()
         cls.pcb_before = (cls.board / "demo.kicad_pcb").read_bytes()
         cls.out = cls.build(cls.board)
+        cls.plain_pdf = cls.out.read_bytes()
         cls.plain = pdf_text(cls.out)
         with open(FIX / "assembly_hz.toml", "rb") as f:
             cfg = tomllib.load(f)["assembly"]
         cls.configured = pdf_text(cls.build(cls.board, cfg)).replace("\n", " ")
+        cls.numbered = cls.build(cls.board, {"dwg_no": 'ASSY-0042 "B"'})
 
     @classmethod
     def tearDownClass(cls):
@@ -206,6 +214,27 @@ class WithKicad(unittest.TestCase):
             self.assertNotRegex(text, r"SHEET:\s*1\s*of\s*1", f"page {n}")
             self.assertIn("ASSEMBLY DRAWING", text, f"page {n}")
             self.assertIn("demo_ASSEMBLY.pdf", text, f"page {n}")
+
+    @staticmethod
+    def page_text(pdf, n):
+        return subprocess.run(["pdftotext", "-f", str(n), "-l", str(n), "-layout", str(pdf), "-"],
+                              capture_output=True, text=True, check=True).stdout
+
+    @unittest.skipUnless(shutil.which("pdftotext"), "pdftotext not found")
+    def test_dwg_no_is_the_boards_unless_the_toml_sets_one(self):
+        plain = self.board.parent / "plain.pdf"
+        plain.write_bytes(self.plain_pdf)
+        for n in (2, 3):
+            self.assertIn("[DWG NO]", self.page_text(plain, n), f"page {n} keeps the board's number")
+            self.assertNotIn("ASSY-0042", self.page_text(plain, n))
+
+    @unittest.skipUnless(shutil.which("pdftotext"), "pdftotext not found")
+    def test_dwg_no_key_is_printed_on_the_views(self):
+        for n in (2, 3):
+            text = self.page_text(self.numbered, n)
+            self.assertIn('ASSY-0042 "B"', text, f"page {n}")
+            self.assertNotIn("[DWG NO]", text, f"page {n}")
+        self.assertEqual((self.board / "demo.kicad_pcb").read_bytes(), self.pcb_before)
 
     def test_page_text(self):
         flat = self.plain.replace("\n", " ")
