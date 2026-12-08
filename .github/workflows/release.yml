@@ -18,7 +18,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install the test pins
-        run: pip install pypdf==7.0.1 reportlab==5.1.0
+        run: grep -E '^(pypdf|reportlab)==' requirements.txt | pip install -r /dev/stdin
       - name: Tests
         run: tests/check.sh
       - name: Build the PCM zip
