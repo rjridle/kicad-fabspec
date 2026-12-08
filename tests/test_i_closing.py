@@ -104,6 +104,23 @@ class TestClosing(unittest.TestCase):
         self.assertEqual(set(w.ticks(5)), {closing.BUSY})
         self.assertEqual((w.asked, w.saved, w.closed), ([True], 1, 0))
 
+    def test_generate_and_refresh_stay_on_while_the_project_is_open_or_unsure(self):
+        w = Window(dirty=True)
+        self.assertEqual(closing.blocked(w.watch), "")
+        w.ticks(3)
+        w.board_open = False
+        w.ticks(1)                                       # one miss: not gone yet
+        self.assertEqual(closing.blocked(w.watch), "")
+        self.assertEqual(closing.blocked(None), "")      # a window without a watch is never blocked
+
+    def test_a_window_kept_open_after_its_project_is_gone_blocks_generate_and_refresh(self):
+        w = Window(dirty=True, answer="save", save_ok=False)
+        w.board_open = False
+        self.assertEqual(w.ticks(2)[-1], closing.KEPT)
+        self.assertEqual(closing.blocked(w.watch), closing.GONE_TIP)
+        self.assertIn("no longer open in KiCad", closing.GONE_TIP)
+        self.assertEqual(w.closed, 0)
+
     def test_a_running_generate_finishes_first_and_the_window_closes_after_it(self):
         w = Window(dirty=False)
         w.running = True

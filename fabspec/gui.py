@@ -817,6 +817,7 @@ class PreviewFeed:
     def __init__(self, snapshot, exe=None, before=None):
         self.snapshot, self.exe = snapshot, exe
         self.before = before                 # called first by a press on "Refresh preview" (the dialog re-reads the board)
+        self.gone = ""                       # why Refresh preview is off: the board is no longer open in KiCad, else ""
         self.refuse = ""                     # why nothing is drawn now (Board Setup leaves settings unset), else ""
         self.views = []
         self.gen, self.images, self.sheets = 0, {}, 1        # images: sheet -> (gen, svg bytes)
@@ -965,6 +966,7 @@ class SheetPane(wx.Panel):
         top = wx.BoxSizer(wx.HORIZONTAL)
         top.Add(self.choice, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
         self.buttons = []
+        self.btn_refresh = self.refresh_tip = None
         if big:
             self.zoom_label = wx.StaticText(self, label="Zoom 100%", style=wx.ALIGN_RIGHT)
             self.zoom_label.SetMinSize((self.zoom_label.GetTextExtent("Zoom 2400%")[0] + 6, -1))
@@ -993,6 +995,8 @@ class SheetPane(wx.Panel):
                 b.Bind(wx.EVT_BUTTON, fn)
                 top.Add(b, 0, wx.RIGHT, 6)
                 self.buttons.append(b)
+                if label == "Refresh preview":
+                    self.btn_refresh, self.refresh_tip = b, tip
             _tip("Double-click to enlarge", self.view)
         _tip("Which drawing sheet to show", self.choice)
         _tip("What the sheet shows: the board file as last saved, with the settings in this dialog "
@@ -1040,6 +1044,9 @@ class SheetPane(wx.Panel):
 
     def update(self):
         f = self.feed
+        if self.btn_refresh:
+            self.btn_refresh.Enable(not f.gone)
+            _tip(f.gone or self.refresh_tip, self.btn_refresh)
         two = f.sheets > 1
         if self.choice.IsShown() != two:
             self.choice.Show(two)
@@ -1127,6 +1134,7 @@ class SpecDialog(wx.Dialog):
         self.generate_fn, self.draft_fn = generate, create_draft
         self.mode = spec.window_mode(self.toml_path.exists(), create_draft is not None)
         self.running = self.closed = self.confirmed = False
+        self.watch = self.watch_timer = None   # the project watch (with `board_open`) and its timer
         self.popups = 0                        # our own modal questions that are open (the watch waits for them)
         self.run_lines, self.run_err, self.run_table = [], False, None     # what the status box shows of a run
         self.out_none = False                  # every output unticked (the table cannot say that)
@@ -1188,13 +1196,12 @@ class SpecDialog(wx.Dialog):
         self.SetSizer(root)
         self.SetMinSize((1160, 600))
         self.refresh()
-        self.watch = self.watch_timer = None
         if board_open:
             self.watch = closing.ProjectWatch(board_open, lambda: self.running or self._popup_open(), self._unsaved,
                                               lambda: not self.spec.conflicts, self.ask_save, self._save_for_closing,
                                               lambda: self.EndModal(wx.ID_CANCEL))
             self.watch_timer = wx.Timer(self)
-            self.Bind(wx.EVT_TIMER, lambda e: self.watch.tick(), self.watch_timer)
+            self.Bind(wx.EVT_TIMER, lambda e: self._watch_tick(), self.watch_timer)
             self.watch_timer.Start(WATCH_MS)
 
     # ------------------------------------------------------------ state
@@ -1334,6 +1341,14 @@ class SpecDialog(wx.Dialog):
         """A question of this window, or another modal dialog of it, is open: the close waits."""
         return self.popups > 0 or any(isinstance(w, wx.Dialog) and w is not self and w.IsModal()
                                       for w in wx.GetTopLevelWindows())
+
+    def _watch_tick(self):
+        """One look at the board; when the window stays open after its project is gone (the save failed),
+        Generate and Refresh preview go off."""
+        if self.watch.tick() == closing.KEPT and not self.closed:
+            self.feed.gone = closing.blocked(self.watch)
+            self.feed.notify()
+            self._sync_window()
 
     def _unsaved(self):
         """The edits Apply would save (nothing in draft mode: it saves nothing there)."""
@@ -1805,7 +1820,7 @@ class SpecDialog(wx.Dialog):
             page = self.book.GetPage(i)
             if page.IsThisEnabled() == draft:
                 page.Enable(not draft)
-        why = spec.generate_blocked(self.spec, self._ticks(), self.mode)
+        why = closing.blocked(self.watch) or spec.generate_blocked(self.spec, self._ticks(), self.mode)
         self.btn_gen.Enable(not why and not self.running)
         _tip(why or GENERATE_TIP, self.btn_gen)
         pdfs = spec.output_pdfs(self.pcb)
