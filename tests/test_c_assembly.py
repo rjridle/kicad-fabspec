@@ -236,6 +236,22 @@ class WithKicad(unittest.TestCase):
             self.assertNotIn("[DWG NO]", text, f"page {n}")
         self.assertEqual((self.board / "demo.kicad_pcb").read_bytes(), self.pcb_before)
 
+    @unittest.skipUnless(shutil.which("pdftotext"), "pdftotext not found")
+    def test_margin_dwg_no_strip_prints_the_drawing_number_not_the_file_name(self):
+        # the rotated DWG NO strip in the left margin (issue 59); -layout keeps it as a line of its own
+        plain = self.board.parent / "plain-strip.pdf"
+        plain.write_bytes(self.plain_pdf)
+        for pdf, number in ((plain, "[DWG NO]"), (self.numbered, 'ASSY-0042 "B"')):
+            for n in (2, 3):
+                lines = [" ".join(ln.split()) for ln in self.page_text(pdf, n).splitlines()]
+                where = f"page {n}, number {number}"
+                self.assertIn(number, lines, f"strip: {where}")
+                self.assertTrue(any(ln.endswith(f"36FC1 {number} -") for ln in lines),
+                                f"title block box: {where}")
+                self.assertNotIn("demo_ASSEMBLY.pdf", lines, f"the strip is not the file name: {where}")
+                self.assertTrue(any(ln.startswith("DRAWING FILE:") and "demo_ASSEMBLY.pdf" in ln
+                                    for ln in lines), f"DRAWING FILE box keeps the file name: {where}")
+
     def test_page_text(self):
         flat = self.plain.replace("\n", " ")
         for word in ("INSTALL (6 parts)", "DO NOT INSTALL (1 parts)", "C9", "R1, R2"):
