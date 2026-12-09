@@ -12,7 +12,10 @@ What it changes, and nothing else:
 - PLUGINS_DIR/<identifier>/ (the identifier is the one in the tree's plugin.json)
   gets a copy of the tree, minus what SOURCE_DIR/package-exclude.txt lists (tests, tools,
   caches, git files, the repo documents and the packaging scripts; build-pcm.py reads the same
-  file, so the zip and this copy hold the same files). Only files that differ
+  file, so the zip and this copy hold the same files). When SOURCE_DIR is a git checkout only the
+  files git tracks are copied (an untracked or git-ignored file, such as a local settings file or a
+  virtual environment, is not); when it is not one, or git is missing or fails, every file in it
+  counts, since an unpacked zip has no git to ask. Only files that differ
   are written: all of them to temporary files first, then each renamed into place, so a run
   killed while copying leaves the old install whole, not a mix. Files it installed
   earlier that are no longer in the tree are deleted (the list is kept in
@@ -47,11 +50,13 @@ import fnmatch
 import json
 import os
 import shutil
+import subprocess
 import sys
 
 MANIFEST = ".installed-files"
 RETIRED = ["com.github.rjridle.kicad-fabtools"]    # identifiers this plugin had before; newest last
 EXCLUDE_FILE = "package-exclude.txt"
+GIT_TIMEOUT = 30    # seconds git may take to list the tracked files before the whole folder is used instead
 
 
 def read_excludes(src):
@@ -74,10 +79,42 @@ def excluded(rel, names, paths):
     return any(fnmatch.fnmatchcase("/".join(parts[:i]), pat) for i in range(1, len(parts) + 1) for pat in paths)
 
 
+def tracked_files(src):
+    """-> the set of files (relative, with /) git tracks in `src`, or None when git can't say: git is
+    missing, fails or takes over GIT_TIMEOUT seconds, or `src` is not the top folder of a git checkout
+    (a PCM-unpacked copy, or a copy that sits inside some other repository, where git would list
+    nothing of it). Never prompts, never reads stdin, ignores GIT_* variables of the caller (a git
+    hook exports GIT_DIR), and changes nothing."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(GIT_TERMINAL_PROMPT="0", GIT_OPTIONAL_LOCKS="0")
+
+    def git(*args):
+        done = subprocess.run(["git", "-C", src, *args], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL, env=env, timeout=GIT_TIMEOUT)
+        return done.stdout if done.returncode == 0 else None
+
+    try:
+        if git("rev-parse", "--show-prefix") != b"\n":      # an empty prefix: src is the top folder
+            return None
+        listing = git("ls-files", "-z")
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if listing is None:
+        return None
+    names = (n.decode("utf-8", "surrogateescape") for n in listing.split(b"\0") if n)
+    return {n for n in names if os.path.isfile(os.path.join(src, n))}    # not a deleted file or a submodule
+
+
 def tree_files(src):
-    """Sorted relative paths (with /) of what the plugin consists of: every file under `src`
-    that package-exclude.txt does not leave out."""
+    """Sorted relative paths (with /) of what the plugin consists of: every file that package-exclude.txt
+    does not leave out and, when `src` is a git checkout, that git tracks (so a git-ignored or untracked
+    file, such as .claude/settings.local.json or a virtual environment, never reaches KiCad or the zip).
+    A file is tracked once `git add` has staged it. When git can't answer (see tracked_files) every file
+    under `src` counts, as a PCM-unpacked copy has no git to ask."""
     names, paths = read_excludes(src)
+    tracked = tracked_files(src)
+    if tracked is not None:
+        return sorted(f for f in tracked if not excluded(f, names, paths))
     found = []
     for root, dirs, files in os.walk(src):
         rel_root = os.path.relpath(root, src).replace(os.sep, "/")
