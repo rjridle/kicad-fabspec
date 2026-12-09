@@ -383,7 +383,7 @@
 			(size 0.35 0.35)
 		)
 	)
-	(tbtext "${COMMENT5}"
+	(tbtext "${COMMENT2}"
 		(name "text56:Text")
 		(pos 1.25 102)
 		(rotate -90)
