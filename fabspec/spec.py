@@ -38,7 +38,7 @@ Usage:
   table = spec.read_spec_table(TOML)                    # -> (data, [spec] table or None)
   s = spec.resolve(lib, table, facts, strict=True)      # -> Spec; raises FabError on a contradiction
   lines = spec.render_notes(s)                          # -> the LABEL|TEXT lines for [notes].text
-  spec.write_spec(TOML, table)                          # saves [spec], every other byte kept
+  spec.write_spec(TOML, table)                          # saves [spec]: only what changed is edited, every other byte kept
   spec.follow_board(TOML, lib, facts, data)             # removes Spec.stale from the file -> lines to show
   spec.output_rules(chosen)                             # -> (outputs to make, the ones forced on by the zip)
   spec.window_mode(toml_exists, can_draft, drafted)     # "draft" | "drafted" | "normal" (the FabSpec window)
@@ -46,9 +46,9 @@ Usage:
   spec.output_pdfs(pcb)                                 # [(label, path)] of the PDFs that exist (Open PDF menu)
 
 Outputs:
-  None from the functions except write_spec, which rewrites only the [spec] tables of the toml
-  it is given, and follow_board, which removes only `Spec.stale` from it.  User-facing errors are
-  raised as FabError; nothing is printed.
+  None from the functions except write_spec, which edits only what changed in the [spec] tables of
+  the toml it is given (comments and layout of the other lines stay), and follow_board, which
+  removes only `Spec.stale` from it.  User-facing errors are raised as FabError; nothing is printed.
 
 Library: imported by fabspec/drawing.py (lazily, when the toml has a [spec] table), by
 fabspec/package.py and by fabspec/gui.py
@@ -1837,21 +1837,22 @@ def _empty(v):
     return v is None or (isinstance(v, (list, tuple, dict)) and not v)
 
 
+def _emit_tables(path, d, root=False):
+    """-> the blocks (`[path]` and the sub-tables below it) for the table `d`, "\\n" line ends."""
+    blocks = []
+    simple = [(k, v) for k, v in d.items() if not isinstance(v, dict) and not _empty(v)]
+    subs = [(k, v) for k, v in d.items() if isinstance(v, dict) and not _empty(v)]
+    if simple or root:
+        blocks.append(f"[{path}]\n" + "".join(f"{_key(k)} = {_val(v)}\n" for k, v in simple))
+    for k, v in subs:
+        blocks += _emit_tables(f"{path}.{_key(k)}", v)
+    return blocks
+
+
 def emit_spec(table):
     """The `[spec]` / `[spec.*]` tables for `table`, with "\\n" line ends, ending in one newline
     (no blank line).  Empty lists and tables are left out."""
-    blocks = []
-
-    def emit(path, d, root=False):
-        simple = [(k, v) for k, v in d.items() if not isinstance(v, dict) and not _empty(v)]
-        subs = [(k, v) for k, v in d.items() if isinstance(v, dict) and not _empty(v)]
-        if simple or root:
-            blocks.append(f"[{path}]\n" + "".join(f"{_key(k)} = {_val(v)}\n" for k, v in simple))
-        for k, v in subs:
-            emit(f"{path}.{_key(k)}", v)
-
-    emit("spec", table, root=True)
-    return "\n".join(blocks)
+    return "\n".join(_emit_tables("spec", table, root=True))
 
 
 _SPEC_HEADER = re.compile(r"""^\s*\[\[?\s*(?:"spec"|'spec'|spec)\s*(?:[.\]]|$)""")
@@ -1903,10 +1904,198 @@ def _scan(text):
     return out
 
 
+def _prune(v):
+    """`v` as emit_spec would write it and tomllib read it back: tuples as lists, empty lists, tables
+    and None left out of tables."""
+    if isinstance(v, dict):
+        return {k: _prune(x) for k, x in v.items() if not _empty(x)}
+    if isinstance(v, (list, tuple)):
+        return [_prune(x) if isinstance(x, dict) else x for x in v]
+    return v
+
+
+def _same(a, b):
+    """a == b with the types told apart (1 is not 1.0, True is not 1)."""
+    if isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)):
+        return len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(_same(a[k], b[k]) for k in a)
+    return type(a) is type(b) and a == b
+
+
+_ANY_KEY = re.compile(r"""[ \t]*((?:"[^"\n]*"|'[^'\n]*'|[\w-]+)(?:[ \t]*\.[ \t]*(?:"[^"\n]*"|'[^'\n]*'|[\w-]+))*)[ \t]*=[ \t]*""")
+_KEY_PART = re.compile(r"""\s*(?:"([^"\n]*)"|'([^'\n]*)'|([\w-]+))\s*(\.|$)""")
+_TABLE_PATH = re.compile(r"""[ \t]*\[([^\[\]\n]+)\][ \t]*(?:#.*)?""")
+
+
+def _key_path(s):
+    """"spec.values" -> ("spec", "values"); None when `s` is not a plain dotted key."""
+    out, pos = [], 0
+    while pos < len(s):
+        m = _KEY_PART.match(s, pos)
+        if not m:
+            return None
+        out.append(next(g for g in m.groups()[:3] if g is not None))
+        pos = m.end()
+        if not m.group(4):
+            break
+    return tuple(out) if pos >= len(s) else None
+
+
+def _value_end(text, i):
+    """Index just past the value that starts at `text[i]`: strings (multi-line ones too), brackets
+    (arrays over several lines), up to a trailing comment or the line end."""
+    depth, q = 0, None
+    while i < len(text):
+        c = text[i]
+        if q:
+            if c == "\\" and q[0] == '"':
+                i += 1
+            elif text.startswith(q, i):
+                i += len(q) - 1
+                q = None
+        elif c in "\"'":
+            q = c * 3 if text.startswith(c * 3, i) else c
+            i += len(q) - 1
+        elif c in "[{":
+            depth += 1
+        elif c in "]}":
+            depth -= 1
+        elif depth <= 0 and c in "#\r\n":
+            break
+        i += 1
+    while i > 0 and text[i - 1] in " \t":
+        i -= 1
+    return i
+
+
+def _line_end(text, i):
+    """Index of the line end (before its \\r\\n or \\n) of the line holding `text[i]`."""
+    n = text.find("\n", i)
+    n = len(text) if n < 0 else n
+    return n - 1 if n > 0 and text[n - 1] == "\r" and n - 1 >= i else n
+
+
+def _after_eol(text, i):
+    """Index of the next line, given the line end `i`."""
+    return i + (2 if text.startswith("\r\n", i) else 1 if text.startswith("\n", i) else 0)
+
+
+def _edit_spec(text, spec_table):
+    """-> `text` with its `[spec]` tables brought to `spec_table` by editing only what changed, or None
+    when that cannot be done safely (the caller then rewrites the tables).  A changed value is replaced
+    where it stands (a trailing comment stays after it; an array of inline tables is re-serialised as a
+    whole), a removed key's line goes (the comments above it stay), a new key is added after the table's
+    last key, a new or removed table is added after / cut out of the spec tables.  Nothing else moves.
+    The result is accepted only when tomllib reads it back as `spec_table` with the rest of the file
+    unchanged."""
+    try:
+        doc = tomllib.loads(text)
+    except tomllib.TOMLDecodeError:
+        return None
+    if not isinstance(doc.get("spec"), dict):
+        return None
+    old, new = _prune(doc["spec"]), _prune(spec_table)
+    eol = "\r\n" if "\r\n" in text else "\n"
+    hdr, keys, last = {}, {}, {}                 # table path -> header line start / {key: value span} / end of its last line
+    cur, pos, order = None, 0, []
+    while pos < len(text):
+        end = _line_end(text, pos)
+        line = text[pos:end]
+        nxt = _after_eol(text, end)
+        if line.lstrip().startswith("["):
+            if re.match(r"""\s*\[\[\s*(?:"spec"|'spec'|spec)\b""", line):
+                return None                      # an array of tables under [spec]
+            m = _TABLE_PATH.fullmatch(line)
+            path = _key_path(m.group(1)) if m else None
+            cur = path[1:] if path and path[0] == "spec" else None
+            if cur is not None:
+                hdr[cur], keys[cur], last[cur] = pos, {}, end
+                order.append(cur)
+            pos = nxt
+            continue
+        m = _ANY_KEY.match(line)
+        if m:
+            vs = pos + m.end()
+            ve = _value_end(text, vs)
+            vend = _line_end(text, ve)
+            if cur is not None:
+                kp = _key_path(m.group(1))
+                if kp is None or len(kp) != 1:
+                    return None                  # a dotted key inside [spec]: not one we write
+                keys[cur][kp[0]] = (pos, vs, ve)
+                last[cur] = vend
+            nxt = _after_eol(text, vend)
+        pos = nxt
+
+    edits, adds = [], {}                         # (start, end, text); position -> [text added there]
+
+    def cut(s, e):                               # a whole line (or lines): its line end before it goes too
+        s -= 2 if text.startswith("\r\n", s - 2) else 1 if s > 0 else 0
+        edits.append((s, e, ""))
+
+    def add(at, s):
+        adds.setdefault(at, []).append(s)
+
+    new_tables = []
+
+    def walk(path, o, n):                        # -> False when the file is not laid out as expected
+        for k, v in n.items():
+            sub = path + (k,)
+            if isinstance(v, dict) and sub in hdr:
+                if not isinstance(o.get(k), dict) or not walk(sub, o[k], v):
+                    return False
+            elif sub in hdr or (k in o and k not in keys[path]):
+                return False                      # a table where a value goes, or a key we cannot find
+            elif k in keys[path]:
+                if not _same(o.get(k), v):
+                    edits.append((*keys[path][k][1:], _val(v).replace("\n", eol)))
+            elif isinstance(v, dict):
+                new_tables.append((sub, v))
+            else:
+                add(last[path], eol + f"{_key(k)} = {_val(v)}".replace("\n", eol))
+        for k in o:
+            sub = path + (k,)
+            if k in n:
+                continue
+            if k in keys[path]:
+                cut(keys[path][k][0], _line_end(text, keys[path][k][2]))
+            elif sub in hdr:
+                for t in order:
+                    if t[:len(sub)] == sub:
+                        cut(hdr[t], last[t])
+            else:
+                return False
+        return True
+
+    if () not in hdr or not walk((), old, new):
+        return None
+    if new_tables:
+        at = max(last[t] for t in order)
+        for sub, v in new_tables:
+            path = ".".join(["spec"] + [_key(x) for x in sub])
+            add(at, eol + eol + "\n".join(_emit_tables(path, v)).replace("\n", eol).rstrip("\r\n"))
+    for at, parts in adds.items():
+        edits.append((at, at, "".join(parts)))
+    out = text
+    for s, e, r in sorted(edits, key=lambda x: (x[0], x[1]), reverse=True):
+        out = out[:s] + r + out[e:]
+    try:
+        back = tomllib.loads(out)
+    except tomllib.TOMLDecodeError:
+        return None
+    rest = lambda d: {k: v for k, v in d.items() if k != "spec"}
+    if not _same(_prune(back.get("spec", {})), new) or not _same(rest(back), rest(doc)):
+        return None
+    return out
+
+
 def write_spec(toml_path, spec_table):
-    """Replace the `[spec]` / `[spec.*]` tables of the toml at `toml_path` with `spec_table`
-    (appended if there are none; the file is created if missing) and keep every other byte, comments
-    and line endings included.  The file is written only when the result differs."""
+    """Bring the `[spec]` / `[spec.*]` tables of the toml at `toml_path` to `spec_table` (appended if there
+    are none; the file is created if missing) and keep every other byte, comments and line endings
+    included.  Inside the tables only what changed is edited, in place (`_edit_spec`): the comments
+    and layout of every other line stay; when that is not safe the tables are rewritten whole.  The file
+    is written only when the result differs."""
     try:
         with open(toml_path, encoding="utf-8", newline="") as fh:
             text = fh.read()
@@ -1916,6 +2105,11 @@ def write_spec(toml_path, spec_table):
         raise FabError(f"{toml_path}: {e.strerror or e}")
     eol = "\r\n" if "\r\n" in text else "\n"
     block = emit_spec(spec_table).replace("\n", eol)
+    edited = _edit_spec(text, spec_table)
+    if edited is not None:
+        if edited != text:
+            _replace_text(toml_path, edited)
+        return
 
     # blocks: header line .. last content line; blank/comment lines after it belong to what follows
     lines = _scan(text)
