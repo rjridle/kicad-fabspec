@@ -11,13 +11,14 @@ Usage:
 Outputs:
   None of its own: kicad-cli's output comes back as a string, never printed. FabError for a
   missing kicad-cli, a non-zero exit (command, exit code, last 20 lines), no KiCad settings
-  folder, or a destination file open in another program.
+  folder, a read-only destination file, or one open in another program.
 
 Library: imported by plot.py, export.py, package.py and assembly.py
 """
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -105,15 +106,31 @@ def kicad_config_dir(version=None):
     return max(found, key=lambda p: tuple(int(x) for x in p.name.split(".")))
 
 
-def replace_file(tmp, dst):
-    """Move `tmp` over `dst` (atomic where the OS allows)."""
+def denied_message(dst):
+    """The FabError text for a PermissionError writing over `dst`: read-only (the file's own attribute,
+    so say how to clear it) or, failing that, open in another program."""
     try:
-        os.replace(tmp, dst)
-    except PermissionError:
-        raise FabError(f"{dst} is open in another program: close it")
-    except OSError:                  # different file systems: copy, then drop the source
+        read_only = not os.stat(dst).st_mode & stat.S_IWRITE
+    except OSError:
+        read_only = False
+    if read_only:
+        return f"{dst} is read-only: clear Properties > Read-only (on Linux and macOS: chmod u+w), then save again"
+    return f"{dst} is open in another program: close it"
+
+
+def replace_file(tmp, dst):
+    """Move `tmp` over `dst` (atomic where the OS allows).  When that fails, `tmp` is removed."""
+    try:
         try:
-            shutil.copyfile(tmp, dst)
-            os.unlink(tmp)
+            os.replace(tmp, dst)
         except PermissionError:
-            raise FabError(f"{dst} is open in another program: close it")
+            raise FabError(denied_message(dst))
+        except OSError:              # different file systems: copy, then drop the source
+            try:
+                shutil.copyfile(tmp, dst)
+                os.unlink(tmp)
+            except PermissionError:
+                raise FabError(denied_message(dst))
+    except FabError:
+        Path(tmp).unlink(missing_ok=True)
+        raise
