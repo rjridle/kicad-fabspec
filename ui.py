@@ -174,8 +174,24 @@ def _connect():
         board = kicad.get_board()
         return kicad, board, board_path(board)
     except Exception as e:
+        if _token_mismatch(e):
+            raise FabError("FabSpec reached a different KiCad instance than the one it was started from "
+                           "(KiCad refused its token). Use FabSpec from the KiCad that was opened first, "
+                           f"or close the other KiCad instances ({e}).")
         raise FabError("Could not reach the open board in KiCad. Open the board in the PCB editor "
                        f"and enable Preferences -> Plugins -> Enable KiCad API ({e}).")
+
+
+def _token_mismatch(error):
+    """True when KiCad answered that the token FabSpec sent is not that instance's (kipy's
+    AS_TOKEN_MISMATCH status; the text is the fallback when the code is not there)."""
+    try:
+        from kipy.proto.common import ApiStatusCode
+        if getattr(error, "code", None) == ApiStatusCode.AS_TOKEN_MISMATCH:
+            return True
+    except ImportError:
+        pass
+    return "kicad_token did not match" in str(error)
 
 
 def board_still_open(kicad, pcb):
