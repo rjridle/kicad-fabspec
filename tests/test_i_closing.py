@@ -234,6 +234,55 @@ class TestGenerateIsPinnedToItsBoard(unittest.TestCase):
         self.board.revert.assert_called_once_with()
         self.assertEqual(self.kicad.method_calls, [])          # no get_board(), nothing asked of KiCad here
 
+    def run_closing(self, answers, revert_error=None):
+        """Generate on a board that is open before the save; `answers` are board_still_open's replies in
+        order (before the save, before the reload, after a failed reload); the package run writes the
+        drawing, calls the reload hook, then still has its other steps to do."""
+        self.kicad = mock.Mock(name="kicad")
+        self.board = mock.Mock(name="the window's board")
+        self.board.revert.side_effect = revert_error
+        self.log, self.said, self.did = [], [], []
+        replies = iter(answers)
+
+        def package_run(pcb, cli, steps, on_board_written=None, report=None):
+            self.did.append("drawing written")
+            on_board_written()
+            self.did += ["fab pdf", "gerbers", "zip"]       # the steps after the reload
+            return []
+        with mock.patch.object(ui, "board_still_open", lambda k, p: next(replies)), \
+                mock.patch("fabspec.package.run", package_run), \
+                mock.patch.object(ui, "changed_files", lambda pcb, start: []):
+            self.text = ui._run_package(self.kicad, self.board, "kicad-cli", self.PCB, ["zip"], self.log,
+                                        self.said.append)
+
+    GONE = "board.kicad_pcb was closed in KiCad during Generate, so it was not reloaded; the file on disk has the new drawing."
+
+    def test_the_board_closed_during_generate_skips_the_reload_and_finishes_every_step(self):
+        self.run_closing([True, False])
+        self.assertEqual(self.did, ["drawing written", "fab pdf", "gerbers", "zip"])
+        self.board.revert.assert_not_called()                   # nothing sent to a board seen closed
+        self.assertIn(self.GONE, self.said)
+        self.assertIn(self.GONE, self.log)
+        self.assertEqual(self.log[-1], "Done.")
+        self.assertNotIn("Traceback", "\n".join(self.log))
+
+    def test_the_board_closing_between_the_check_and_the_reload_is_the_same_outcome(self):
+        err = ConnectionError("no handler available for request of type RevertDocument")
+        self.run_closing([True, True, False], revert_error=err)
+        self.board.revert.assert_called_once_with()
+        self.assertEqual(self.did, ["drawing written", "fab pdf", "gerbers", "zip"])
+        self.assertIn(self.GONE, self.log)
+
+    def test_a_reload_that_fails_on_a_board_still_open_is_still_an_error(self):
+        with self.assertRaises(RuntimeError):
+            self.run_closing([True, True, True], revert_error=RuntimeError("KiCad refused"))
+        self.assertEqual(self.did, ["drawing written"])
+
+    def test_an_open_board_is_reloaded_and_nothing_is_said(self):
+        self.run_closing([True, True])
+        self.board.revert.assert_called_once_with()
+        self.assertNotIn(self.GONE, self.log)
+
     def test_a_board_that_is_no_longer_open_is_refused_and_nothing_is_changed(self):
         with self.assertRaises(ui.FabError) as e:
             self.run_package(False)

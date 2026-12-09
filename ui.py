@@ -352,7 +352,8 @@ def _run_package(kicad, board, exe, pcb, steps, log, report):
 
     `board` is the document the window was opened on: it is saved and reloaded, never "whichever
     board KiCad has open now" (another project may be open by now). When `pcb` is no longer open,
-    FabError and nothing is changed.
+    FabError and nothing is changed. When it closes during the run, the run goes on to the end and
+    only the reload is skipped (the user's decision: a running Generate finishes first).
 
     Runs in the window's worker thread. kipy needs no marshalling for that: it talks over one
     pynng Req0 socket with no thread affinity and no locks, and only this thread uses the
@@ -371,7 +372,23 @@ def _run_package(kicad, board, exe, pcb, steps, log, report):
     say("Saving the board in KiCad...")
     board.save()
     start = time.time()
-    warnings = package.run(pcb, Cli(exe), steps, on_board_written=board.revert, report=say)
+
+    def reload():
+        """Reload the board in KiCad after the drawing was written into the file.  The project may have
+        been closed meanwhile (the user's decision: Generate then finishes anyway): the remaining steps
+        read the file on disk, so skip the reload, say so, and carry on.  A board seen closed gets no
+        reload request."""
+        if board_still_open(kicad, pcb):
+            try:
+                board.revert()
+                return
+            except Exception:
+                if board_still_open(kicad, pcb):            # still open, so the reload really failed
+                    raise
+        say(f"{pcb.name} was closed in KiCad during Generate, so it was not reloaded; "
+            "the file on disk has the new drawing.")
+
+    warnings = package.run(pcb, Cli(exe), steps, on_board_written=reload, report=say)
     files = changed_files(pcb, start)
     log.append("Done.")
     log += [f"warning: {w}" for w in warnings or []]
