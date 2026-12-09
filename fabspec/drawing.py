@@ -55,6 +55,7 @@ CH = 0.92        # KiCad stroke font: character advance / size (measured)
 LINE = 1.62      # KiCad multi-line text pitch / size (measured)
 TABLE_ROW_H = 5.5   # Draw.table row height
 TABLE_FOOTER = 3.0  # Draw.table: the footer text sits this far under the last row
+FCF_DATUM = 6.0    # Draw.fcf: an attached datum symbol's box centre is this far from the frame's edge
 
 
 # ---------------------------------------------------------------- geometry
@@ -241,6 +242,109 @@ class Board:
         return out
 
 
+def overhang(root, bbox, layers):
+    """-> the parts of footprint graphics, pads and visible footprint text on `layers` that lie outside
+    `bbox` (the board's outline box), such as a connector's silk that overhangs the edge: shapes
+    ("seg", a, b) and ("box", x0, y0, x1, y1) in board mm. Arcs, circles, pads and text count as their
+    boxes (text: CH x size per character, 1.2 x size high)."""
+    out = []
+    for fp in kids(root, "footprint"):
+        at = _num(kid(fp, "at"))
+        a = math.radians(at[2] if len(at) > 2 else 0.0)
+
+        def to(q):                                       # footprint-local -> board, as Board's pads
+            return (at[0] + q[0] * math.cos(a) + q[1] * math.sin(a), at[1] - q[0] * math.sin(a) + q[1] * math.cos(a))
+
+        def bx(pts):
+            return ("box", min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts))
+        shapes = []
+        for n in fp[1:]:
+            if not isinstance(n, list):
+                continue
+            k = n[0]
+            if k == "pad":
+                lys = kid(n, "layers") or []
+                if not any(ly in layers or (ly == "*.Cu" and "F.Cu" in layers) for ly in lys[1:]):
+                    continue
+                pa = _num(kid(n, "at"))
+                w, h = _num(kid(n, "size"))[:2]
+                rot = (pa[2] if len(pa) > 2 else 0.0) % 180
+                hw, hh = (h / 2, w / 2) if abs(rot - 90) < 1e-6 else (w / 2, h / 2) if rot < 1e-6 else (max(w, h) / 2,) * 2
+                c = to(pa)
+                shapes.append(("box", c[0] - hw, c[1] - hh, c[0] + hw, c[1] + hh))
+                continue
+            if not any(on_layer(n, ly) for ly in layers):
+                continue
+            if k == "fp_line":
+                shapes.append(("seg", to(_num(kid(n, "start"), 2)), to(_num(kid(n, "end"), 2))))
+            elif k in ("fp_rect", "fp_poly"):
+                pts = ([to(q) for q in [_num(kid(n, "start"), 2), (_num(kid(n, "end"), 2)[0], _num(kid(n, "start"), 2)[1]),
+                                         _num(kid(n, "end"), 2), (_num(kid(n, "start"), 2)[0], _num(kid(n, "end"), 2)[1])]]
+                       if k == "fp_rect" else [to(_num(q, 2)) for q in kid(n, "pts")[1:] if q[0] == "xy"])
+                shapes += [("seg", p, q) for p, q in zip(pts, pts[1:] + pts[:1])]
+            elif k == "fp_arc":
+                shapes.append(bx([to(q) for q in arc_geom(*(P(*_num(kid(n, j), 2)) for j in ("start", "mid", "end")))[2]]))
+            elif k == "fp_circle":
+                c, e = _num(kid(n, "center"), 2), _num(kid(n, "end"), 2)
+                r, c = math.hypot(e[0] - c[0], e[1] - c[1]), to(c)
+                shapes.append(("box", c[0] - r, c[1] - r, c[0] + r, c[1] + r))
+            elif k in ("fp_text", "property"):
+                s = n[2] if len(n) > 2 and isinstance(n[2], str) else ""
+                hide = kid(n, "hide")
+                if not s or "hide" in n or (hide and hide[1:2] != ["no"]):
+                    continue
+                ef = kid(n, "effects")
+                if ef and ("hide" in ef or kid(ef, "hide") and kid(ef, "hide")[1:2] != ["no"]):
+                    continue
+                font = kid(ef, "font") if ef else None
+                size = _num(kid(font, "size"))[0] if font and kid(font, "size") else 1.0
+                ta = _num(kid(n, "at"))
+                w, h = len(s) * CH * size / 2, 0.6 * size
+                if abs((ta[2] if len(ta) > 2 else 0.0) % 180 - 90) < 1e-6:
+                    w, h = h, w
+                c = to(ta)
+                shapes.append(("box", c[0] - w, c[1] - h, c[0] + w, c[1] + h))
+        for s in shapes:
+            out += _outside(s, bbox)
+    return out
+
+
+def _num(node, n=None):
+    """nums, skipping word tokens (a footprint property's `(at x y unlocked)`)."""
+    v = [float(x) for x in node[1:] if isinstance(x, str) and re.fullmatch(r"[-+]?[\d.]+(?:[eE][-+]?\d+)?", x)]
+    return v if n is None else v[:n]
+
+
+def _outside(s, bb):
+    """-> the parts of shape `s` outside box `bb` (a segment clipped, a box cut into strips)."""
+    x0, y0, x1, y1 = bb
+    if s[0] == "box":
+        a0, b0, a1, b1 = s[1:]
+        if a0 >= x0 and b0 >= y0 and a1 <= x1 and b1 <= y1:
+            return []
+        if a1 <= x0 or a0 >= x1 or b1 <= y0 or b0 >= y1:
+            return [s]
+        strips = [("box", a0, b0, a1, y0), ("box", a0, y1, a1, b1), ("box", a0, b0, x0, b1), ("box", x1, b0, a1, b1)]
+        return [t for t in strips if t[3] > t[1] and t[4] > t[2]]
+    (ax, ay), (bx_, by) = s[1], s[2]
+    dx, dy = bx_ - ax, by - ay
+    t0, t1 = 0.0, 1.0
+    for p, q in ((-dx, ax - x0), (dx, x1 - ax), (-dy, ay - y0), (dy, y1 - ay)):
+        if abs(p) < 1e-12:
+            if q < 0:
+                return [s]                                 # parallel to and outside an edge
+            continue
+        r = q / p
+        if p < 0:
+            t0 = max(t0, r)
+        else:
+            t1 = min(t1, r)
+    if t0 > t1:
+        return [s]
+    at = lambda t: (ax + t * dx, ay + t * dy)
+    return [("seg", at(u), at(v)) for u, v in ((0.0, t0), (t1, 1.0)) if v - u > 1e-9]
+
+
 # ---------------------------------------------------------------- output primitives
 class Out:
     def __init__(self, page_w, style, mirror2=True):
@@ -351,9 +455,15 @@ class Draw:
     def fcf_width(self, tol, ndatums, dia=True):
         return 7.0 + max(self.width(("Ø" if dia else "") + tol) + 3.0, 10.0) + 5.5 * ndatums
 
-    def fcf(self, sh, at, symbol, tol, datums=(), dia=True):
+    def fcf(self, sh, at, symbol, tol, datums=(), dia=True, datum=None, datum_side="below"):
+        """Feature control frame, top left at `at`. `datum`: the letter of a datum feature symbol attached
+        to the frame (ASME Y14.5-2009 §3.3.2(e)): its triangle on the frame's bottom (or, with `datum_side`
+        "above", top) edge under the first cell, its box FCF_DATUM mm from that edge."""
         u, v = at
         H = self.S["FCF_H"]
+        if datum:
+            y = v + H if datum_side == "below" else v
+            self.datum(sh, datum, (u + 3.5, y + (FCF_DATUM if datum_side == "below" else -FCF_DATUM)), (u + 3.5, y), "h")
         cells = [7.0, max(self.width(("Ø" if dia else "") + tol) + 3.0, 10.0)] + [5.5] * len(datums)
         x = u
         for i, cw in enumerate(cells):
@@ -378,7 +488,8 @@ class Draw:
 
     def datum(self, sh, letter, box_c, tip, base="h"):
         """Datum feature symbol: box centred at box_c, leg to a filled triangle whose
-        base sits on the feature at tip (base along x for 'h', along y for 'v')."""
+        base sits on the feature at tip (base along x for 'h', along y for 'v'). The leg runs from the
+        triangle's apex to the middle of the box side facing it (issue 76)."""
         s = 5.0
         u, v = box_c
         self.rect(sh, (u - s / 2, v - s / 2), (u + s / 2, v + s / 2))
@@ -388,11 +499,11 @@ class Draw:
         if base == "h":
             apex = (tx, ty - h if v < ty else ty + h)
             self.poly(sh, [(tx - b, ty), (tx + b, ty), apex])
-            self.line(sh, apex, (u, v + s / 2 if v < ty else v - s / 2))
         else:
             apex = (tx - h if u < tx else tx + h, ty)
             self.poly(sh, [(tx, ty - b), (tx, ty + b), apex])
-            self.line(sh, apex, (u + s / 2 if u < tx else u - s / 2, v))
+        dx, dy = apex[0] - u, apex[1] - v
+        self.line(sh, apex, (u + math.copysign(s / 2, dx), v) if abs(dx) > abs(dy) else (u, v + math.copysign(s / 2, dy)))
 
     def tag(self, sh, letter, c):
         self.circle(sh, c, 2.4)
@@ -732,7 +843,8 @@ def render_item(draw, data, notes, sh, it):
     elif t == "tag":
         draw.tag(sh, F(it["text"]), Pt(it["at"]))
     elif t == "fcf":
-        draw.fcf(sh, Pt(it["at"]), it["symbol"], F(it["tol"]), [F(d) for d in it.get("datums", [])], it.get("dia", True))
+        draw.fcf(sh, Pt(it["at"]), it["symbol"], F(it["tol"]), [F(d) for d in it.get("datums", [])], it.get("dia", True),
+                 it.get("datum"), it.get("datum_side", "below"))
     elif t == "datum":
         draw.datum(sh, it["letter"], Pt(it["box"]), Pt(it["tip"]), it.get("base", "h"))
     elif t == "vdim":
@@ -854,7 +966,8 @@ def _item_texts(it):
         out += ly.get("labels", [])
     out += (it.get("legend") or {}).get("labels", [])
     out += (it.get("legend_primary") or {}).get("labels", [])
-    out += [(it.get("thickness") or {}).get("label"), (it.get("datum") or {}).get("label")]
+    d = it.get("datum")                  # the stack-up's {letter, at, label}; an fcf's is a letter
+    out += [(it.get("thickness") or {}).get("label"), d.get("label") if isinstance(d, dict) else None]
     return out
 
 
@@ -1291,9 +1404,11 @@ def _edit(data, text, pcb, toml_text=None, written=None):
     notes = Notes(d.get("notes", {}), style, two)
     for sh in (1, 2) if two else (1,):
         draw.outline(sh, board.edges)
-        for it in d.get(f"sheet{sh}", []):
-            if it.get("group") in off:
-                continue
+        items = [it for it in d.get(f"sheet{sh}", []) if it.get("group") not in off]
+        on_frame = {it["datum"] for it in items if it.get("type") == "fcf" and it.get("datum")}
+        for it in items:
+            if it.get("type") == "datum" and it.get("letter") in on_frame:
+                continue                 # a frame draws this datum's symbol (FORMAT.md: fcf `datum`)
             render_item(draw, data, notes, sh, it)
     if notes.col2 and not any(it.get("type") == "notes" for it in d.get("sheet2", [])):
         raise FabError(f"notes continue on sheet 2 ({len(notes.col2)} lines) but there is no [[sheet2]] "

@@ -327,7 +327,13 @@ itself:
 
 - The commented-out TODO items at the end of sheet 1: datums B and C (on two sample
   mounting holes), the position and profile feature control frames, and a hole tag with
-  its leader per drill-table row. Switch the element on in the window (Drawing elements page,
+  its leader per drill-table row. The two frames go off the board, 1 mm clear of the other
+  items and of any footprint graphics past the edge: the profile frame under a one-line
+  "BOARD PROFILE, ALL AROUND" callout, the position frame carrying datum B's symbol, with one
+  leader to datum B's hole (with the frames off, datum B's own symbol stands on the hole). A
+  leader crosses the board only on its last stretch, from the edge nearest its hole; where it
+  meets a hole tag's leader on the same hole, the two keep 0.5 mm. When no
+  spot is clear, the draft says so and the frame's comment does too. Switch the element on in the window (Drawing elements page,
   or tick its note) to uncomment them, or uncomment them by hand. Either way, check the
   positions by eye and fill the TBD values in `[spec.values]`. The frames take the
   position and profile tolerances from the spec when it has them. An element with no items and

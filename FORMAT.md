@@ -76,7 +76,12 @@ fields are Python f-strings ("Ø{inch(2 * R)}", "{D:.2f}"; {{ for a brace):
            with a 3 mm shoulder and the text lines stacked at its end
   tag      text, at: a lettered circle (hole tags)
   fcf      at (top left), symbol ("position" | "profile"), tol, datums,
-           dia (default true): a feature control frame
+           dia (default true): a feature control frame. datum (optional,
+           a letter) attaches that datum's feature symbol to the frame
+           (ASME Y14.5-2009 3.3.2(e)): triangle on the frame's edge under
+           the first cell, box 6 mm out; datum_side "below" (default) or
+           "above". A datum item with the same letter on that sheet is
+           then not drawn, so it can stand in while the frame is off
   datum    letter, box (center), tip, base ("h" | "v"): datum feature symbol
   vdim     x_feat, y0, y1, x_line, label, ext_from (optional),
            label_dx, label_dy (optional)
