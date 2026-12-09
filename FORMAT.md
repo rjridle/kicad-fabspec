@@ -142,6 +142,30 @@ older toml, or one edited by hand) is corrected to Board Setup instead: see
 "Typed stack-up labels" below.
 ```
 
+## Moving the stack-up of an older drawing
+
+A new draft hangs the stack-up 16 mm (the top margin) below the drill table, so a longer table
+pushes it down, and centres the view titles on `VT`. A toml drafted before that keeps the
+stack-up at a fixed page position, where a growing drill table can reach it. Re-drafting would
+overwrite the toml, so edit it by hand:
+
+1. In `[geometry]`, after the names the drill table's `at` uses (`TX`, if it has one), add
+   `DT_BOTTOM = "table_bottom('drill_table')"`.
+2. In the `type = "stackup"` item, change the y of `at` to `"DT_BOTTOM + 16 + <n> * PITCH"`,
+   where `<n>` is the number of strings in the item's `legend_primary = { labels = [...] }`
+   (the ink lines above the first layer; 0 when it has none). Keep the x.
+
+```toml
+# before                                  # after, legend_primary has 2 labels
+at = [350.0, 72.0]                        at = [350.0, "DT_BOTTOM + 16 + 2 * PITCH"]
+```
+
+The y is the top of the first layer; the stack-up's title sits `<n>` lines (and 7 mm) above it,
+so its top clears the table by 9 mm, as in a new draft. To move the view titles too, add
+`VT = "C.x"` to `[geometry]` and write `"VT"` as the x of the four `view_titles` items (their `at`
+is `["VT", "Y1 + 14"]` or `["VT", "Y1 + 20"]`). A new draft adds a fixed offset to `C.x` when a
+title would reach into the notes column: `C.x + 12`, say.
+
 ## Typed stack-up labels
 
 A stack-up label whose typed words state a board fact that disagrees with Board Setup is
