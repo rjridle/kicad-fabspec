@@ -178,6 +178,17 @@ def _connect():
                        f"and enable Preferences -> Plugins -> Enable KiCad API ({e}).")
 
 
+def board_still_open(kicad, pcb):
+    """True when KiCad lists `pcb` among its open PCB documents. Any failure to ask (KiCad gone,
+    no PCB editor, a refused call) is False: the window closes only after two such answers in a row."""
+    try:
+        from kipy.proto.common.types import DocumentType
+        docs = kicad.get_open_documents(DocumentType.DOCTYPE_PCB)
+        return any(Path(d.project.path) / d.board_filename == pcb for d in docs)
+    except Exception:
+        return False
+
+
 def _layer_name(enum_name):
     """kipy's 'BL_In1_Cu' -> the file's 'In1.Cu'."""
     return enum_name[3:].replace("_", ".") if enum_name.startswith("BL_") else enum_name
@@ -335,9 +346,77 @@ def board_facts_ipc(board, pcb=None, log=None):
     return facts
 
 
-def _run_package(kicad, exe, pcb, steps, log, report):
+BUSY_WAIT = 30.0     # seconds; kipy's own refill_zones waits for a busy KiCad at most this long (board.py)
+DONE, STILL_BUSY, CLOSED, TIMED_OUT = "done", "still busy", "closed", "timed out"
+GENERATE_TIMEOUT_MS = 60000   # reply timeout of Generate's save and reload; the watch and the facts reads keep kipy's 2000
+
+
+def _is_busy(err):
+    """True for KiCad's AS_BUSY answer: "KiCad is busy performing an operation and can't accept API
+    commands" (kipy proto ApiStatusCode; it is transient: a zone fill, a move, a dialog or menu)."""
+    try:
+        from kipy.proto.common import ApiStatusCode
+        return getattr(err, "code", None) == ApiStatusCode.AS_BUSY
+    except ImportError:
+        return "busy" in str(err).lower()
+
+
+def _is_timeout(err):
+    """True for kipy's ConnectionError "Error receiving reply from KiCad: Timed out" (no reply in time)."""
+    return "timed out" in str(err).lower()
+
+
+def generate_board(board, log):
+    """The window's board on a second KiCad connection with a long reply timeout, for Generate's save and
+    reload only.  kipy sets the timeout once per connection (KiCad(timeout_ms=2000) by default, no per-call
+    value), and the first connection is also the one the watch and the facts reads use from the main thread,
+    which must stay at 2 s so a quitting KiCad cannot freeze the window.  Saving and reloading a board takes
+    KiCad seconds (a reload timed out at 2 s with the board open).  Same document, no request is sent here.
+    If the second connection cannot be made the window's own board is used, and the log says so."""
+    try:
+        from kipy import KiCad
+        from kipy.board import Board
+        return Board(KiCad(timeout_ms=GENERATE_TIMEOUT_MS)._client, board.document)
+    except Exception as e:
+        log.append(f"generate: could not open a second KiCad connection with a long timeout ({e}); "
+                   "using the window's own 2 s one")
+        return board
+
+
+def _until_not_busy(call, still_open, say):
+    """Run `call()` (a kipy request); while KiCad answers AS_BUSY, wait (0.25 s, doubling to 2 s, about
+    BUSY_WAIT seconds in all) and try again.  Returns DONE, STILL_BUSY when the wait ran out, or CLOSED when
+    the board was seen closed on two looks in a row (one failed look can itself be a busy answer), or
+    TIMED_OUT when KiCad gave no reply in time (what it did is unknown; no retry).  Any other error is raised."""
+    waited, pause, misses = 0.0, 0.25, 0
+    while True:
+        try:
+            call()
+            return DONE
+        except Exception as e:
+            if _is_timeout(e):
+                return TIMED_OUT
+            if not _is_busy(e):
+                raise
+        if waited >= BUSY_WAIT:
+            return STILL_BUSY
+        if not waited:
+            say("KiCad is busy; waiting for it...")
+        time.sleep(pause)
+        waited, pause = waited + pause, min(pause * 2, 2.0)
+        misses = 0 if still_open() else misses + 1
+        if misses >= 2:
+            return CLOSED
+
+
+def _run_package(kicad, board, exe, pcb, steps, log, report):
     """Save the board in KiCad, run the steps, reload the board if the drawing changed it.
     Returns the summary text (warnings and files written); FabError when a step fails.
+
+    `board` is the document the window was opened on: it is saved and reloaded, never "whichever
+    board KiCad has open now" (another project may be open by now). When `pcb` is no longer open,
+    FabError and nothing is changed. When it closes during the run, the run goes on to the end and
+    only the reload is skipped (the user's decision: a running Generate finishes first).
 
     Runs in the window's worker thread. kipy needs no marshalling for that: it talks over one
     pynng Req0 socket with no thread affinity and no locks, and only this thread uses the
@@ -350,11 +429,52 @@ def _run_package(kicad, exe, pcb, steps, log, report):
         log.append(line)
         report(line)
 
+    if not board_still_open(kicad, pcb):
+        raise FabError(f"{pcb.name} is no longer open in KiCad, so nothing was saved or changed. "
+                       "Open the board in the PCB editor and start FabSpec again.")
     say("Saving the board in KiCad...")
-    kicad.get_board().save()
+    gone = lambda: board_still_open(kicad, pcb)             # the short-timeout connection
+    board = generate_board(board, log)                      # save and reload on the long-timeout one
+    state = _until_not_busy(board.save, gone, say)
+    if state == CLOSED:
+        raise FabError(f"{pcb.name} is no longer open in KiCad, so nothing was saved or changed. "
+                       "Open the board in the PCB editor and start FabSpec again.")
+    if state == TIMED_OUT:
+        raise FabError(f"KiCad did not answer the save within {GENERATE_TIMEOUT_MS // 1000} s, so it may or may not have "
+                       "saved the board. The drawing was not written, nothing of ours was changed. Wait until KiCad is "
+                       "idle, check the board there, then press Generate again.")
+    if state == STILL_BUSY:
+        raise FabError("KiCad stayed busy and could not save the board, so nothing was saved or changed. Close any "
+                       "menu or dialog open in KiCad, wait until it is idle, then press Generate again.")
     start = time.time()
-    warnings = package.run(pcb, Cli(exe), steps, on_board_written=lambda: kicad.get_board().revert(),
-                           report=say)
+    notes = []
+
+    def reload():
+        """Reload the board in KiCad after the drawing was written into the file.  The project may have
+        been closed meanwhile (the user's decision: Generate then finishes anyway): the remaining steps
+        read the file on disk, so skip the reload, say so, and carry on.  A board seen closed gets no
+        reload request.  KiCad still busy after the wait: the run goes on too, and the user is told to
+        File > Revert, because a save from KiCad would overwrite the new drawing."""
+        if board_still_open(kicad, pcb):
+            try:
+                state = _until_not_busy(board.revert, gone, say)
+                if state == DONE:
+                    return
+                if state in (STILL_BUSY, TIMED_OUT):
+                    why = (f"KiCad stayed busy and did not reload {pcb.name}." if state == STILL_BUSY else
+                           f"KiCad did not confirm the reload of {pcb.name} (no reply in {GENERATE_TIMEOUT_MS // 1000} s).")
+                    say("KiCad did not reload the board (see the warning at the end).")
+                    notes.append(f"{why} The file on disk has the new drawing. In the PCB editor use File > "
+                                 "Revert before you edit the board: saving from KiCad would overwrite the new drawing.")
+                    return
+            except Exception:
+                if board_still_open(kicad, pcb):            # still open, so the reload really failed
+                    raise
+        say(f"{pcb.name} was closed in KiCad during Generate, so it was not reloaded; "
+            "the file on disk has the new drawing.")
+
+    warnings = package.run(pcb, Cli(exe), steps, on_board_written=reload, report=say)
+    warnings = list(warnings or []) + notes
     files = changed_files(pcb, start)
     log.append("Done.")
     log += [f"warning: {w}" for w in warnings or []]
@@ -394,7 +514,7 @@ def _action(kind, log, ctx):
         # the window's "Open log" button opens fabspec.log as soon as this returns or raises,
         # so this run's lines are written here, not at the end of the whole action
         try:
-            return _run_package(kicad, exe, pcb, steps_for(outputs), log, report)
+            return _run_package(kicad, board, exe, pcb, steps_for(outputs), log, report)
         except FabError as e:
             log.append(f"error: {e}")
             raise
@@ -407,7 +527,8 @@ def _action(kind, log, ctx):
 
     create_draft = None if toml.exists() else (lambda preset: _create_draft(pcb, toml, preset, log))
     gui.fabspec_window(None, pcb, toml, facts=facts, cli_exe=exe, generate=generate, create_draft=create_draft,
-                       read_facts=lambda: board_facts_ipc(board, pcb, log))
+                       read_facts=lambda: board_facts_ipc(board, pcb, log),
+                       board_open=lambda: board_still_open(kicad, pcb))
 
 
 def run_action(kind):
