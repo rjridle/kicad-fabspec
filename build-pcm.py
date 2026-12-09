@@ -8,7 +8,8 @@ fabspec/__init__.py and plugin.json's identifier must match.
 
 The zip holds:
   metadata.json        a copy of this folder's, with "install_size" added
-  plugins/             this folder, minus what package-exclude.txt lists (tests, tools,
+  plugins/             this folder's files that git tracks (every file when this is not a
+                       git checkout), minus what package-exclude.txt lists (tests, tools,
                        caches, git files, repo documents, metadata.json (the root one
                        above), build-pcm.py and the icon tools)
   resources/icon.png   icons/icon-64.png
@@ -39,8 +40,9 @@ STAMP = (2026, 1, 1, 0, 0, 0)
 
 
 def plugin_files(root=HERE):
-    """Sorted relative paths (with /) of what goes under plugins/: what package-exclude.txt does
-    not leave out. The matching is tools/install.py's tree_files(), which installs the same files."""
+    """Sorted relative paths (with /) of what goes under plugins/: the tracked files (all files outside
+    a git checkout) that package-exclude.txt does not leave out. The matching is tools/install.py's tree_files(),
+    which installs the same files."""
     spec = importlib.util.spec_from_file_location("fabspec_install", root / "tools" / "install.py")
     install = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(install)

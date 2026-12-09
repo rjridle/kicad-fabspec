@@ -183,6 +183,71 @@ check "build-pcm.py builds the zip" '[ "$rc" -eq 0 ] && ls "$Z"/*.zip >/dev/null
 check "the zip and this repo's install list the same files" \
   '[ -n "$(zipfiles)" ] && [ "$(zipfiles)" = "$(installed)" ]'
 
+# a git checkout installs and zips only the files git tracks; elsewhere (an unpacked zip, git missing or
+# failing) every file counts, and nothing prompts, hangs or fails
+G="$T/gsrc" PG="$T/gplugins"; GD="$PG/com.github.rjridle.kicad-fabspec"
+mkdir -p "$G/tools" "$G/fabspec" "$G/icons" "$G/tests" "$PG"
+cp "$REPO/build-pcm.py" "$G/"; cp "$REPO/tools/install.py" "$G/tools/"; cp "$REPO/metadata.json" "$REPO/plugin.json" "$REPO/package-exclude.txt" "$G/"
+cp "$REPO/fabspec/__init__.py" "$G/fabspec/"; cp "$REPO/icons/icon-64.png" "$G/icons/"
+echo "x = 1" > "$G/fabspec/core.py"; echo t > "$G/tests/t.py"; printf '.claude/\nvenv/\n' > "$G/.gitignore"
+git -C "$G" init -q && git -C "$G" add -A
+mkdir -p "$G/.claude" "$G/venv"; echo '{}' > "$G/.claude/settings.local.json"; echo v > "$G/venv/lib.py"; echo u > "$G/scratch.py"
+gitless() {  # a copy of the checkout without .git, holding the same untracked and ignored files
+  rm -rf "$1"; mkdir -p "$1"; (cd "$G" && tar -c --exclude=./.git .) | tar -x -C "$1"
+}
+list() { (cd "$1" && find . -type f ! -name .installed-files | sed "s#^\./##" | LC_ALL=C sort); }
+out="$(GIT_DIR=/nonexistent python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import install; print("\n".join(install.tree_files(sys.argv[2])))' "$G/tools" "$G" 2>&1)"; rc=$?
+check "tree_files in a checkout: tracked files only, with the caller's GIT_DIR ignored" \
+  '[ "$rc" -eq 0 ] && grep -qx "fabspec/core.py" <<<"$out" && ! grep -qE "settings.local|venv|scratch|^tests/" <<<"$out"'
+
+# the installed copy from an unpacked zip (no git) holds the stray files, as the live clone's did
+gitless "$T/unpacked"
+run "$PG" "$C" "$INTERP" "$B" "$T/unpacked"
+check "not a git checkout: every file not left out is installed, quietly" \
+  '[ "$rc" -eq 0 ] && [ -f "$GD/.claude/settings.local.json" ] && [ -f "$GD/scratch.py" ] && [ -f "$GD/venv/lib.py" ] && [ ! -e "$GD/tests" ] && ! grep -qiE "fatal|error|warn" <<<"$out"'
+echo mine > "$GD/my-notes.txt"; mkdir -p "$GD/.claude"; echo mine > "$GD/.claude/mine.json"
+run --check "$PG" "$C" "$INTERP" "$B" "$G"
+check "the same files from the checkout: --check exit 1, 3 files to delete" '[ "$rc" -eq 1 ] && grep -q "3 to delete" <<<"$out" && [ -f "$GD/scratch.py" ]'
+run "$PG" "$C" "$INTERP" "$B" "$G"
+check "a file an earlier install made that is now untracked or ignored is deleted; a file of the user's stays" \
+  '[ "$rc" -eq 0 ] && [ ! -e "$GD/scratch.py" ] && [ ! -e "$GD/.claude/settings.local.json" ] && [ ! -e "$GD/venv" ] && [ "$(cat "$GD/.claude/mine.json")" = mine ] && [ "$(cat "$GD/my-notes.txt")" = mine ]'
+check "checkout install: only the tracked files, none untracked, ignored or left out" \
+  '[ "$(list "$GD")" = "$(printf "my-notes.txt\n.claude/mine.json\nfabspec/__init__.py\nfabspec/core.py\nplugin.json\n" | LC_ALL=C sort)" ]'
+run "$PG" "$C" "$INTERP" "$B" "$G"
+check "checkout install, second run: nothing to do" '[ "$rc" -eq 0 ] && [ -z "$out" ]'
+echo "x = 2" > "$G/fabspec/new_untracked.py"; rm "$G/fabspec/core.py"
+run "$PG" "$C" "$INTERP" "$B" "$G"
+check "an untracked new file is not installed; a tracked file deleted from disk is dropped" \
+  '[ "$rc" -eq 0 ] && [ ! -e "$GD/fabspec/new_untracked.py" ] && [ ! -e "$GD/fabspec/core.py" ]'
+git -C "$G" add fabspec/new_untracked.py
+run "$PG" "$C" "$INTERP" "$B" "$G"
+check "git add makes it part of the install" '[ "$rc" -eq 0 ] && [ -f "$GD/fabspec/new_untracked.py" ]'
+
+# the zip: the same
+ZG="$T/zipg"
+out="$(python3 "$G/build-pcm.py" -o "$ZG" 2>&1)"; rc=$?
+zipnames() { python3 -I -c 'import sys, zipfile; print("\n".join(zipfile.ZipFile(sys.argv[1]).namelist()))' "$ZG"/*.zip; }
+check "zip from a checkout: no untracked or git-ignored file" \
+  '[ "$rc" -eq 0 ] && grep -qx "plugins/fabspec/new_untracked.py" <<<"$(zipnames)" && ! grep -qE "settings.local|venv|scratch" <<<"$(zipnames)"'
+rm -rf "$ZG"; out="$(python3 "$T/unpacked/build-pcm.py" -o "$ZG" 2>&1)"; rc=$?
+check "zip from a copy that is not a checkout: builds, holds every file not left out" \
+  '[ "$rc" -eq 0 ] && grep -qx "plugins/scratch.py" <<<"$(zipnames)"'
+
+# git missing, git failing, a copy inside another repository: all fall back to every file
+gitless "$G/inner"
+PG2="$T/gplugins2"; GD2="$PG2/com.github.rjridle.kicad-fabspec"
+PY="$(python3 -c "import sys; print(sys.executable)")"
+out="$(PATH=/nonexistent "$PY" "$REPO/tools/install.py" "$PG2" "$C" "$INTERP" "$B" "$T/unpacked" 2>&1)"; rc=$?
+check "git missing: exit 0, every file installed, no complaint" '[ "$rc" -eq 0 ] && [ -f "$GD2/scratch.py" ] && ! grep -qiE "fatal|error|warn" <<<"$out"'
+rm -rf "$PG2"; mkdir -p "$T/fakebin"; printf '#!/bin/sh\nsleep 600\n' > "$T/fakebin/git"; chmod +x "$T/fakebin/git"
+out="$(PATH="$T/fakebin:$PATH" timeout 60 "$PY" -c 'import sys; sys.path.insert(0, sys.argv[1]); import install; install.GIT_TIMEOUT = 1; sys.exit(install.main(sys.argv[2:]))' "$G/tools" "$PG2" "$C" "$INTERP" "$B" "$T/unpacked" 2>&1)"; rc=$?
+check "git that hangs: gives up after the timeout, exit 0, every file installed" '[ "$rc" -eq 0 ] && [ -f "$GD2/scratch.py" ]'
+rm -rf "$PG2"
+run "$PG2" "$C" "$INTERP" "$B" "$G/inner"
+check "a copy inside another git checkout: git would list none of it, so every file is installed" \
+  '[ "$rc" -eq 0 ] && [ -f "$GD2/scratch.py" ] && [ -f "$GD2/fabspec/__init__.py" ]'
+rm -rf "$G/inner"
+
 # a source with no package-exclude.txt is refused (it would install everything), changing nothing
 mkdir -p "$T/nolist/fabspec"; echo "{\"identifier\": \"$ID\"}" > "$T/nolist/plugin.json"; echo x > "$T/nolist/fabspec/a.py"
 run "$T/p3" "$C" "$INTERP" "$B" "$T/nolist"
