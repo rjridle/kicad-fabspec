@@ -78,6 +78,8 @@ MARGIN = (10.0, 16.0, 35.0, 22.0)   # around the outline: left, top (dimension),
 GOOD = (182.88, 96.52)           # the board centre a move aims for (72 x 38 grid steps)
 GRID = 2.54
 VDIM_CLEAR = 17.0                # a right-side callout's knee is at least this far right of X1 (vdim at X1 + 12)
+PROFILE_CLEAR = 2.0              # the profile sample's first text line is at Y1 + 2: a right-side callout whose text line
+                                 # is lower than Y1 - this is in its way (todo_items)
 SHEET1B_X = 116.0                # extra notes column under the view
 PROJECT_VARS = ("SCALE", "NEXT_ASSY", "USED_ON", "ENGINEER_STRESS", "ENGINEER_THERM",
                 "UNITS_INCH", "UNITS_HYBRID", "UNITS_METRIC", "RELEASED_STATE", "CM_URL")
@@ -393,10 +395,11 @@ class Draft:
         """-> sheet-1 items for the outline: overall size, radii, chamfers, diameters."""
         b, G, its, todo = self.board, self.geometry, [], []
         bb, C = b.edge_bbox, b.centre
-        ends = []
+        ends, lows = [], []
 
-        def right(knee_x, text):        # where a right-side callout's text ends (drawing.Draw.callout)
+        def right(knee_x, text, knee_y):    # where a right-side callout's text ends (drawing.Draw.callout), and its line
             ends.append(knee_x + 4 + len(text) * CH_MM)
+            lows.append(knee_y)
         cuts = b.circles("Edge.Cuts")
         w, h = bb[2] - bb[0], bb[3] - bb[1]
         ring = next((c for c in reversed(cuts) if abs(2 * c.r - w) < 1e-3 and abs(2 * c.r - h) < 1e-3
@@ -410,7 +413,8 @@ class Draft:
             its.append(item(1, {"type": "callout", "group": g, "tip": "polar(C, R, -45)",
                                 "knee": "polar(C, R + 8, -45)", "side": "right",
                                 "text": "Ø{inch(2 * R)} [{2 * R:.2f}]"}, ["board outline diameter"]))
-            right(C.x + (ring.r + 8) * 0.7071, f"Ø{drawing.inch(2 * ring.r)} [{2 * ring.r:.2f}]")
+            right(C.x + (ring.r + 8) * 0.7071, f"Ø{drawing.inch(2 * ring.r)} [{2 * ring.r:.2f}]",
+                  C.y - (ring.r + 8) * 0.7071)
         else:
             its.append(item(1, {"type": "hdim", "group": g, "x0": "X0", "x1": "X1", "y_feat": "Y0",
                                 "y_line": "Y0 - 12", "label": "{inch(X1 - X0)}"}, ["overall size"]))
@@ -436,11 +440,11 @@ class Draft:
             off = d * (7 + 5 * k)
             k += 1
             knee = f"{nm}.mid + P({n4(off.x)}, {n4(off.y)})"
-            kx = a.mid.x + off.x
+            kx, ky = a.mid.x + off.x, a.mid.y + off.y
             if d.x > 0 and abs(d.x) >= abs(d.y):       # right side: the text goes beyond the vdim
                 knee = (f"P(max({nm}.mid.x + {n4(off.x)}, X1 + {VDIM_CLEAR:g}), "     # and clear of its label
                         f"{nm}.mid.y + {n4(min(off.y, -8.0))})")
-                kx = max(kx, bb[2] + VDIM_CLEAR)
+                kx, ky = max(kx, bb[2] + VDIM_CLEAR), a.mid.y + min(off.y, -8.0)
             cnt = f"{len(same)}X " if len(same) > 1 else ""
             self.checks.append((f"sum(1 for a in edge_arcs if abs(a.r - {nm}.r) < 1e-3) == {len(same)}",
                                 f"the {cnt}R callout"))
@@ -449,7 +453,7 @@ class Draft:
                                 "side": "right" if d.x >= -1e-6 else "left",
                                 "text": cnt + f"R{{inch({nm}.r)}} [{{{nm}.r:.2f}}]"}))
             if d.x >= -1e-6:
-                right(kx, cnt + f"R{drawing.inch(a.r)} [{a.r:.2f}]")
+                right(kx, cnt + f"R{drawing.inch(a.r)} [{a.r:.2f}]", ky)
         legs = []
         for ln in chamfers:
             if not any(abs(abs(ln.b.x - ln.a.x) - L) < 1e-3 for L in legs):
@@ -473,7 +477,7 @@ class Draft:
                                 "side": "right" if sx > 0 else "left",
                                 "text": cnt + f"{{inch(L_{nm})}} [{{L_{nm}:.2f}}] X 45°"}))
             if sx > 0:
-                right(max(m_.x + off, bb[2] + VDIM_CLEAR), cnt + f"{drawing.inch(L)} [{L:.2f}] X 45°")
+                right(max(m_.x + off, bb[2] + VDIM_CLEAR), cnt + f"{drawing.inch(L)} [{L:.2f}] X 45°", m_.y + sy * off)
         holes = [c for c in cuts if c is not ring]
         dias = []
         for c in holes:
@@ -491,7 +495,9 @@ class Draft:
                                 "knee": f"P(X1 + {VDIM_CLEAR:g}, Y0 + {6 + 6 * (n - 1)})", "side": "right",
                                 "text": cnt + f"Ø{{inch(2 * {nm}.r)}} [{{2 * {nm}.r:.2f}}] CUT-OUT"},
                                 ["cut-out in the outline"] if n == 1 else None))
-            right(bb[2] + VDIM_CLEAR, cnt + f"Ø{drawing.inch(2 * r)} [{2 * r:.2f}] CUT-OUT")
+            right(bb[2] + VDIM_CLEAR, cnt + f"Ø{drawing.inch(2 * r)} [{2 * r:.2f}] CUT-OUT", bb[1] + 6 + 6 * (n - 1))
+        self.right_low = max(lows, default=-math.inf)      # the lowest right-side callout line (the profile sample)
+        self.corner = max(radii + legs, default=0.0)       # the biggest corner feature: chamfer leg or arc radius
         if ends:                         # the table column starts clear of the widest callout text
             self.tx = max(self.tx, float(math.ceil(max(ends) + 2)))
         return its, todo
@@ -716,11 +722,24 @@ class Draft:
                                 "tip": "P(X0, C.y)", "base": "h"}, ["datum B on the left edge"], off=True))
             out.append(item(1, {"type": "datum", "group": "datums", "letter": "C", "box": "P(C.x, Y1 + 8)",
                                 "tip": "P(C.x, Y1)", "base": "v"}, ["datum C on the bottom edge"], off=True))
-        out.append(item(1, {"type": "callout", "group": "fcf", "tip": "P(X1, Y1 - 6)", "knee": "P(X1 + 6, Y1 + 2)",
-                            "side": "right", "text": ["BOARD PROFILE,", "ALL AROUND"]},
-                        ["profile frame: tol = profile_tol"], off=True))
-        out.append(item(1, {"type": "fcf", "group": "fcf", "at": "P(X1 + 9, Y1 + 5)", "symbol": "profile",
-                            "tol": "TBD", "datums": ["A", "B", "C"], "dia": False}, off=True))
+        # The profile sample (callout text and frame) sits right of the bottom-right corner, under the board's
+        # bottom edge. The outline's right-side callouts stack down the same side, and a chamfer label at the
+        # bottom right reaches that band (issue 15). The rule: when a right-side callout's text line is lower than
+        # Y1 - PROFILE_CLEAR, the sample hangs under the bottom edge instead, its right end 3 mm left of the
+        # biggest corner feature (chamfer leg or arc radius). No right-side callout reaches there: their
+        # leaders start at the right edge or a right corner, or at a hole inside the board, and run up and out.
+        under = self.right_low > self.board.edge_bbox[3] - PROFILE_CLEAR
+        xr = f"X1 - {n4(self.corner + 3)}"
+        out.append(item(1, {"type": "callout", "group": "fcf",
+                            "tip": f"P({xr} - 3, Y1)" if under else "P(X1, Y1 - 6)",
+                            "knee": f"P({xr} - 7, Y1 + 2)" if under else "P(X1 + 6, Y1 + 2)",
+                            "side": "left" if under else "right", "text": ["BOARD PROFILE,", "ALL AROUND"]},
+                        ["profile frame: tol = profile_tol"]
+                        + (["under the bottom edge: a callout of the outline's right-hand column is in the way"]
+                           if under else []), off=True))
+        out.append(item(1, {"type": "fcf", "group": "fcf",
+                            "at": f"P({xr} - fcf_width('TBD', 3, False), Y1 + 5)" if under else "P(X1 + 9, Y1 + 5)",
+                            "symbol": "profile", "tol": "TBD", "datums": ["A", "B", "C"], "dia": False}, off=True))
         for i, (tag, k, hs) in enumerate(self.groups):
             h = min(hs, key=lambda h: (h.pos.x - b.centre.x) ** 2 + (h.pos.y - b.centre.y) ** 2) if k[0] else hs[0]
             e, r = hole_expr(h, b, refs), h.drill / 2 * 0.707
