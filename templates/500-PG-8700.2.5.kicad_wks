@@ -362,7 +362,12 @@
 		(name "segm8:Line")
 		(start 0 50 rbcorner)
 		(end 2 50 rbcorner)
-		(repeat 30)
+	)
+	(line
+		(name "segm9:Line")
+		(start 0 150 rbcorner)
+		(end 2 150 rbcorner)
+		(repeat 29)
 		(incry 50)
 	)
 	(rect

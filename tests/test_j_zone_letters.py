@@ -6,7 +6,9 @@ inside the 10 mm margins), for every paper in `fabspec.assembly.PAPERS`, and che
   * no zone letter touches the DWG NO / REV strip in the bottom-right of the right margin;
   * letters run A at the bottom, upward, in both side margins; numbers run 1 at the right, leftward,
     along both the top and the bottom;
-  * every tick sits halfway between two neighbouring letters or numbers.
+  * every tick sits halfway between two neighbouring letters or numbers;
+  * no tick crosses the strip's box, and the right margin keeps a tick at every other 50 mm step
+    that fits on the page (the one tick the strip sits on is left out).
 The placement rule (a positive increment moves away from the corner, inward) was checked against
 kicad-cli renders of the bare sheet; the pull request lists them.
 
@@ -72,6 +74,15 @@ def point(spec, increment, i, paper):
             "lbcorner": (left + x, bottom - y), "rbcorner": (right - x, bottom - y)}[corner]
 
 
+def is_tick(item):
+    """A zone tick: a line 2 mm long, anchored at a corner, along one axis."""
+    s, e = item.get("start"), item.get("end")
+    if not s or not e or len(s) < 3 or e[:2] == s[:2]:
+        return False
+    dx, dy = abs(float(e[0]) - float(s[0])), abs(float(e[1]) - float(s[1]))
+    return sorted((dx, dy)) == [0.0, 2.0]
+
+
 def repetitions(item, key, paper):
     """[(i, (x, y)) ...] for the repetitions KiCad draws: those whose point is inside the margins."""
     w, h = PAPERS[paper]
@@ -106,8 +117,7 @@ class Zones(unittest.TestCase):
         cls.items = items()
         cls.letters = [it for it in cls.items if it["text"] == "A"]
         cls.numbers = [it for it in cls.items if it["text"] == "1"]
-        cls.ticks = [it for it in cls.items if it["kind"] == "line" and "repeat" in it
-                     and ("incrx" in it) != ("incry" in it)]
+        cls.ticks = [it for it in cls.items if it["kind"] == "line" and is_tick(it)]
         cls.strip = [it for it in cls.items if it["kind"] == "rect" and it.get("start") in (["2", "109"], ["2.0002", "95.0002"])]
 
     def test_the_sheet_has_the_items_this_test_reads(self):
@@ -166,7 +176,7 @@ class Zones(unittest.TestCase):
         for paper in PAPERS:
             w, h = PAPERS[paper]
             for tick in self.ticks:
-                vertical = "incrx" in tick                 # a tick across the top or bottom margin: numbers
+                vertical = tick["start"][1] != tick["end"][1]   # a tick across the top or bottom margin: numbers
                 labels = self.numbers if vertical else self.letters
                 axis = 0 if vertical else 1
                 for i, (x, y) in repetitions(tick, "start", paper):
@@ -180,6 +190,27 @@ class Zones(unittest.TestCase):
                     self.assertTrue(any(abs(at - m) < 1e-6 for m in middles),
                                     f"{paper}: tick {i} of {tick['name'][0]} at {at:.2f} is not halfway "
                                     f"between two labels (halfway points start {middles[:3]})")
+
+    def test_no_tick_crosses_the_dwg_no_strip_on_any_paper(self):
+        for paper in PAPERS:
+            x0, x1, y0, y1 = self.strip_box(paper)
+            for tick in self.ticks:
+                ends = zip(repetitions(tick, "start", paper), repetitions(tick, "end", paper))
+                for (i, (ax, ay)), (_, (bx, by)) in ends:
+                    hit = max(min(ax, bx), x0) <= min(max(ax, bx), x1) and max(min(ay, by), y0) <= min(max(ay, by), y1)
+                    self.assertFalse(hit, f"paper {paper}: tick {tick['name'][0]} #{i} from ({ax:.1f}, {ay:.1f}) to "
+                                          f"({bx:.1f}, {by:.1f}) crosses the strip box x {x0:.1f}..{x1:.1f}, "
+                                          f"y {y0:.1f}..{y1:.1f}")
+
+    def test_the_right_margin_keeps_every_other_tick_the_strip_is_not_on(self):
+        for paper in PAPERS:
+            w, h = PAPERS[paper]
+            x0, x1, y0, y1 = self.strip_box(paper)
+            drawn = sorted(round(h - MARGIN - y, 3) for tick in self.ticks if tick["start"][1] == tick["end"][1]
+                           for _, (x, y) in repetitions(tick, "start", paper) if x > w / 2)
+            steps = [50.0 * k for k in range(1, int((h - 2 * MARGIN) // 50) + 1)]
+            wanted = [s for s in steps if not y0 <= h - MARGIN - s <= y1]
+            self.assertEqual(drawn, wanted, f"{paper}: right-margin ticks, mm up from the bottom corner")
 
 
 if __name__ == "__main__":
