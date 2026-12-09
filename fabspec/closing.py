@@ -11,6 +11,8 @@ the decision is checked by tests/test_i_closing.py without either.
 A window that stays open after its project is gone (the save failed) has Generate and Refresh preview
 off, `blocked(watch)` giving the hover text: with another project open in KiCad, a call from that
 window could act on the other board (Generate saves and reloads whichever board KiCad has open).
+While the project may be closing (one miss seen, or gone) the window reads nothing from the board
+either: `may_ask()`.
 The project counts as gone only after `misses` ticks in a row that did not find it open, so one
 failed or slow answer from KiCad (for instance while it reloads the board) closes nothing.
 
@@ -46,6 +48,15 @@ class ProjectWatch:
         self.ask, self.save, self.close, self.misses = ask, save, close, misses
         self.missed = 0
         self.busy = self.done = self.gone = False          # inside tick (the question's popup runs timers); finished; seen gone
+
+    def may_ask(self):
+        """True when it is safe to send KiCad a request about the board (reading its facts): the
+        project has not been missed since the last look and is open right now.  Once it may be
+        closing (a miss, or gone) nothing is sent: a request that reaches KiCad while it tears the
+        editor down timed out, froze this window, and kicad.exe then never exited."""
+        if self.done or self.gone or self.missed:
+            return False
+        return bool(self.is_open())
 
     def tick(self):
         if self.done or self.busy:

@@ -1220,6 +1220,8 @@ class SpecDialog(wx.Dialog):
         leaves the facts as they were; the reason is shown."""
         if self.read_facts is None or self.closed or self.running:
             return False
+        if self.watch and not self.watch.may_ask():   # the board may be closing: send KiCad nothing
+            return False
         try:
             facts = self.read_facts()
         except Exception as e:                      # kipy / the file: the window must not die on it

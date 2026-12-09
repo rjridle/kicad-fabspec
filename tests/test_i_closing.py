@@ -16,6 +16,7 @@ Outputs:
 Library: imported by tests/run.sh (unittest discovery)
 """
 import sys
+import types
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -240,6 +241,119 @@ class TestGenerateIsPinnedToItsBoard(unittest.TestCase):
         self.assertIn("board.kicad_pcb", str(e.exception))
         self.assertEqual((self.board.method_calls, self.kicad.method_calls, self.steps, self.said),
                          ([], [], [], []))                       # no save, no steps, no reload, not even "Saving..."
+
+
+class TestNoRequestWhileClosing(unittest.TestCase):
+    """Round 4: once the board may be closing, nothing is sent to KiCad to read its facts."""
+
+    def test_may_ask_only_when_no_miss_was_seen_and_the_board_is_open_right_now(self):
+        w = Window()
+        self.assertTrue(w.watch.may_ask())
+        w.board_open = False
+        self.assertFalse(w.watch.may_ask())                    # asked KiCad, which says it is not open
+
+    def test_after_a_miss_nothing_is_asked_of_kicad_at_all(self):
+        w = Window()
+        w.board_open = False
+        w.ticks(1)                                              # one miss
+        asked = []
+        w.watch.is_open = lambda: asked.append(1) or True       # even if it would now say yes
+        self.assertFalse(w.watch.may_ask())
+        self.assertEqual(asked, [])                             # no request, not even the open-documents one
+
+    def test_a_gone_or_finished_watch_never_asks(self):
+        w = Window(dirty=True, answer="save", save_ok=False)
+        w.board_open = False
+        w.ticks(2)                                              # gone, kept open
+        w.board_open = True
+        self.assertFalse(w.watch.may_ask())
+
+    def test_a_clean_look_resets_the_miss(self):
+        w = Window()
+        w.board_open = False
+        w.ticks(1)
+        w.board_open = True
+        w.ticks(1)
+        self.assertTrue(w.watch.may_ask())
+
+
+class TestWindowReads(unittest.TestCase):
+    """gui.SpecDialog.reload_facts (and so on_activate, Refresh preview and Generate, which all go
+    through it) against a stand-in wx: the facts reader is a stub that counts its calls."""
+
+    @classmethod
+    def setUpClass(cls):
+        class Meta(type):
+            def __or__(cls, other):
+                return 0
+
+            __ror__ = __or__
+
+        class Dummy(metaclass=Meta):
+            def __init__(self, *a, **k):
+                pass
+
+            def __getattr__(self, name):
+                return Dummy()
+
+            def __call__(self, *a, **k):
+                return Dummy()
+
+        wx = types.ModuleType("wx")
+        wx.__getattr__ = lambda name: (type(name, (Dummy,), {}) if name[0].isupper() and not name.isupper()
+                                       and not name.startswith("__") else 0)
+        import fabspec
+        had = "gui" in vars(fabspec)
+        patch = mock.patch.dict(sys.modules, {"wx": wx})
+        patch.start()
+        sys.modules.pop("fabspec.gui", None)
+        from fabspec import gui
+        cls.gui = gui
+
+        def undo():
+            patch.stop()
+            sys.modules.pop("fabspec.gui", None)
+            if not had and "gui" in vars(fabspec):
+                delattr(fabspec, "gui")
+        cls.addClassCleanup(undo)
+
+    def window(self, facts_change=True):
+        self.reads = []
+        w = Window()
+        self.w = w
+        dlg = SimpleNamespace(
+            closed=False, running=False, facts={"a": 1}, note="", watch=w.watch,
+            refresh=lambda: None, feed=SimpleNamespace(stale=lambda: None))
+        dlg.read_facts = lambda: self.reads.append(1) or {"a": 2}
+        return dlg
+
+    def test_an_open_board_is_read(self):
+        dlg = self.window()
+        self.assertTrue(self.gui.SpecDialog.reload_facts(dlg))
+        self.assertEqual(self.reads, [1])
+
+    def test_a_board_that_is_not_open_is_not_read(self):
+        dlg = self.window()
+        self.w.board_open = False
+        self.assertFalse(self.gui.SpecDialog.reload_facts(dlg))
+        self.assertEqual(self.reads, [])
+
+    def test_after_a_miss_activation_and_refresh_preview_read_nothing(self):
+        dlg = self.window()
+        self.w.board_open = False
+        self.w.ticks(1)                                  # the first miss
+        self.w.board_open = True                         # (a stale "yes" must not matter)
+        self.gui.SpecDialog.reload_facts(dlg)            # what Refresh preview and Generate call
+        evt = SimpleNamespace(Skip=lambda: None, GetActive=lambda: True)
+        dlg.spec, dlg.busy, dlg.reload_facts = object(), False, lambda: self.gui.SpecDialog.reload_facts(dlg)
+        self.gui.SpecDialog.on_activate(dlg, evt)        # what Windows does when KiCad's windows close
+        self.assertEqual(self.reads, [])
+
+    def test_a_window_without_a_watch_reads_as_before(self):
+        dlg = self.window()
+        dlg.watch = None
+        self.gui.SpecDialog.reload_facts(dlg)
+        self.assertEqual(self.reads, [1])
 
 
 if __name__ == "__main__":
