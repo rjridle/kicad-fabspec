@@ -185,8 +185,8 @@ help = "The drawing-practice standard the drawing follows: ASME Y14.100 (enginee
 cite = "GSFC-STD-8001 5.3.1 (drawing notes baseline)"
   [[option.choice]]
   value = "gsfc_500_pg_8700_2_5"
-  label = "NASA/GSFC 500-PG-8700.2.5"
-  text = "NASA/GSFC 500-PG-8700.2.5"
+  label = "NASA/GSFC 500-PG-8700.2.5G"
+  text = "NASA/GSFC 500-PG-8700.2.5G"
   cite = "GSFC 500-PG-8700.2.5 (GSFC drafting procedure)"
   [[option.choice]]
   value = "asme_y14_100"
