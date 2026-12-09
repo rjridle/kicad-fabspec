@@ -62,6 +62,7 @@ from pathlib import Path
 
 from . import FabError
 from .facts import COPPER_OZ_MM            # 1 oz/ft^2 copper, in mm
+from .runner import denied_message
 
 LIBRARY_DIR = Path(__file__).resolve().parent / "library"
 OUTPUTS = ("fab_pdf", "gerbers", "schematic", "zip", "assembly")
@@ -1952,15 +1953,18 @@ def write_spec(toml_path, spec_table):
 
 
 def _replace_text(toml_path, text):
-    """Write `text` (line endings as they are) to `toml_path` through a temporary file."""
+    """Write `text` (line endings as they are) to `toml_path` through a temporary file, which is
+    removed again when the write fails."""
     tmp = Path(str(toml_path) + ".tmp")
     try:
         with open(tmp, "w", encoding="utf-8", newline="") as fh:
             fh.write(text)
         os.replace(tmp, toml_path)
     except PermissionError:
-        raise FabError(f"{toml_path} is open in another program: close it")
+        tmp.unlink(missing_ok=True)
+        raise FabError(denied_message(toml_path))
     except OSError as e:
+        tmp.unlink(missing_ok=True)
         raise FabError(f"{toml_path}: {e.strerror or e}")
 
 
