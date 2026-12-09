@@ -223,6 +223,7 @@ class TestGenerateIsPinnedToItsBoard(unittest.TestCase):
             on_board_written()
             return []
         with mock.patch.object(ui, "board_still_open", lambda k, p: still_open), \
+                mock.patch.object(ui, "generate_board", lambda b, log: b), \
                 mock.patch("fabspec.package.run", package_run), \
                 mock.patch.object(ui, "changed_files", lambda pcb, start: []):
             return ui._run_package(self.kicad, self.board, "kicad-cli", self.PCB, ["gerbers"], self.log,
@@ -250,6 +251,7 @@ class TestGenerateIsPinnedToItsBoard(unittest.TestCase):
             self.did += ["fab pdf", "gerbers", "zip"]       # the steps after the reload
             return []
         with mock.patch.object(ui, "board_still_open", lambda k, p: next(replies)), \
+                mock.patch.object(ui, "generate_board", lambda b, log: b), \
                 mock.patch("fabspec.package.run", package_run), \
                 mock.patch.object(ui, "changed_files", lambda pcb, start: []):
             self.text = ui._run_package(self.kicad, self.board, "kicad-cli", self.PCB, ["zip"], self.log,
@@ -335,10 +337,16 @@ class TestKiCadBusy(unittest.TestCase):
             on_board_written()
             self.did += ["fab pdf", "gerbers", "zip"]
             return []
-        with mock.patch.object(ui, "board_still_open", lambda k, p: next(answers, True)), \
+        self.kicad, self.asked = mock.Mock(name="the short-timeout kicad"), []
+
+        def look(k, p):
+            self.asked.append(k)
+            return next(answers, True)
+        with mock.patch.object(ui, "board_still_open", look), \
+                mock.patch.object(ui, "generate_board", lambda b, log: b), \
                 mock.patch("fabspec.package.run", package_run), \
                 mock.patch.object(ui, "changed_files", lambda pcb, start: []):
-            self.text = ui._run_package(mock.Mock(), self.board, "kicad-cli", self.PCB, ["zip"], self.log,
+            self.text = ui._run_package(self.kicad, self.board, "kicad-cli", self.PCB, ["zip"], self.log,
                                         self.said.append)
 
     def test_a_save_that_is_busy_and_then_ok_goes_on(self):
@@ -395,6 +403,79 @@ class TestKiCadBusy(unittest.TestCase):
         self.run_generate(revert=[self.Busy(), self.Busy(), None], looks=[True, True, False, True])
         self.assertEqual(self.board.revert.call_count, 3)         # kept trying; the board was never "closed"
         self.assertNotIn(TestGenerateIsPinnedToItsBoard.GONE, self.log)
+
+    def test_a_save_that_times_out_is_refused_and_says_it_may_or_may_not_have_saved(self):
+        with self.assertRaises(ui.FabError) as e:
+            self.run_generate(save=[ConnectionError("Error receiving reply from KiCad: Timed out")])
+        self.assertIn("may or may not have saved", str(e.exception))
+        self.assertIn("The drawing was not written", str(e.exception))
+        self.assertEqual((self.did, self.slept, self.board.save.call_count), ([], [], 1))   # no retry, no steps
+
+    def test_a_reload_that_times_out_finishes_the_run_with_the_revert_warning(self):
+        self.run_generate(revert=[ConnectionError("Error receiving reply from KiCad: Timed out")])
+        self.assertEqual(self.did, ["drawing written", "fab pdf", "gerbers", "zip"])
+        self.assertEqual((self.board.revert.call_count, self.slept), (1, []))            # unknown outcome: no retry
+        self.assertIn("did not confirm the reload", self.text)
+        self.assertIn("File > Revert", self.text)
+        self.assertTrue(any(l.startswith("warning:") and "File > Revert" in l for l in self.log))
+        self.assertNotIn("Traceback", "\n".join(self.log))
+
+    def test_busy_then_timeout_is_a_timeout(self):
+        self.run_generate(revert=[self.Busy(), ConnectionError("Timed out")])
+        self.assertEqual(self.board.revert.call_count, 2)
+        self.assertIn("did not confirm the reload", self.text)
+
+    def test_the_watch_and_the_facts_keep_the_short_connection(self):
+        self.run_generate()
+        self.assertTrue(self.asked and all(k is self.kicad for k in self.asked))        # board_still_open: the 2 s one
+
+
+@unittest.skipIf(ui is None, "ui.py not importable")
+class TestGenerateConnection(unittest.TestCase):
+    """Round 7: Generate's save and reload use a second KiCad connection with a long reply timeout."""
+
+    def stand_ins(self):
+        self.made, self.boards = [], []
+
+        class KiCad:
+            def __init__(me, **kw):
+                self.made.append(kw)
+                me._client = SimpleNamespace(name="long client")
+
+        class Board:
+            def __init__(me, client, document):
+                me.client, me.document = client, document
+                self.boards.append(me)
+        mods = {"kipy": SimpleNamespace(KiCad=KiCad), "kipy.board": SimpleNamespace(Board=Board)}
+        p = mock.patch.dict(sys.modules, mods)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_the_second_connection_has_a_long_timeout_on_the_same_document(self):
+        self.stand_ins()
+        board = SimpleNamespace(document="the document")
+        log = []
+        long = ui.generate_board(board, log)
+        self.assertEqual(self.made, [{"timeout_ms": ui.GENERATE_TIMEOUT_MS}])
+        self.assertGreaterEqual(ui.GENERATE_TIMEOUT_MS, 30000)
+        self.assertEqual((long.document, long.client.name, log), ("the document", "long client", []))
+        self.assertIsNot(long, board)
+
+    def test_the_windows_own_connection_is_still_the_default_two_seconds(self):
+        self.stand_ins()
+        kicad = sys.modules["kipy"].KiCad
+        kicad.get_board = lambda me: SimpleNamespace(document=SimpleNamespace(project=SimpleNamespace(path="/w"),
+                                                                              board_filename="b.kicad_pcb"))
+        with mock.patch.object(ui, "board_path", lambda b: Path("/w/b.kicad_pcb")):
+            ui._connect()
+        self.assertEqual(self.made, [{}])                       # KiCad() with no timeout_ms: kipy's 2000
+
+    def test_when_the_second_connection_cannot_be_made_the_own_board_is_used_and_the_log_says_so(self):
+        board, log = SimpleNamespace(document="d"), []
+        with mock.patch.dict(sys.modules, {"kipy": None}):      # import fails
+            self.assertIs(ui.generate_board(board, log), board)
+        self.assertEqual(len(log), 1)
+        self.assertIn("second KiCad connection", log[0])
 
 
 class TestNoRequestWhileClosing(unittest.TestCase):
