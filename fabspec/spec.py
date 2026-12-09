@@ -1667,7 +1667,8 @@ def use_samples(text, groups, values):
                 lines[k] = lines[k].replace('"TBD"', f'"{tol}"', 1)
             elif oid not in tbd:
                 tbd.append(oid)
-    if any(b["item"]["type"] == "datum" for b in blocks) and "TBD" in str(values.get("datum_bc", "")):
+    if any(b["item"]["type"] == "datum" or (b["item"]["type"] == "fcf" and b["item"].get("datum")) for b in blocks) and \
+            "TBD" in str(values.get("datum_bc", "")):                # a frame may carry a datum symbol
         tbd.insert(0, "datum_bc")
     return "".join(lines), [b["item"] for b in blocks], tbd
 

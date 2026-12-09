@@ -78,8 +78,10 @@ MARGIN = (10.0, 16.0, 35.0, 22.0)   # around the outline: left, top (dimension),
 GOOD = (182.88, 96.52)           # the board centre a move aims for (72 x 38 grid steps)
 GRID = 2.54
 VDIM_CLEAR = 17.0                # a right-side callout's knee is at least this far right of X1 (vdim at X1 + 12)
-PROFILE_CLEAR = 2.0              # the profile sample's first text line is at Y1 + 2: a right-side callout whose text line
-                                 # is lower than Y1 - this is in its way (todo_items)
+CLEAR = 1.0                      # the profile and position frame samples keep this from every other item (issue 73)
+SAME_HOLE = 0.5                  # but a leader keeps only this from another leader's end on the same hole
+SHEET1_LAYERS = ("F.Cu", "F.SilkS", "Dwgs.User", "Cmts.User")   # plot.LAYERS1 but Edge.Cuts: footprint graphics shown
+PROFILE_TEXT = "BOARD PROFILE, ALL AROUND"
 SHEET1B_X = 116.0                # extra notes column under the view
 PROJECT_VARS = ("SCALE", "NEXT_ASSY", "USED_ON", "ENGINEER_STRESS", "ENGINEER_THERM",
                 "UNITS_INCH", "UNITS_HYBRID", "UNITS_METRIC", "RELEASED_STATE", "CM_URL")
@@ -256,6 +258,150 @@ def remark(hs):
     return ", ".join(kinds)
 
 
+# ---------------------------------------------------------------- sample placement (issue 73)
+# What drawing.Draw draws, as shapes in sheet mm for the samples' spot search: ("seg", a, b) or
+# ("box", x0, y0, x1, y1). Text: CH x size per character, 1.2 x size high (a stroke font's cap height).
+def text_box(s, at, size=None, just=""):
+    size = drawing.STYLE["TXT"] if size is None else size
+    w = len(s) * drawing.CH * size
+    x0 = at[0] - (0.0 if just == "left" else w if just == "right" else w / 2)
+    return ("box", x0, at[1] - 0.6 * size, x0 + w, at[1] + 0.6 * size)
+
+
+def leader_shapes(tip, knee, end=None):
+    """Draw.leader: its lines, and its arrowhead as a box."""
+    d = math.hypot(tip[0] - knee[0], tip[1] - knee[1]) or 1.0
+    ux, uy = (tip[0] - knee[0]) / d, (tip[1] - knee[1]) / d
+    L = drawing.STYLE["ARROW"]
+    hw, bx, by = L * math.tan(math.radians(12)), tip[0] - ux * L, tip[1] - uy * L
+    pts = [tip, (bx - uy * hw, by + ux * hw), (bx + uy * hw, by - ux * hw)]
+    out = [("seg", tuple(tip), tuple(knee)),
+           ("box", min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts))]
+    return out + ([("seg", tuple(knee), tuple(end))] if end else [])
+
+
+def callout_shapes(tip, knee, lines, side="right"):
+    """Draw.callout: the leader's three shapes, then a box per text line."""
+    d = 3.0 if side == "right" else -3.0
+    end = (knee[0] + d, knee[1])
+    return leader_shapes(tip, knee, end) + [text_box(s, (end[0] + d / 3, knee[1] + i * PITCH),
+                                                     just="left" if side == "right" else "right")
+                                            for i, s in enumerate(lines)]
+
+
+def datum_shapes(box_c, tip, base="h"):
+    """Draw.datum: the box, the triangle (as a box) and the leg (apex to the facing side's middle)."""
+    (u, v), (tx, ty), s, h, b = box_c, tip, 5.0, 2.2, 1.4
+    if base == "h":
+        apex = (tx, ty - h if v < ty else ty + h)
+        tri = ("box", tx - b, min(ty, apex[1]), tx + b, max(ty, apex[1]))
+    else:
+        apex = (tx - h if u < tx else tx + h, ty)
+        tri = ("box", min(tx, apex[0]), ty - b, max(tx, apex[0]), ty + b)
+    dx, dy = apex[0] - u, apex[1] - v
+    leg = (u + math.copysign(s / 2, dx), v) if abs(dx) > abs(dy) else (u, v + math.copysign(s / 2, dy))
+    return [("box", u - s / 2, v - s / 2, u + s / 2, v + s / 2), tri, ("seg", apex, leg)]
+
+
+def frame_width(tol, ndatums, dia=True):
+    """Draw.fcf_width, without a Draw."""
+    return 7.0 + max(len(("Ø" if dia else "") + tol) * CH_MM + 3.0, 10.0) + 5.5 * ndatums
+
+
+def attached_datum_shapes(at, W, side):
+    """Draw.fcf's attached datum symbol (FCF_DATUM), for a frame of width W at `at`."""
+    y = at[1] + drawing.STYLE["FCF_H"] if side == "below" else at[1]
+    return datum_shapes((at[0] + 3.5, y + (drawing.FCF_DATUM if side == "below" else -drawing.FCF_DATUM)),
+                        (at[0] + 3.5, y), "h")
+
+
+def outline_segments(board):
+    """The Edge.Cuts outline (cut-outs included) as straight segments, arcs and circles every 2 degrees."""
+    out = []
+
+    def sweep(c, r, a0, span):
+        n = max(2, int(abs(math.degrees(span)) / 2) + 1)
+        pts = [(c.x + r * math.cos(a0 + span * i / n), c.y + r * math.sin(a0 + span * i / n)) for i in range(n + 1)]
+        out.extend(zip(pts, pts[1:]))
+    for e in board.edges:
+        g = lambda k: drawing.P(*drawing.nums(drawing.kid(e, k), 2))
+        if e[0] == "gr_line":
+            a, b = g("start"), g("end")
+            out.append(((a.x, a.y), (b.x, b.y)))
+        elif e[0] == "gr_rect":
+            a, b = g("start"), g("end")
+            cs = [(a.x, a.y), (b.x, a.y), (b.x, b.y), (a.x, b.y)]
+            out.extend(zip(cs, cs[1:] + cs[:1]))
+        elif e[0] == "gr_circle":
+            c, en = g("center"), g("end")
+            sweep(c, math.hypot(en.x - c.x, en.y - c.y), 0.0, 2 * math.pi)
+        else:
+            st, m, en = g("start"), g("mid"), g("end")
+            c, r = drawing.arc_centre(st, m, en)
+            a0, am, a1 = (math.atan2(q.y - c.y, q.x - c.x) for q in (st, m, en))
+            tau = 2 * math.pi
+            ccw = (am - a0) % tau < (a1 - a0) % tau
+            sweep(c, r, a0, (a1 - a0) % tau if ccw else -((a0 - a1) % tau))
+    return out
+
+
+def inside(p, segs):
+    """-> whether point p is inside the outline (even-odd: a cut-out is outside)."""
+    n = False
+    for (ax, ay), (bx, by) in segs:
+        if (ay > p[1]) != (by > p[1]) and p[0] < ax + (p[1] - ay) * (bx - ax) / (by - ay):
+            n = not n
+    return n
+
+
+def inside_run(a, b, segs, step=0.05):
+    """-> the length (mm) of segment a-b that lies inside the outline, sampled every `step`."""
+    L = math.hypot(b[0] - a[0], b[1] - a[1])
+    n = max(1, int(L / step))
+    return sum(inside((a[0] + (b[0] - a[0]) * (i + 0.5) / n, a[1] + (b[1] - a[1]) * (i + 0.5) / n), segs)
+               for i in range(n)) * L / n
+
+
+def outline_hits(segs, x=None, y=None):
+    """-> the outline's crossings of the vertical line at x (their y) or the horizontal line at y (their x)."""
+    out = []
+    for (ax, ay), (bx, by) in segs:
+        if y is not None and (ay > y) != (by > y):
+            out.append(ax + (y - ay) * (bx - ax) / (by - ay))
+        elif x is not None and (ax > x) != (bx > x):
+            out.append(ay + (x - ax) * (by - ay) / (bx - ax))
+    return out
+
+
+def _pt_seg(p, a, b):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    L = dx * dx + dy * dy
+    t = 0.0 if L == 0 else max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L))
+    return math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
+
+
+def _seg_seg(a, b, c, d):
+    o = lambda p, q, r: (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    if o(c, d, a) * o(c, d, b) < 0 and o(a, b, c) * o(a, b, d) < 0:
+        return 0.0                                              # they cross
+    return min(_pt_seg(a, c, d), _pt_seg(b, c, d), _pt_seg(c, a, b), _pt_seg(d, a, b))
+
+
+def gap(s, t):
+    """The distance between two shapes: 0 when they touch, cross or overlap."""
+    if s[0] == "seg" and t[0] == "box":
+        s, t = t, s
+    if s[0] == "box" and t[0] == "box":
+        return math.hypot(max(0.0, s[1] - t[3], t[1] - s[3]), max(0.0, s[2] - t[4], t[2] - s[4]))
+    if s[0] == "box":
+        x0, y0, x1, y1 = s[1:]
+        if any(x0 <= p[0] <= x1 and y0 <= p[1] <= y1 for p in (t[1], t[2])):
+            return 0.0
+        cs = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+        return min(_seg_seg(t[1], t[2], p, q) for p, q in zip(cs, cs[1:] + cs[:1]))
+    return _seg_seg(s[1], s[2], t[1], t[2])
+
+
 # ---------------------------------------------------------------- the draft
 class Draft:
     def __init__(self, pcb, preset, today, report):
@@ -395,11 +541,12 @@ class Draft:
         """-> sheet-1 items for the outline: overall size, radii, chamfers, diameters."""
         b, G, its, todo = self.board, self.geometry, [], []
         bb, C = b.edge_bbox, b.centre
-        ends, lows = [], []
+        ends = []
 
-        def right(knee_x, text, knee_y):    # where a right-side callout's text ends (drawing.Draw.callout), and its line
-            ends.append(knee_x + 4 + len(text) * CH_MM)
-            lows.append(knee_y)
+        def callout(tip, knee, text, side):     # record its shapes; where a right-side callout's text ends (Draw.callout)
+            self.mark(text, callout_shapes(tip, knee, [text], side))
+            if side == "right":
+                ends.append(knee[0] + 4 + len(text) * CH_MM)
         cuts = b.circles("Edge.Cuts")
         w, h = bb[2] - bb[0], bb[3] - bb[1]
         ring = next((c for c in reversed(cuts) if abs(2 * c.r - w) < 1e-3 and abs(2 * c.r - h) < 1e-3
@@ -413,13 +560,21 @@ class Draft:
             its.append(item(1, {"type": "callout", "group": g, "tip": "polar(C, R, -45)",
                                 "knee": "polar(C, R + 8, -45)", "side": "right",
                                 "text": "Ø{inch(2 * R)} [{2 * R:.2f}]"}, ["board outline diameter"]))
-            right(C.x + (ring.r + 8) * 0.7071, f"Ø{drawing.inch(2 * ring.r)} [{2 * ring.r:.2f}]",
-                  C.y - (ring.r + 8) * 0.7071)
+            callout(drawing.polar(C, ring.r, -45), drawing.polar(C, ring.r + 8, -45),
+                    f"Ø{drawing.inch(2 * ring.r)} [{2 * ring.r:.2f}]", "right")
         else:
             its.append(item(1, {"type": "hdim", "group": g, "x0": "X0", "x1": "X1", "y_feat": "Y0",
                                 "y_line": "Y0 - 12", "label": "{inch(X1 - X0)}"}, ["overall size"]))
             its.append(item(1, {"type": "vdim", "group": g, "x_feat": "X1", "y0": "Y0", "y1": "Y1",
                                 "x_line": "X1 + 12", "label": "{inch(Y1 - Y0)}"}))
+            X0, Y0, X1, Y1 = bb                  # Draw.hdim and Draw.vdim: a leader may cross them
+            hl, vl = drawing.inch(w), drawing.inch(h)
+            self.mark("overall size", [("seg", (x, Y0 - 0.8), (x, Y0 - 13.2)) for x in (X0, X1)]
+                      + [("seg", (X1 + 0.8, y), (X1 + 13.2, y)) for y in (Y0, Y1)]
+                      + [("seg", (X0, Y0 - 12), (X1, Y0 - 12)), ("seg", (X1 + 12, Y0), (X1 + 12, Y1)),
+                         text_box(hl, ((X0 + X1) / 2, Y0 - 13.8)),
+                         ("box", X1 + 10.4 - 0.96, (Y0 + Y1 - len(vl) * CH_MM) / 2, X1 + 10.4 + 0.96,
+                          (Y0 + Y1 + len(vl) * CH_MM) / 2)], dim=True)
         if len(slanted) > len(chamfers):
             todo.append("TODO: the outline has edges that are neither square nor 45-degree chamfers: dimension "
                         "the profile, or tolerance it with the profile frame below and refer to the Edge_Cuts Gerber.")
@@ -452,8 +607,7 @@ class Draft:
                                 "knee": knee,
                                 "side": "right" if d.x >= -1e-6 else "left",
                                 "text": cnt + f"R{{inch({nm}.r)}} [{{{nm}.r:.2f}}]"}))
-            if d.x >= -1e-6:
-                right(kx, cnt + f"R{drawing.inch(a.r)} [{a.r:.2f}]", ky)
+            callout(a.mid, (kx, ky), cnt + f"R{drawing.inch(a.r)} [{a.r:.2f}]", "right" if d.x >= -1e-6 else "left")
         legs = []
         for ln in chamfers:
             if not any(abs(abs(ln.b.x - ln.a.x) - L) < 1e-3 for L in legs):
@@ -476,8 +630,8 @@ class Draft:
                                 f"P(max(({nm}.a.x + {nm}.b.x) / 2 + {off}, X1 + {VDIM_CLEAR:g}), ({nm}.a.y + {nm}.b.y) / 2 + {sy * off})",
                                 "side": "right" if sx > 0 else "left",
                                 "text": cnt + f"{{inch(L_{nm})}} [{{L_{nm}:.2f}}] X 45°"}))
-            if sx > 0:
-                right(max(m_.x + off, bb[2] + VDIM_CLEAR), cnt + f"{drawing.inch(L)} [{L:.2f}] X 45°", m_.y + sy * off)
+            callout(m_, (m_.x + sx * off, m_.y + sy * off) if sx < 0 else (max(m_.x + off, bb[2] + VDIM_CLEAR), m_.y + sy * off),
+                    cnt + f"{drawing.inch(L)} [{L:.2f}] X 45°", "right" if sx > 0 else "left")
         holes = [c for c in cuts if c is not ring]
         dias = []
         for c in holes:
@@ -495,8 +649,9 @@ class Draft:
                                 "knee": f"P(X1 + {VDIM_CLEAR:g}, Y0 + {6 + 6 * (n - 1)})", "side": "right",
                                 "text": cnt + f"Ø{{inch(2 * {nm}.r)}} [{{2 * {nm}.r:.2f}}] CUT-OUT"},
                                 ["cut-out in the outline"] if n == 1 else None))
-            right(bb[2] + VDIM_CLEAR, cnt + f"Ø{drawing.inch(2 * r)} [{2 * r:.2f}] CUT-OUT", bb[1] + 6 + 6 * (n - 1))
-        self.right_low = max(lows, default=-math.inf)      # the lowest right-side callout line (the profile sample)
+            k0 = cuts[same[0]]
+            callout(drawing.polar(k0.c, k0.r, -45), (bb[2] + VDIM_CLEAR, bb[1] + 6 + 6 * (n - 1)),
+                    cnt + f"Ø{drawing.inch(2 * r)} [{2 * r:.2f}] CUT-OUT", "right")
         self.corner = max(radii + legs, default=0.0)       # the biggest corner feature: chamfer leg or arc radius
         if ends:                         # the table column starts clear of the widest callout text
             self.tx = max(self.tx, float(math.ceil(max(ends) + 2)))
@@ -642,6 +797,7 @@ class Draft:
         if end > TITLE_BLOCK[1] - 2:
             self.report(f"stack-up: it ends at y {end:.0f} mm, into the title block (y {TITLE_BLOCK[1]:g}): "
                         "move it or shorten its layers")
+        self.stack_end = end
         return [item(1, fields, ["stack-up from the board's Physical Stackup, top to bottom"])], []
 
     def view_title_x(self, n):
@@ -656,6 +812,7 @@ class Draft:
             ("VIEWED FROM THE PRIMARY SIDE, SCALE 1:1", drawing.STYLE["TXT"]))) / 2
         left = NOTES_X[1] + MARGIN[0] + half
         shift = max(0.0, left - self.board.centre.x)
+        self.vt = self.board.centre.x + shift            # the samples' spot search clears the titles
         if self.board.centre.x + shift + half > self.tx and not getattr(self, "_vt_said", False):
             self._vt_said = True                         # render() runs more than once per draft
             self.report(f"view titles: the widest is {2 * half:.0f} mm; between the notes column (x "
@@ -697,56 +854,221 @@ class Draft:
                     [f"design data table: {src}; the zip takes its file cells when there is no README.txt"])
 
     def todo_items(self):
-        """Commented-out items, ready to use: datums B and C, the frames, one hole tag per drill row."""
+        """Commented-out items, ready to use: datums B and C, the frames, one hole tag per drill row. The
+        profile and position frame samples go to the first spot clear of everything else (free_spot)."""
         b, refs = self.board, ref_counts(self.root)
+        X0, Y0, X1, Y1 = b.edge_bbox
         out = ["# ------------------------------------------------------------------ TODO (sheet 1)\n",
                "# Ready-to-use items: uncomment, check the positions, and fill the TBD [spec.values].\n"]
+        tags = []
+        for i, (tag, k, hs) in enumerate(self.groups):
+            h = min(hs, key=lambda h: (h.pos.x - b.centre.x) ** 2 + (h.pos.y - b.centre.y) ** 2) if k[0] else hs[0]
+            e, r = hole_expr(h, b, refs), h.drill / 2 * 0.707
+            tags.append(item(1, {"type": "tag", "group": "hole_tags", "text": tag, "at": f"{e} + P(6, -6)"},
+                             [f"hole tag {tag} ({size_text(k[2], k[3])}), on one sample hole"], off=True))
+            tags.append(item(1, {"type": "leader", "group": "hole_tags", "tip": f"{e} + P({n4(r)}, -{n4(r)})",
+                                 "knee": f"{e} + P(4.3, -4.3)"}, off=True))
+            c = h.pos
+            self.mark(f"hole tag {tag}", [("box", c.x + 3.6, c.y - 8.4, c.x + 8.4, c.y - 3.6)]
+                      + leader_shapes((c.x + r, c.y - r), (c.x + 4.3, c.y - 4.3)))
         np_ = [h for _, k, hs in self.groups if not k[0] and not k[1] for h in hs]
         cand = np_ or [h for _, k, hs in self.groups if not k[0] for h in hs]
+        self.segs = outline_segments(b)
+        hb = None
         if cand:
             hb = min(cand, key=lambda h: h.pos.x + h.pos.y)
             hc = max(cand, key=lambda h: h.pos.y - h.pos.x)
             eb, ec = hole_expr(hb, b, refs), hole_expr(hc, b, refs)
             out.append(item(1, {"type": "datum", "group": "datums", "letter": "B", "box": f"P(X0 - 8, {eb}.y)",
-                                "tip": f"{eb} + P(-{n4(hb.drill / 2 * 0.707)}, 0)", "base": "h"},
-                                ["datum B (sample: the hole nearest the top left); set datum_bc to match"], off=True))
+                                "tip": f"{eb} + P(-{n4(hb.drill / 2)}, 0)", "base": "v"},
+                                ["datum B (sample: the hole nearest the top left); set datum_bc to match. The position "
+                                 "frame carries datum B's symbol: this one is drawn only while that frame is off"],
+                            off=True))
             out.append(item(1, {"type": "datum", "group": "datums", "letter": "C", "box": f"P(X0 - 8, {ec}.y)",
-                                "tip": f"{ec} + P(-{n4(hc.drill / 2 * 0.707)}, 0)", "base": "h"},
+                                "tip": f"{ec} + P(-{n4(hc.drill / 2)}, 0)", "base": "v"},
                                 ["datum C (sample: the hole nearest the bottom left)"], off=True))
-            out.append(item(1, {"type": "fcf", "group": "fcf", "at": f"{eb} + P(8, 4)", "symbol": "position",
-                                "tol": "TBD", "datums": ["A"]},
-                                ["position frame under the datum holes' size callout; tol = position_tol; "
-                                 "datum A only: a datum feature does not reference itself"], off=True))
+            # the triangle's base on the hole's outline, outside it (#76); B's stand-in is never drawn with
+            # the frames, the only items placed after this, so only C is marked
+            self.mark("datum C", datum_shapes((X0 - 8, hc.pos.y), (hc.pos.x - hc.drill / 2, hc.pos.y), "v"))
         else:
             out.append(item(1, {"type": "datum", "group": "datums", "letter": "B", "box": "P(X0 - 8, C.y)",
-                                "tip": "P(X0, C.y)", "base": "h"}, ["datum B on the left edge"], off=True))
-            out.append(item(1, {"type": "datum", "group": "datums", "letter": "C", "box": "P(C.x, Y1 + 8)",
-                                "tip": "P(C.x, Y1)", "base": "v"}, ["datum C on the bottom edge"], off=True))
-        # The profile sample (callout text and frame) sits right of the bottom-right corner, under the board's
-        # bottom edge. The outline's right-side callouts stack down the same side, and a chamfer label at the
-        # bottom right reaches that band (issue 15). The rule: when a right-side callout's text line is lower than
-        # Y1 - PROFILE_CLEAR, the sample hangs under the bottom edge instead, its right end 3 mm left of the
-        # biggest corner feature (chamfer leg or arc radius). No right-side callout reaches there: their
-        # leaders start at the right edge or a right corner, or at a hole inside the board, and run up and out.
-        under = self.right_low > self.board.edge_bbox[3] - PROFILE_CLEAR
-        xr = f"X1 - {n4(self.corner + 3)}"
-        out.append(item(1, {"type": "callout", "group": "fcf",
-                            "tip": f"P({xr} - 3, Y1)" if under else "P(X1, Y1 - 6)",
-                            "knee": f"P({xr} - 7, Y1 + 2)" if under else "P(X1 + 6, Y1 + 2)",
-                            "side": "left" if under else "right", "text": ["BOARD PROFILE,", "ALL AROUND"]},
-                        ["profile frame: tol = profile_tol"]
-                        + (["under the bottom edge: a callout of the outline's right-hand column is in the way"]
-                           if under else []), off=True))
-        out.append(item(1, {"type": "fcf", "group": "fcf",
-                            "at": f"P({xr} - fcf_width('TBD', 3, False), Y1 + 5)" if under else "P(X1 + 9, Y1 + 5)",
-                            "symbol": "profile", "tol": "TBD", "datums": ["A", "B", "C"], "dia": False}, off=True))
-        for i, (tag, k, hs) in enumerate(self.groups):
-            h = min(hs, key=lambda h: (h.pos.x - b.centre.x) ** 2 + (h.pos.y - b.centre.y) ** 2) if k[0] else hs[0]
-            e, r = hole_expr(h, b, refs), h.drill / 2 * 0.707
-            out.append(item(1, {"type": "tag", "group": "hole_tags", "text": tag, "at": f"{e} + P(6, -6)"},
-                            [f"hole tag {tag} ({size_text(k[2], k[3])}), on one sample hole"], off=True))
-            out.append(item(1, {"type": "leader", "group": "hole_tags", "tip": f"{e} + P({n4(r)}, -{n4(r)})",
-                                "knee": f"{e} + P(4.3, -4.3)"}, off=True))
+                                "tip": "P(X0, C.y)", "base": "v"}, ["datum B on the left edge"], off=True))
+            self.mark("datum B", datum_shapes((X0 - 8, b.centre.y), (X0, b.centre.y), "v"))
+            sp, why = self.free_spot("datum C sample", self.datum_c_spots())
+            cx = lambda x: "C.x" if abs(x - b.centre.x) < 5e-5 else f"C.x {'+' if x > b.centre.x else '-'} {n4(abs(x - b.centre.x))}"
+            out.append(item(1, {"type": "datum", "group": "datums", "letter": "C", "box": f"P({cx(sp['x'])}, Y1 + {sp['dy']:g})",
+                                "tip": f"P({cx(sp['x'])}, Y1)", "base": "h"},
+                            ["datum C on the bottom edge"] + ([why] if why else []), off=True))
+            self.mark("datum C", sp["shapes"])
+        self.mark("footprint graphics outside the outline", drawing.overhang(self.root, b.edge_bbox, SHEET1_LAYERS))
+        # The profile sample: a one-line callout with its frame 1 mm under it (issue 73).
+        sp, why = self.free_spot("profile sample", self.profile_spots())
+        self.mark("the profile sample", sp["shapes"] + sp["leaders"])
+        prof = [item(1, {"type": "callout", "group": "fcf", "tip": self.rel(sp["tip"]), "knee": self.rel(sp["knee"]),
+                         "side": sp["side"], "text": PROFILE_TEXT},
+                     [f"profile frame: tol = profile_tol; {sp['family']}"] + ([why] if why else []), off=True),
+                item(1, {"type": "fcf", "group": "fcf", "at": self.rel(sp["at"]), "symbol": "profile", "tol": "TBD",
+                         "datums": ["A", "B", "C"], "dia": False}, off=True)]
+        if hb is not None:          # the position unit: the frame with datum B attached, one leader to B's hole
+            sp, why = self.free_spot("position frame sample", self.position_spots(hb))
+            r = hb.drill / 2
+            u = (sp["tip"][0] - hb.pos.x, sp["tip"][1] - hb.pos.y)
+            out.append(item(1, {"type": "fcf", "group": "fcf", "at": self.rel(sp["at"]), "symbol": "position",
+                                "tol": "TBD", "datums": ["A"], "datum": "B", "datum_side": sp["side"]},
+                                ["position frame for the datum holes' size callout; tol = position_tol; datum A only: "
+                                 "a datum feature does not reference itself. It carries datum B's symbol (ASME "
+                                 f"Y14.5-2009 §3.3.2(e)); {sp['family']}, its leader to datum B's hole (Ø{2 * r:.2f})"]
+                                + ([why] if why else []), off=True))
+            lead = {"type": "leader", "group": "fcf", "tip": f"{eb} + P({n4(u[0])}, {n4(u[1])})", "knee": self.rel(sp["knee"])}
+            if sp["end"]:
+                lead["end"] = self.rel(sp["end"])
+            out.append(item(1, lead, off=True))
+        return out + prof + tags
+
+    def mark(self, what, shapes, dim=False):
+        """Record shapes the draft puts on sheet 1, for the samples' spot search (a leader may cross a
+        dimension: `dim`)."""
+        self.marks += [(s, what, dim) for s in shapes]
+
+    def free_spot(self, what, spots):
+        """-> (the first of `spots` whose shapes keep CLEAR from every mark, the notes column, the table
+        column down to its tables' end, the title block and the sheet border, and whose leaders run inside
+        the outline no more than the spot's `inside` mm (0 when absent), None); when no spot does, (the
+        first spot, a comment saying so), and the report says so too. A leader shape and a mark that both
+        end on the spot's `hole` (centre, r), such as a hole tag's leader, keep only SAME_HOLE: two
+        leaders on one hole meet there."""
+        B, Y1 = BORDER, self.board.edge_bbox[3]
+        zones = [("box", B[0], B[1], NOTES_X[0] + NOTES_X[1], B[3]), ("box", self.tx, B[1], B[2], self.tables_end),
+                 ("box", *TITLE_BLOCK), ("box", SHEET1B_X, math.ceil(Y1 + MARGIN[3] + 4), TITLE_BLOCK[0] - 3, B[3])]
+        inside = lambda s: all(B[0] + CLEAR <= x <= B[2] - CLEAR and B[1] + CLEAR <= y <= B[3] - CLEAR
+                               for x, y in ([s[1], s[2]] if s[0] == "seg" else [s[1:3], s[3:5]]))
+        for sp in spots:
+            body, lead, hole = sp["shapes"], sp["leaders"], sp.get("hole")
+
+            def need(s, m):
+                ends = lambda t: hole and (min(math.dist(hole[0], t[1]), math.dist(hole[0], t[2])) if t[0] == "seg"
+                                           else math.hypot(max(t[1] - hole[0][0], 0, hole[0][0] - t[3]),
+                                                           max(t[2] - hole[0][1], 0, hole[0][1] - t[4]))) <= hole[1] + 0.05
+                return SAME_HOLE if ends(s) and ends(m) else CLEAR
+            if all(inside(s) for s in body + lead) and \
+                    all(gap(s, z) >= CLEAR for s in body + lead for z in zones) and \
+                    all(gap(s, m) >= CLEAR for s in body for m, _, _ in self.marks) and \
+                    all(gap(s, m) >= need(s, m) for s in lead for m, _, dim in self.marks if not dim) and \
+                    sum(inside_run(s[1], s[2], self.segs) for s in lead if s[0] == "seg") <= sp.get("inside", 0.0) + 0.05:
+                return sp, None
+        why = (f"{what}: no spot is clear of the other items by {CLEAR:g} mm; it is at the first spot tried "
+               f"({spots[0]['family']}): move it by hand")
+        said = self.__dict__.setdefault("_said", set())          # render() runs more than once per draft
+        if why not in said:
+            said.add(why)
+            self.report(why)
+        return spots[0], why
+
+    def rel(self, p):
+        """-> a toml point for sheet point `p`, from the nearer of X0 and X1 and of Y0 and Y1."""
+        X0, Y0, X1, Y1 = self.board.edge_bbox
+
+        def one(v, lo, hi, a, b):
+            nm, d = (a, v - lo) if abs(v - lo) <= abs(v - hi) else (b, v - hi)
+            return nm if abs(d) < 5e-5 else f"{nm} + {n4(d)}" if d > 0 else f"{nm} - {n4(-d)}"
+        return f"P({one(p[0], X0, X1, 'X0', 'X1')}, {one(p[1], Y0, Y1, 'Y0', 'Y1')})"
+
+    def profile_spots(self):
+        """The profile sample's spots, in the order tried: right of the bottom-right corner; under the
+        bottom edge, sliding left a grid step at a time with the tip between the corner features; down the
+        right-side callout column (knee at X1 + VDIM_CLEAR), stepping up. One text line, the frame 1 mm
+        under it. The tip is where the outline crosses the tip's row (column), so it lands on a round or
+        round-cornered outline too."""
+        X0, Y0, X1, Y1 = self.board.edge_bbox
+        c, W, H = self.corner, frame_width("TBD", 3, False), drawing.STYLE["FCF_H"]
+        out = []
+
+        def add(family, tip, knee, side, at):
+            sh = callout_shapes(tip, knee, [PROFILE_TEXT], side)
+            out.append({"family": family, "tip": tip, "knee": knee, "side": side, "at": at, "leaders": sh[:3],
+                        "shapes": sh[3:] + [("box", at[0], at[1], at[0] + W, at[1] + H)]})
+        right = lambda y: max(outline_hits(self.segs, y=y), default=None)      # the tip on the outline,
+        low = lambda x: max(outline_hits(self.segs, x=x), default=None)        # not in air on a round board
+        y = min(Y1 - 6, Y1 - c - 1)
+        if right(y) is not None:
+            add("right of the bottom-right corner", (right(y), y), (X1 + 6, Y1 + 2), "right", (X1 + 9, Y1 + 4))
+        R = X1 - c - 1 - 7                       # the text's and the frame's right end; the tip is at R + 7
+        while R + 7 >= X0 + c + 1:
+            if low(R + 7) is not None:
+                add("under the bottom edge", (R + 7, low(R + 7)), (R + 4, Y1 + 2), "left", (R - W, Y1 + 4))
+            R -= GRID
+        ky = Y1 - c - 5
+        while ky + 4 >= Y0 + c + 1:
+            if right(ky + 4) is not None:
+                add("in the right-side callout column", (right(ky + 4), ky + 4), (X1 + VDIM_CLEAR, ky), "right",
+                    (X1 + VDIM_CLEAR + 3, ky + 2))
+            ky -= GRID
+        return out
+
+    def position_spots(self, h):
+        """The position unit's spots for datum B's hole `h`: the frame with datum B's symbol attached, all
+        outside the outline's box by CLEAR, nearest first (by leader length). In bands 3 mm above and under
+        the board and above the hdim's label: a grid step apart, the leader leaving the frame's end through a 3 mm shoulder
+        (datum B under the frame, then over it); and placed on the hole, the leader dropping straight from
+        the frame's edge facing it, 2 mm in from the frame's left end and then a half grid step at a time
+        (datum B on the other edge). Left of the board and right of the vdim: from the frame's end. The tip
+        is on the hole's edge, aimed at its centre. A leader may cross the board only on its last stretch,
+        from the outline edge nearest the hole: aimed at the centre, its line from the outline to the centre
+        may be sqrt(2) x the centre's distance to the outline (on a straight edge, a way in at most 45
+        degrees off the shortest), so `inside` allows that less r."""
+        X0, Y0, X1, Y1 = self.board.edge_bbox
+        W, H, r, (hx, hy) = frame_width("TBD", 1), drawing.STYLE["FCF_H"], h.drill / 2, h.pos
+        near = min(_pt_seg((hx, hy), a, b) for a, b in self.segs)              # the centre's distance to the outline
+        out = []
+
+        def add(family, at, knee, end, side):
+            unit = [("box", at[0], at[1], at[0] + W, at[1] + H)] + attached_datum_shapes(at, W, side)
+            if any(s[1] < X1 + CLEAR and s[3] > X0 - CLEAR and s[2] < Y1 + CLEAR and s[4] > Y0 - CLEAR
+                   for s in unit if s[0] == "box"):
+                return                             # the unit stays outside the outline's box
+            d = math.hypot(knee[0] - hx, knee[1] - hy)
+            tip = (hx + (knee[0] - hx) * r / d, hy + (knee[1] - hy) * r / d)
+            out.append({"family": family, "at": at, "tip": tip, "knee": knee, "end": end, "side": side, "hole": ((hx, hy), r),
+                        "length": d, "inside": math.sqrt(2) * near - r, "leaders": leader_shapes(tip, knee, end),
+                        "shapes": unit})
+
+        def from_end(family, at, right_end):
+            end = (at[0] + W if right_end else at[0], at[1] + H / 2)
+            for side in ("below", "above"):
+                add(family, at, (end[0] + (3 if right_end else -3), end[1]), end, side)
+        n = int((X1 - X0 + 2 * W + 12) / GRID) + 1
+        for y, family in ((Y0 - 3 - H, "above the board"), (Y0 - 17 - H, "above the overall size dimension"),
+                          (Y1 + 3, "under the board")):
+            for i in range(n):
+                x = X0 - W - 6 + i * GRID
+                if hx >= x + W + 3:
+                    from_end(family, (x, y), True)
+                if hx <= x - 3:
+                    from_end(family, (x, y), False)
+            under, k = y > hy, 0
+            while 2 + k * GRID / 2 <= W - 2:           # the drop 2 mm in from the frame's left end, then a half step on
+                add(f"{family}, its leader from the frame's {'top' if under else 'bottom'} edge",
+                    (hx - 2 - k * GRID / 2, y), (hx, y if under else y + H), None, "below" if under else "above")
+                k += 1
+        for i in range(int((Y1 - Y0 + H + 6) / GRID) + 1):
+            y = Y0 - 3 - H + i * GRID
+            from_end("left of the board", (X0 - 6 - W, y), True)
+            from_end("right of the board", (X1 + VDIM_CLEAR + 3, y), False)
+        return sorted(out, key=lambda s: s["length"])
+
+    def datum_c_spots(self):
+        """Datum C's spots on a board without holes: on the bottom edge, its box 8 then 7 mm under it, at the
+        centre and then half a grid step at a time either side, where the bottom edge is straight under the
+        triangle's base."""
+        X0, Y0, X1, Y1 = self.board.edge_bbox
+        C, out = self.board.centre, []
+        flat = lambda x: all(abs(max(outline_hits(self.segs, x=x + d), default=-1e9) - Y1) < 0.01 for d in (-1.4, 0, 1.4))
+        for k in range(int((X1 - X0) / GRID) + 1):
+            for x in ((C.x,) if k == 0 else (C.x - k * GRID / 2, C.x + k * GRID / 2)):
+                for dy in (8, 7):
+                    if flat(x) or not out:
+                        out.append({"family": "on the bottom edge", "x": x, "dy": dy, "leaders": [],
+                                    "shapes": datum_shapes((x, Y1 + dy), (x, Y1), "h")})
         return out
 
     # ------------------------------------------------------------ assembly
@@ -759,15 +1081,20 @@ class Draft:
                         f"(X1 + {MARGIN[2]:g} <= {TITLE_BLOCK[0]:g} or Y1 + {MARGIN[3]:g} <= {TITLE_BLOCK[1]:g})",
                         "the view clears the notes column, the tables and the title block: if the board moves "
                         "or grows, move the tables (TX) or the board")]
+        self.marks = []                  # (shape, what, dim): sheet 1 as drafted, for the samples' spot search
         out_items, todo = self.outline()
+        self.stack_end = TABLE_Y
         dt, dt_bottom, todo2 = self.drill_table()
         stk, todo3 = self.stackup(dt_bottom if dt else TABLE_Y, bool(dt))
+        self.tables_end = max(self.stack_end, dt_bottom if dt else TABLE_Y)      # the table column's bottom
         ddt = self.ddt()
         geo = dict(self.geometry, TX=self.tx)
         if dt:
             geo["DT_BOTTOM"] = "table_bottom('drill_table')"
         n = len([x for x in self.fx["stackup"] if x.type == "copper"]) or 2
         geo["VT"] = self.view_title_x(n)
+        self.mark("the view title", [text_box("PRIMARY SIDE (LAYER 1)", (self.vt, bb[3] + 14), drawing.STYLE["VIEW"]),
+                                     text_box("SCALE 1:1", (self.vt, bb[3] + 20))])
         s = [self.head(), "checks = ["]
         s += [f"    {q(c)},   # {why}" for c, why in self.checks]
         s += ["]", "", "[page]", 'paper = "B"',
