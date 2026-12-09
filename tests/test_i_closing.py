@@ -292,6 +292,111 @@ class TestGenerateIsPinnedToItsBoard(unittest.TestCase):
                          ([], [], [], []))                       # no save, no steps, no reload, not even "Saving..."
 
 
+@unittest.skipIf(ui is None, "ui.py not importable")
+class TestKiCadBusy(unittest.TestCase):
+    """Round 6: KiCad answers AS_BUSY (a transient "KiCad is busy and cannot respond to API requests right
+    now") to the save or the reload: wait and retry, never a traceback, and the run finishes."""
+
+    PCB = Path("/work/proj/board.kicad_pcb")
+    AS_BUSY = 7
+
+    class Busy(Exception):
+        code = 7
+
+    def setUp(self):
+        status = SimpleNamespace(ApiStatusCode=SimpleNamespace(AS_BUSY=self.AS_BUSY))
+        for name, mod in (("kipy", mock.Mock()), ("kipy.proto", mock.Mock()), ("kipy.proto.common", status)):
+            p = mock.patch.dict(sys.modules, {name: mod})
+            p.start()
+            self.addCleanup(p.stop)
+        self.slept = []
+        p = mock.patch.object(ui.time, "sleep", self.slept.append)       # no real waiting
+        p.start()
+        self.addCleanup(p.stop)
+
+    def run_generate(self, save=(None,), revert=(None,), looks=()):
+        """`save` and `revert` are what board.save / board.revert do on each call (an exception is raised,
+        None succeeds; the last entry repeats); `looks` are board_still_open's answers in order, True after."""
+        self.did, self.log, self.said = [], [], []
+        self.board = mock.Mock(name="the window's board")
+        self.saves, self.reverts = list(save), list(revert)
+
+        def step(seq):
+            def call():
+                what = seq.pop(0) if len(seq) > 1 else seq[0]
+                if isinstance(what, Exception):
+                    raise what
+            return call
+        self.board.save.side_effect, self.board.revert.side_effect = step(self.saves), step(self.reverts)
+        answers = iter(looks)
+
+        def package_run(pcb, cli, steps, on_board_written=None, report=None):
+            self.did.append("drawing written")
+            on_board_written()
+            self.did += ["fab pdf", "gerbers", "zip"]
+            return []
+        with mock.patch.object(ui, "board_still_open", lambda k, p: next(answers, True)), \
+                mock.patch("fabspec.package.run", package_run), \
+                mock.patch.object(ui, "changed_files", lambda pcb, start: []):
+            self.text = ui._run_package(mock.Mock(), self.board, "kicad-cli", self.PCB, ["zip"], self.log,
+                                        self.said.append)
+
+    def test_a_save_that_is_busy_and_then_ok_goes_on(self):
+        self.run_generate(save=[self.Busy(), self.Busy(), None])
+        self.assertEqual(self.board.save.call_count, 3)
+        self.assertEqual(self.did, ["drawing written", "fab pdf", "gerbers", "zip"])
+        self.assertEqual(self.slept, [0.25, 0.5])                 # short backoff, nothing else slept
+        self.assertEqual(self.log[-1], "Done.")
+
+    def test_a_save_that_stays_busy_is_refused_before_anything_changed(self):
+        with self.assertRaises(ui.FabError) as e:
+            self.run_generate(save=[self.Busy()])
+        self.assertIn("nothing was saved or changed", str(e.exception))
+        self.assertIn("busy", str(e.exception))
+        self.assertEqual(self.did, [])                            # the drawing was never written
+        self.board.revert.assert_not_called()
+        self.assertAlmostEqual(sum(self.slept), ui.BUSY_WAIT, delta=3)   # bounded: about 30 s, then stop
+
+    def test_a_save_that_is_busy_and_then_the_board_is_closed_is_refused(self):
+        with self.assertRaises(ui.FabError) as e:
+            self.run_generate(save=[self.Busy()], looks=[True, False, False])
+        self.assertIn("no longer open in KiCad", str(e.exception))
+        self.assertEqual(self.did, [])
+
+    def test_a_save_that_fails_another_way_is_raised_at_once(self):
+        with self.assertRaises(RuntimeError):
+            self.run_generate(save=[RuntimeError("disk full")])
+        self.assertEqual((self.slept, self.board.save.call_count), ([], 1))
+
+    def test_a_reload_that_is_busy_and_then_ok_is_silent(self):
+        self.run_generate(revert=[self.Busy(), self.Busy(), None])
+        self.assertEqual(self.board.revert.call_count, 3)
+        self.assertEqual(self.did, ["drawing written", "fab pdf", "gerbers", "zip"])
+        self.assertNotIn("Revert", "\n".join(self.log) + self.text)
+        self.assertEqual(self.text, "Done.")
+
+    def test_a_reload_that_stays_busy_does_not_fail_the_run_and_says_to_revert(self):
+        self.run_generate(revert=[self.Busy()])
+        self.assertEqual(self.did, ["drawing written", "fab pdf", "gerbers", "zip"])   # every step ran
+        self.assertIn("File > Revert", self.text)                 # the summary the window shows
+        self.assertIn("overwrite the new drawing", self.text)
+        self.assertTrue(any(l.startswith("warning:") and "File > Revert" in l for l in self.log))
+        self.assertIn("Done.", self.log)
+        self.assertNotIn("Traceback", "\n".join(self.log))
+        self.assertAlmostEqual(sum(self.slept), ui.BUSY_WAIT, delta=3)
+
+    def test_a_reload_that_is_busy_and_then_the_board_is_closed_is_the_closed_outcome(self):
+        self.run_generate(revert=[self.Busy()], looks=[True, True, False, False])
+        self.assertEqual(self.did, ["drawing written", "fab pdf", "gerbers", "zip"])
+        self.assertIn(TestGenerateIsPinnedToItsBoard.GONE, self.log)
+        self.assertNotIn("File > Revert", self.text)
+
+    def test_one_failed_look_while_busy_is_not_a_closed_board(self):
+        self.run_generate(revert=[self.Busy(), self.Busy(), None], looks=[True, True, False, True])
+        self.assertEqual(self.board.revert.call_count, 3)         # kept trying; the board was never "closed"
+        self.assertNotIn(TestGenerateIsPinnedToItsBoard.GONE, self.log)
+
+
 class TestNoRequestWhileClosing(unittest.TestCase):
     """Round 4: once the board may be closing, nothing is sent to KiCad to read its facts."""
 
