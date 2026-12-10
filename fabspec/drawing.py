@@ -735,35 +735,57 @@ class Notes:
 
 
 # ---------------------------------------------------------------- data evaluation
+class NoteRefusal(FabError):
+    """A cited note that is not printed.  `body` is the message from "cites" on, so the caller that knows the
+    item can name it as the subject; `text` is the item text that cited the note, when known."""
+
+    def __init__(self, body, subject=""):
+        super().__init__(subject + body)
+        self.body, self.text = body, None
+
+
+# What to change first when several changes would each make a cited note print (lower is preferred): a note
+# unticked by hand is the likeliest to be a slip and costs a click; a drawing element is one switch that
+# also brings its paired notes; a condition means changing a setting that other notes follow.
+_FIX_ORDER = {"hand": 0, "preset": 1, "choice": 1, "default": 1, "element": 2, "when": 3, "inline": 4}
+
+
 class NoteNumbers(dict):
     """`note` in an expression: note id -> printed number.  `note['a', 'b']` gives the number of the
     first of those notes that is printed.  A note that is not printed (switched off, or off with the
-    drawing element it belongs to) says so, instead of a bare KeyError.  `why(id)` gives the condition a note waits on when its `when` is false ("" otherwise), so the
-    refusal can name the setting to change."""
+    drawing element it belongs to) says so, instead of a bare KeyError.  `why(id)` gives the
+    `spec.Blocker`s that must all go before a note prints, and `title(id)` the note's Notes-page title;
+    the refusal then names the fewest changes that make one of the cited notes print."""
 
-    def __init__(self, numbers=(), why=None):
+    def __init__(self, numbers=(), why=None, title=None):
         super().__init__(numbers)
-        self.why = why or (lambda nid: "")
+        self.why = why or (lambda nid: [])
+        self.title = title or (lambda nid: nid)
 
     def __missing__(self, nid):
         if isinstance(nid, tuple):
             for one in nid:
                 if one in self:
                     return self[one]
-            raise FabError(self.refusal(nid))
-        raise FabError(self.refusal((nid,)))
+            raise NoteRefusal(self.refusal(nid))
+        raise NoteRefusal(self.refusal((nid,)))
 
     def refusal(self, ids):
-        named = " or ".join(repr(i) for i in ids)
-        reasons = [f"{i!r} is printed only when {self.why(i)}" for i in ids if self.why(i)]
-        if reasons:
-            return (f"cites {'note' if len(ids) == 1 else 'notes'} {named}, "
-                    f"{'which is not printed' if len(ids) == 1 else 'none of which is printed'}: "
-                    + "; ".join(reasons) + ". Change that setting, or take the citation out of this item")
-        return (f"cites {'note' if len(ids) == 1 else 'notes'} {named}, "
-                f"{'which is not printed' if len(ids) == 1 else 'none of which is printed'} "
-                "(it is switched off, perhaps with the drawing element it belongs to): switch it on, "
-                "or take the citation out of this item")
+        """-> the message, from "cites" on, for the cited `ids` none of which prints: for each its blockers,
+        then the fewest changes that make one of them print (ties: `_FIX_ORDER`, then the cited order)."""
+        one = len(ids) == 1
+        head = (f"cites {'the note' if one else 'the notes'} " + " or ".join(f'"{self.title(i)}"' for i in ids)
+                + f", {'which is not printed' if one else 'none of which is printed'}")
+        plans = [p for p in map(self.why, ids) if p]
+        if not plans:                           # without [spec], or nothing found: say what can be said
+            return (head + " (it is switched off, perhaps with the drawing element it belongs to): switch it on, "
+                    "or take the citation out of this item")
+        best = min(plans, key=lambda p: (len(p), [_FIX_ORDER.get(b.kind, 9) for b in p]))
+        if len(best) == 1:
+            b = best[0]
+            return f"{head}: {b.problem}. {b.fix[0].upper() + b.fix[1:]}, or take the citation out of this item"
+        return (f"{head}: " + "; ".join(f"{b.problem} ({b.fix})" for b in best)
+                + ". Make each of those changes, or take the citation out of this item")
 
 
 class Data:
@@ -802,6 +824,8 @@ class Data:
         if isinstance(v, str):
             try:
                 return eval(v, self.ns)   # as globals, so comprehensions see the names too
+            except NoteRefusal as e:
+                raise NoteRefusal(e.body, f"{what}: {v!r}: ")
             except Exception as e:
                 raise FabError(f"{what}: {v!r}: {e}")
         return v
@@ -816,7 +840,11 @@ class Data:
         return P(r[0], r[1])
 
     def fmt(self, s):
-        return self.ev("f" + repr(s), "text")
+        try:
+            return self.ev("f" + repr(s), "text")
+        except NoteRefusal as e:
+            e.text = s                 # the caller that knows the item finds the cell by it
+            raise
 
 
 def size_of(draw, v):
@@ -879,6 +907,20 @@ def render_item(draw, data, notes, sh, it):
                 draw.text(1, "\n".join(ls), Pt(col["at"]), just="left top", notes=True)
     else:
         raise FabError(f"unknown item type {t!r}")
+
+
+def item_name(it, lib, cell=None):
+    """-> how a refusal names drawing item `it`, in the window's words: the Drawing elements page's name for its
+    group and its type, and for a table the row holding the text `cell` (by its first cell when that is plain
+    text, else its number)."""
+    from . import spec
+    g, row = it.get("group"), ""
+    for i, r in enumerate(it.get("rows", []), 1):
+        if cell is not None and cell in r:
+            row = f', row "{r[0]}"' if isinstance(r[0], str) and "{" not in r[0] else f", row {i}"
+            break
+    return (f'The "{spec.element_label(lib, g)}" item ({it["type"]}{row})' if g
+            else f'A {it["type"]} item with no drawing element{row}')
 
 
 def check_notes_clear(draw, data, c, lines):
@@ -1291,14 +1333,9 @@ def resolve_spec(d, pcb):
     s = spec.resolve(lib, d["spec"], bfacts, groups=spec.item_groups(d))
     d = dict(d, notes=dict(d.get("notes", {}), text=spec.render_notes(s)))
     ctx = SimpleNamespace(s=s, lib=lib, bfacts=bfacts, words=spec.board_words(s, bfacts))
-    def why(nid):                       # the condition a note waits on, when it is false now
-        n = lib._note.get(nid)
-        if n and n.get("when") and nid in lib._when and nid not in s.numbers and \
-                not spec.eval_when(lib._when[nid], s.values, n["when"], f"note {nid!r}"):
-            return spec.describe_when(lib, nid)
-        return ""
-
-    return d, set(spec.elements_off(s)), NoteNumbers(spec.note_numbers(s), why), ctx
+    why = lambda nid: spec.note_blockers(s, nid)           # what keeps a note from printing now
+    title = lambda nid: spec.note_title(lib, nid)
+    return d, set(spec.elements_off(s)), NoteNumbers(spec.note_numbers(s), why, title), ctx
 
 
 def apply_spec(d, pcb):
@@ -1416,7 +1453,10 @@ def _edit(data, text, pcb, toml_text=None, written=None):
         for it in items:
             if it.get("type") == "datum" and it.get("letter") in on_frame:
                 continue                 # a frame draws this datum's symbol (FORMAT.md: fcf `datum`)
-            render_item(draw, data, notes, sh, it)
+            try:
+                render_item(draw, data, notes, sh, it)
+            except NoteRefusal as e:        # name the item that cites the note, not the expression
+                raise FabError(f"{item_name(it, ctx.lib, e.text)} {e.body}") from None
     if notes.col2 and not any(it.get("type") == "notes" for it in d.get("sheet2", [])):
         raise FabError(f"notes continue on sheet 2 ({len(notes.col2)} lines) but there is no [[sheet2]] "
                        'item with type = "notes", so they would vanish: add one, or add [notes.sheet1b] columns')

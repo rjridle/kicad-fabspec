@@ -343,7 +343,7 @@ class NotesThatAreOff(unittest.TestCase):
         self.assertEqual(ns["material"], "5")
         with self.assertRaises(FabError) as cm:
             ns["data"]
-        self.assertIn("'data'", str(cm.exception))
+        self.assertIn('"data"', str(cm.exception))
         self.assertIn("not printed", str(cm.exception))
 
     def test_several_ids_give_the_first_one_that_prints(self):
@@ -352,40 +352,100 @@ class NotesThatAreOff(unittest.TestCase):
         self.assertEqual(ns["c"], "4.3")
 
     def test_none_of_several_ids_printing_is_refused(self):
-        with self.assertRaisesRegex(FabError, "'a' or 'b'.*none of which is printed"):
+        with self.assertRaisesRegex(FabError, '"a" or "b".*none of which is printed'):
             drawing.NoteNumbers({"c": "1"})["a", "b"]
 
     def test_a_note_whose_when_is_false_names_the_setting(self):
-        ns = drawing.NoteNumbers({}, {"vias_open": 'Via protection (IPC-4761) is "Open"'}.get)
+        b = spec.Blocker("when", "vias_open", '"Vias open" is printed only when Via protection (IPC-4761) is "Open"',
+                         "change that setting")
+        ns = drawing.NoteNumbers({}, lambda nid: [b], lambda nid: "Vias open")
         with self.assertRaises(FabError) as cm:
             ns["vias_open"]
-        msg = str(cm.exception)
-        self.assertEqual(msg, "cites note 'vias_open', which is not printed: 'vias_open' is printed only when "
-                              'Via protection (IPC-4761) is "Open". Change that setting, or take the citation out '
-                              "of this item")
+        self.assertEqual(str(cm.exception), 'cites the note "Vias open", which is not printed: "Vias open" is '
+                                            'printed only when Via protection (IPC-4761) is "Open". Change that '
+                                            "setting, or take the citation out of this item")
 
-    def test_a_drawing_file_citing_a_note_the_setting_hides_names_the_setting(self):
+    def test_the_fewest_changes_are_named_and_a_note_unticked_by_hand_comes_first(self):
+        hand = spec.Blocker("hand", "a", '"A" is switched off on the Notes page', "switch it on")
+        when = spec.Blocker("when", "b", '"B" is printed only when X is 1', "change that setting")
+        two = [spec.Blocker("when", "c", '"C" is printed only when Y is 2', "change that setting"), hand]
+        ns = drawing.NoteNumbers({}, {"a": [hand], "b": [when], "c": two}.get, lambda nid: nid.upper())
+        self.assertIn('"B" is printed only when X is 1. Change that setting, or take',
+                      ns.refusal(("b", "c")))                  # the shortest plan
+        self.assertIn('"A" is switched off on the Notes page. Switch it on, or take',
+                      ns.refusal(("b", "a", "c")))             # tied: the hand-unticked one is preferred
+        self.assertEqual(ns.refusal(("c",)), 'cites the note "C", which is not printed: "C" is printed only when '
+                         'Y is 2 (change that setting); "A" is switched off on the Notes page (switch it on). '
+                         "Make each of those changes, or take the citation out of this item")
+
+    def test_without_a_cause_the_refusal_still_says_what_to_do(self):
+        self.assertEqual(drawing.NoteNumbers({}).refusal(("x", "y")),
+                         'cites the notes "x" or "y", none of which is printed (it is switched off, perhaps with '
+                         "the drawing element it belongs to): switch it on, or take the citation out of this item")
+
+    def _refused(self, cite=None, notes_off=(), elements_off=(), values=None):
+        """The refusal of the draft's via row (the drill table), after the changes: [spec.notes] off, [spec.elements]
+        off and [spec.values], citing `cite` where the draft cites the via notes."""
         import tomllib
         from tests import boardfill
-        fx = Path(__file__).resolve().parent / "fixtures" / "b" / "rect"
-        pcb = fx / "rect.kicad_pcb"
+        pcb = Path(__file__).resolve().parent / "fixtures" / "b" / "rect" / "rect.kicad_pcb"
         with boardfill.patch():
             text = draft.draft(pcb, "nasa-gsfc-class3a-space", "2026-01-02", lambda s: None)
             old = "{note['vias_open', 'vias_protected', 'vias_mask', 'drill']}"
             self.assertIn(old, text)
-            data = tomllib.loads(text.replace(old, "{note['vias_protected']}"))     # the draft before issue 2
-            data["spec"].setdefault("values", {})["via_protection"] = "open"
+            data = tomllib.loads(text.replace(old, cite) if cite else text)
+            sp = data["spec"]
+            if notes_off:
+                sp.setdefault("notes", {})["off"] = list(notes_off)
+            if elements_off:
+                sp.setdefault("elements", {})["off"] = list(elements_off)
+            if values:
+                sp.setdefault("values", {}).update(values)
             with self.assertRaises(FabError) as cm:
                 drawing.edit_text(data, pcb.read_bytes().decode("utf-8"), pcb)
-        self.assertIn("Via protection", str(cm.exception))
-        self.assertIn("Change that setting", str(cm.exception))
+        return str(cm.exception)
+
+    TAIL = ", or take the citation out of this item"
+    ROW = 'The "Drill table" item (table, row "V") cites '
+
+    def test_a_drawing_file_citing_a_note_the_setting_hides_names_the_setting(self):
+        msg = self._refused("{note['vias_protected']}", values={"via_protection": "open"})
+        self.assertIn("Via protection", msg)
+        self.assertIn("Change that setting", msg)
+        self.assertTrue(msg.startswith(self.ROW + 'the note "Via protection (IPC-4761 type)", which is not printed: '))
+        self.assertNotIn("text:", msg)
+
+    def test_drilling_switched_off_is_the_only_cause_named_for_the_via_row(self):        # issue 88
+        msg = self._refused(notes_off=["drill"])
+        self.assertEqual(msg, self.ROW + 'the notes "Vias open (no protection)" or "Via protection (IPC-4761 type)" '
+                              'or "Vias covered by solder mask" or "Drilling", none of which is printed: '
+                              '"Drilling" is switched off on the Notes page. Switch it on' + self.TAIL)
+
+    def test_a_cited_note_unticked_by_hand_is_named(self):
+        msg = self._refused("{note['vias_protected']}", notes_off=["vias_protected"])
+        self.assertTrue(msg.endswith('"Via protection (IPC-4761 type)" is switched off on the Notes page. '
+                                     "Switch it on" + self.TAIL))
+
+    def test_a_cited_note_whose_parent_is_off_names_the_parent(self):
+        msg = self._refused("{note['vias_protected']}", notes_off=["drill"])
+        self.assertTrue(msg.endswith('which is not printed: "Drilling" is switched off on the Notes page. '
+                                     "Switch it on" + self.TAIL))
+
+    def test_a_cited_note_whose_drawing_element_is_off_names_the_element(self):
+        msg = self._refused("{note['data']}", elements_off=["ddt"])
+        self.assertTrue(msg.endswith('"Design data and dimensions" goes with \'Design data table\', which is '
+                                     "switched off on the Drawing elements page. Switch it on there" + self.TAIL))
+
+    def test_when_no_one_change_is_enough_each_is_named(self):
+        msg = self._refused("{note['vias_protected']}", notes_off=["drill"], values={"via_protection": "open"})
+        self.assertIn('"Drilling" is switched off on the Notes page (switch it on); "Via protection (IPC-4761 type)" '
+                      "is printed only when Via protection (IPC-4761) is not one of", msg)
+        self.assertTrue(msg.endswith("Make each of those changes" + self.TAIL))
 
     def test_an_expression_citing_it_fails_with_that_message(self):
-        class Fake:
-            pass
         d = drawing.Data.__new__(drawing.Data)
         d.ns = {"note": drawing.NoteNumbers({})}
-        with self.assertRaisesRegex(FabError, "'data'.*not printed"):
+        with self.assertRaisesRegex(FabError, '"data".*not printed'):
             d.ev("f\"NOTE {note['data']}\"", "text")
 
     @unittest.skipIf(gui is None, "needs wx (KiCad's Python)")
