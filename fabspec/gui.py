@@ -54,7 +54,7 @@ from pathlib import Path
 
 import wx
 
-from . import FabError, closing, preview, runner, spec
+from . import FabError, closing, older_stackup, preview, runner, spec
 
 OUTPUT_HELP = {
     "fab_pdf": "Writes the drawing sheets into the board, then plots them to a PDF in the fabrication folder.",
@@ -669,6 +669,10 @@ class OptionRow:
 
 # ---------------------------------------------------------------- the dialog
 PREVIEW_LABEL = "Board as last saved, with the settings on these pages"
+MOVE_TIP = ("Move the stack-up below the drill table, as FORMAT.md says. It asks first, then changes only the "
+            "lines it names in the drawing file.")
+MOVE_UNSAVED = ("Save or discard the changes in this window first (Apply): the move writes the drawing file and "
+                "would not see them.")
 PREVIEW_DELAY = 1500          # ms after the last change before the sheet is drawn again
 MAX_BITMAP = 4096             # the widest bitmap drawn from the SVG; a bigger zoom scales it
 MIN_ZOOM, MAX_ZOOM = 0.5, 24.0
@@ -823,6 +827,9 @@ class PreviewFeed:
         self.gen, self.images, self.sheets = 0, {}, 1        # images: sheet -> (gen, svg bytes)
         self.error = ""
         self.said = ""                       # what the last drawing says about the drawing file (stack-up labels)
+        self.meets = False                   # the last drawing warned that the stack-up meets the drill table
+        self.move_off = lambda: ""           # why Move stack-up is off now ("" when it is on); the dialog sets these
+        self.move = lambda: None             # what Move stack-up does
         self.active = self.closed = self.paused = False
         self.running, self.queued, self.timer, self.last = None, {}, None, None
 
@@ -917,6 +924,7 @@ class PreviewFeed:
         if self.closed:
             return
         self.running, self.sheets, self.said = None, n, "" if err else said
+        self.meets = not err and older_stackup.LEAD in said
         if err:
             self.error = SAVE_FIRST if err.startswith(spec.UNSET_START) else plain_error(err)
             self.images.pop(sheet, None)    # never leave the last good drawing up as if it were the current one
@@ -966,7 +974,7 @@ class SheetPane(wx.Panel):
         top = wx.BoxSizer(wx.HORIZONTAL)
         top.Add(self.choice, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
         self.buttons = []
-        self.btn_refresh = self.refresh_tip = None
+        self.btn_refresh = self.refresh_tip = self.btn_move = None
         if big:
             self.zoom_label = wx.StaticText(self, label="Zoom 100%", style=wx.ALIGN_RIGHT)
             self.zoom_label.SetMinSize((self.zoom_label.GetTextExtent("Zoom 2400%")[0] + 6, -1))
@@ -997,6 +1005,11 @@ class SheetPane(wx.Panel):
                 self.buttons.append(b)
                 if label == "Refresh preview":
                     self.btn_refresh, self.refresh_tip = b, tip
+            self.btn_move = wx.Button(self, label="Move stack-up")      # only while the drawing warns (#72)
+            self.btn_move.Bind(wx.EVT_BUTTON, lambda e: self.feed.move())
+            self.btn_move.Show(False)
+            top.Add(self.btn_move, 0, wx.RIGHT, 6)
+            self.buttons.append(self.btn_move)
             _tip("Double-click to enlarge", self.view)
         _tip("Which drawing sheet to show", self.choice)
         _tip("What the sheet shows: the board file as last saved, with the settings in this dialog "
@@ -1042,11 +1055,26 @@ class SheetPane(wx.Panel):
 
     status_text = ""
 
+    def _sync_move(self):
+        """Move stack-up: shown while the last drawing warns that the stack-up meets the drill table; off, with
+        the reason as its hover text, while the dialog says it cannot run now (unsaved edits, Generate)."""
+        b, f = self.btn_move, self.feed
+        if not b:
+            return
+        if b.IsShown() != f.meets:
+            b.Show(f.meets)
+            self.Layout()
+        if f.meets:
+            why = f.move_off()
+            b.Enable(not why)
+            _tip(why or MOVE_TIP, b)
+
     def update(self):
         f = self.feed
         if self.btn_refresh:
             self.btn_refresh.Enable(not f.gone)
             _tip(f.gone or self.refresh_tip, self.btn_refresh)
+        self._sync_move()
         two = f.sheets > 1
         if self.choice.IsShown() != two:
             self.choice.Show(two)
@@ -1130,6 +1158,7 @@ class SpecDialog(wx.Dialog):
         self._custom_n = -1
         self.presets = self.lib.preset_list()
         self.feed = PreviewFeed(self._drawing_now, cli_exe, before=self.reload_facts)
+        self.feed.move_off, self.feed.move = self.move_off, self.on_move_stackup
         self.big = None                        # the enlarged window, while it is open
         self.generate_fn, self.draft_fn = generate, create_draft
         self.mode = spec.window_mode(self.toml_path.exists(), create_draft is not None)
@@ -1278,6 +1307,7 @@ class SpecDialog(wx.Dialog):
             self.btn_ok.Enable(not s.conflicts and free)
             self.btn_apply.Enable(not s.conflicts and dirty and free)
             self.btn_cancel.Enable(not self.running)
+            self.feed.notify()                  # Move stack-up follows the unsaved edits and Generate
             self._sync_window()
             for i in range(self.book.GetPageCount()):
                 page = self.book.GetPage(i)
@@ -1669,6 +1699,37 @@ class SpecDialog(wx.Dialog):
         """What the preview draws: the board, the drawing file as it will be saved (with the draft's samples
         switched on in the window), the settings as they are now."""
         return self.pcb, self.draw.text, spec.copy_table(self.table)
+
+    def move_off(self):
+        """-> why Move stack-up cannot run now, or "" (tests replace nothing: it reads the dialog's state)."""
+        if self.running:
+            return "Generate is running."
+        if self.feed.gone:
+            return self.feed.gone
+        if self._unsaved():
+            return MOVE_UNSAVED
+        return ""
+
+    def on_move_stackup(self):
+        """Move stack-up: after one question, apply FORMAT.md's recipe to the drawing file on disk
+        (older_stackup.fix_file: only those lines change), read the file again and draw the preview again."""
+        if self.move_off():
+            return
+        try:
+            text = self._toml_text()
+            rows = older_stackup.find(self.pcb, text)
+            if rows and not self.confirm("Move stack-up", older_stackup.question(text, rows, self.toml_path.name),
+                                         yes="Move", no="Cancel"):
+                return
+            if rows:
+                older_stackup.fix_file(self.toml_path, rows)
+        except (FabError, OSError) as e:
+            wx.MessageBox(str(e), "FabSpec", wx.OK | wx.ICON_ERROR, self)
+            return
+        self.draw = spec.DrawText(self._toml_text())        # what is on disk now
+        self.feed.meets = False                              # the next drawing says whether it is still needed
+        self.feed.refresh_now()
+        self.refresh()
 
     def _drawing_changed(self):
         """The window added items to the drawing: use them for the lists and the preview."""

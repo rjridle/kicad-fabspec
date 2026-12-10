@@ -214,7 +214,9 @@ picture stays, marked "Updating preview…", until the new one is ready. If the 
 two sheets, choose which one to show. Double-click the preview, or press **Enlarge**, for
 a window you can resize and maximise: zoom with the buttons or the mouse wheel, drag to
 move, **Fit to window** to go back, Escape to close. A problem shows as one line under
-the preview.
+the preview. When an older drawing's stack-up meets the drill table, the line says so and a **Move
+stack-up** button appears beside Refresh preview: it asks once, then applies FORMAT.md's hand edit
+("Moving the stack-up of an older drawing") to the drawing file, and nothing else moves.
 
 **Board Setup.** Ten settings come from KiCad's Board Setup and nowhere else: the layer
 count, thickness, outer and inner copper weight, surface finish, solder mask and legend
