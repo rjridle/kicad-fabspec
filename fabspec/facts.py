@@ -11,7 +11,8 @@ draft.py.  The names:
                      oval's longer size, or None for a round hole; ref/num/pad = the
                      footprint reference, pad number and index in fp(ref).pads (None for a
                      via); kind = "through", "blind", "micro" or "buried" for a via, None
-                     for a pad; layers = the via's two copper layers.
+                     for a pad; layers = the via's two copper layers; axis = a slot's
+                     long axis on the board, a unit vector (None for a round hole).
   count_holes(d, plated=None, via=None, slot=None)
                      how many holes have drill d (to 1e-4 mm); plated/via True or False to
                      count only those; slot False = round holes only, or a length (1e-4).
@@ -92,15 +93,18 @@ def read(root):
             dx, dy = rel[0], rel[1]
             pos = P(at[0] + dx * math.cos(a) + dy * math.sin(a), at[1] - dx * math.sin(a) + dy * math.cos(a))
             oval = "oval" in dr[1:] and len(sizes) > 1 and abs(sizes[0] - sizes[1]) > 1e-6
+            pa = math.radians(rel[2]) if len(rel) > 2 else 0.0          # the pad's angle on the board
+            lx, ly = (1.0, 0.0) if oval and sizes[0] > sizes[1] else (0.0, 1.0)
             holes.append(Obj(pos=pos, drill=min(sizes[:2]) if oval else sizes[0],
                              slot=max(sizes[:2]) if oval else None, plated=pd[2] == "thru_hole",
-                             via=False, ref=ref, num=pd[1], pad=i, kind=None, layers=None))
+                             via=False, ref=ref, num=pd[1], pad=i, kind=None, layers=None,
+                             axis=(lx * math.cos(pa) + ly * math.sin(pa), -lx * math.sin(pa) + ly * math.cos(pa)) if oval else None))
     vias = []
     for v in kids(root, "via"):
         lay = kid(v, "layers")
         layers = tuple(lay[1:3]) if lay else ()
         vias.append(Obj(pos=P(*nums(kid(v, "at"), 2)), drill=nums(kid(v, "drill"))[0], slot=None, plated=True,
-                        via=True, ref=None, num=None, pad=None, kind=_via_kind(v, layers), layers=layers))
+                        via=True, ref=None, num=None, pad=None, kind=_via_kind(v, layers), layers=layers, axis=None))
     holes += sorted(vias, key=lambda h: (h.pos.y, h.pos.x))
 
     def count_holes(dia, plated=None, via=None, slot=None):

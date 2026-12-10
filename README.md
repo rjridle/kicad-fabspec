@@ -331,9 +331,11 @@ itself:
   items and of any footprint graphics past the edge: the profile frame under a one-line
   "BOARD PROFILE, ALL AROUND" callout, the position frame carrying datum B's symbol, with one
   leader to datum B's hole (with the frames off, datum B's own symbol stands on the hole). A
-  leader crosses the board only on its last stretch, from the edge nearest its hole; where it
-  meets a hole tag's leader on the same hole, the two keep 0.5 mm. When no
-  spot is clear, the draft says so and the frame's comment does too. Switch the element on in the window (Drawing elements page,
+  frame's leader crosses the board only on its last stretch, from the edge nearest its hole. The
+  hole tags go off the board too, after the frames: each with one straight leader to a hole of
+  its row (a slot: to the slot's outline), crossing one edge at most 45° off square, shortest
+  first. Two leaders on the same hole keep 0.5 mm there. When no
+  spot is clear, the draft says so and the item's comment does too: move it by hand. Switch the element on in the window (Drawing elements page,
   or tick its note) to uncomment them, or uncomment them by hand. Either way, check the
   positions by eye and fill the TBD values in `[spec.values]`. The frames take the
   position and profile tolerances from the spec when it has them. An element with no items and
