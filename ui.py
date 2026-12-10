@@ -6,6 +6,8 @@ starts it with its API socket in the environment.
 Flow (docs: README.md "The FabSpec window"):
   1. KiCad() -> get_board(); the board file is
      Path(board.get_project().path) / board.name.
+     One FabSpec per board (fabspec/single.py): when another process already owns the board's lock,
+     this one raises that window (Windows) or says so (elsewhere) and ends, with no log line.
   2. Pre-flight, before anything is touched: fabrication/fab_drawing.toml, if there is one,
      parses; pypdf and reportlab import; KiCad reports a kicad-cli binary.
   3. gui.fabspec_window(parent, pcb, toml, facts=..., cli_exe=..., generate=..., create_draft=...,
@@ -49,7 +51,7 @@ import time
 import traceback
 from pathlib import Path
 
-from fabspec import FabError
+from fabspec import FabError, single
 
 ACTIONS = ("fabspec",)
 TITLE = "FabSpec"
@@ -520,6 +522,9 @@ def _action(kind, log, ctx):
     from fabspec import gui
     _APP = wx.App.Get() or gui.make_app()
     kicad, board, pcb = _connect()
+    if not single.acquire(single.key_for(pcb)):         # FabSpec is already open for this board
+        single.raise_open(single.window_title(pcb), _message)
+        return                                          # ctx["pcb"] stays None: no log line for a no-op click
     ctx["pcb"] = pcb
     log.append(f"action {kind} on {pcb}")
     exe = preflight(pcb, kicad.get_kicad_binary_path)

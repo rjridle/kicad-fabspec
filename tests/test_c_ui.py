@@ -376,6 +376,8 @@ class FabSpecFlow(Scratch):
         import fabspec
         self.calls = []                         # what the stub window was given
         self.window_does = lambda kw: None      # the stub window's behaviour
+        self.owns = True                        # what single.acquire answers (False: another FabSpec has the board)
+        self.raised = []                        # the titles single.raise_open was asked to raise
         self.board = mock.Mock()
         self.kicad = SimpleNamespace(get_board=lambda: self.board,
                                      get_kicad_binary_path=lambda name: self.exe)
@@ -388,6 +390,9 @@ class FabSpecFlow(Scratch):
                         mock.patch.object(ui, "_connect", lambda: (self.kicad, self.board, self.pcb)),
                         mock.patch.object(ui, "board_facts_ipc", lambda board, pcb, log: {"facts": 1}),
                         mock.patch.object(ui, "board_still_open", lambda k, p: True),
+                        mock.patch.object(ui.single, "acquire", lambda key: self.owns),
+                        mock.patch.object(ui.single, "raise_open",
+                                          lambda title, say: self.raised.append(title)),
                         mock.patch.object(ui, "_message", lambda *a, **k: self.fail(f"message box: {a}")),
                         mock.patch.object(ui, "open_path", lambda p: self.fail("opened a path"))):
             patcher.start()
@@ -408,6 +413,22 @@ class FabSpecFlow(Scratch):
         self.assertEqual((pcb, toml), (self.pcb, self.fab / "fab_drawing.toml"))
         self.assertEqual((kw["facts"], kw["cli_exe"]), ({"facts": 1}, self.exe))
         self.assertTrue(callable(kw["generate"]))
+
+    def test_a_second_click_raises_the_open_window_and_does_nothing_else(self):
+        self.toml()
+        self.owns = False
+        ui.run_action("fabspec")                # _message and open_path fail the test if called
+        self.assertEqual(self.calls, [])        # no window
+        self.assertEqual(self.raised, ["FabSpec \u2014 demo.kicad_pcb"])
+        self.assertFalse((self.fab / "fabspec.log").exists())       # no log line for a no-op click
+
+    def test_the_lock_is_asked_for_by_the_board_file(self):
+        asked = []
+        with mock.patch.object(ui.single, "acquire", lambda key: asked.append(key) or True):
+            ui.run_action("fabspec")
+        self.assertEqual(asked, [ui.single.key_for(self.pcb)])
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(self.raised, [])
 
     def test_no_toml_passes_create_draft_and_a_toml_does_not(self):
         ui.run_action("fabspec")
