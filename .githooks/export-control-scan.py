@@ -16,7 +16,7 @@ files via their XML; zip archives member by member. Other binaries
 
 The modes: --staged (pre-commit; the default with no argument), --push (pre-push
 ref lines on stdin), --tree (every tracked file at HEAD) and --files (files on disk;
-used by the ITAR guard hook, claude/hooks/). Never bypass with --no-verify; see
+RELEASING.md runs it on the release zip). Never bypass with --no-verify; see
 .githooks/README.md.
 
 Usage:

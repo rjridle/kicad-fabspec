@@ -13,7 +13,7 @@ Outputs:
   None (reads only). Defines __version__ and FabError; prints nothing on import.
 
 Library: imported by ui.py, every module of this package and the command-line shims
-bin/fab-package and bin/fab-drawing-plot
+bin/fab-package, bin/fab-drawing-plot and bin/fab-drawing-edit.py
 """
 
 __version__ = "0.3.0"

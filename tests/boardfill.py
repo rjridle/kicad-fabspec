@@ -1,12 +1,12 @@
 """boardfill.py -- fill the board facts that Board Setup leaves unset, for tests
 
 FabSpec takes ten settings from Board Setup only and refuses a board that leaves one unset
-(spec.resolve, strict).  Many tests use boards (fixtures, the Trailblazer boards) that leave
+(spec.resolve, strict).  Many tests use boards (fixtures, real boards) that leave
 the finish or the mask or legend colour unset; they test something else, so they run with
 `filled()` facts, through `patch()`.  A test of the refusal itself uses the unfilled facts.
 
 Two ways, for two kinds of board:
-- a COPY of a real board (the Trailblazer boards): `fill_file(pcb)` patches the copied .kicad_pcb's
+- a COPY of a real board: `fill_file(pcb)` patches the copied .kicad_pcb's
   stackup so it states the finish and the mask and legend colours.  Never call it on an original.
 - a fixture board that no test of Board Setup reads: filled(facts) -> a copy of `facts` with FILL's
   values where a fact is unset (None, "", "None", "Not specified"); patch() -> a mock patch of

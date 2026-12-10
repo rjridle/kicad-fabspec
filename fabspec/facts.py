@@ -6,7 +6,7 @@ the same).  `read(root)` returns the same names from a parsed board (drawing.par
 draft.py.  The names:
 
   holes()            every drilled hole: Obj(pos, drill, slot, plated, via, ref, num, pad,
-                     kind, layers).  Pads first (footprint order, then pad order), then
+                     kind, layers, axis).  Pads first (footprint order, then pad order), then
                      vias.  drill = the hole diameter (an oval's smaller size); slot = the
                      oval's longer size, or None for a round hole; ref/num/pad = the
                      footprint reference, pad number and index in fp(ref).pads (None for a
@@ -36,7 +36,7 @@ Usage:
 Outputs:
   None (reads only): the functions return the names; nothing is written or printed.
 
-Library: imported by drawing.py (the namespace hook) and draft.py
+Library: imported by drawing.py (the namespace hook), draft.py and spec.py (COPPER_OZ_MM)
 """
 import math
 

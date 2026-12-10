@@ -78,7 +78,7 @@ MARGIN = (10.0, 16.0, 35.0, 22.0)   # around the outline: left, top (dimension),
 GOOD = (182.88, 96.52)           # the board centre a move aims for (72 x 38 grid steps)
 GRID = 2.54
 VDIM_CLEAR = 17.0                # a right-side callout's knee is at least this far right of X1 (vdim at X1 + 12)
-CLEAR = 1.0                      # the profile and position frame samples keep this from every other item (issue 73)
+CLEAR = 1.0                      # a sample (datum, frame or hole tag) keeps this from every item placed before it (#73, #77)
 SAME_HOLE = 0.5                  # but a leader keeps only this from another leader's end on the same hole
 TAG_R = 2.4                      # Draw.tag's circle
 TAG_HOLES = 8                    # a hole tag tries the spots of its row's 8 holes nearest the outer outline
@@ -260,7 +260,7 @@ def remark(hs):
     return ", ".join(kinds)
 
 
-# ---------------------------------------------------------------- sample placement (issue 73)
+# ---------------------------------------------------------------- sample placement (#73, #77)
 # What drawing.Draw draws, as shapes in sheet mm for the samples' spot search: ("seg", a, b) or
 # ("box", x0, y0, x1, y1). Text: CH x size per character, 1.2 x size high (a stroke font's cap height).
 def text_box(s, at, size=None, just=""):
@@ -484,7 +484,7 @@ class Draft:
 
     def note(self, *ids):
         """'NOTE {note['id']}' for the first of `ids` that is shown, else '': the drawing prints the
-        note's number, so the citation follows renumbering (plugin TODO 7)."""
+        note's number, so the citation follows renumbering."""
         i = next((i for i in ids if i in self.note_no), None)
         return f"NOTE {{note['{i}']}}" if i else ""
 
@@ -912,9 +912,10 @@ class Draft:
                     [f"design data table: {src}; the zip takes its file cells when there is no README.txt"])
 
     def todo_items(self):
-        """Commented-out items, ready to use: datums B and C, the frames, one hole tag per drill row. The
-        profile and position frame samples, then the hole tags, go to the first spot clear of everything
-        placed before them (free_spot)."""
+        """Commented-out items, ready to use: datums B and C, the frames, one hole tag per drill row (off
+        the board, its leader to a hole). Datum C's sample when there is no hole, the profile and position
+        frame samples, then the hole tags, go to the first spot clear of everything placed before them
+        (free_spot)."""
         b, refs = self.board, ref_counts(self.root)
         X0, Y0, X1, Y1 = b.edge_bbox
         out = ["# ------------------------------------------------------------------ TODO (sheet 1)\n",
@@ -935,8 +936,8 @@ class Draft:
             out.append(item(1, {"type": "datum", "group": "datums", "letter": "C", "box": f"P(X0 - 8, {ec}.y)",
                                 "tip": f"{ec} + P(-{n4(hc.drill / 2)}, 0)", "base": "v"},
                                 ["datum C (sample: the hole nearest the bottom left)"], off=True))
-            # the triangle's base on the hole's outline, outside it (#76); B's stand-in is never drawn with
-            # the frames, the only items placed after this, so only C is marked
+            # the triangle's base on the hole's outline, outside it (#76); only C is marked: B's stand-in is
+            # drawn only while the position frame, placed after this, is off
             self.mark("datum C", datum_shapes((X0 - 8, hc.pos.y), (hc.pos.x - hc.drill / 2, hc.pos.y), "v"))
         else:
             out.append(item(1, {"type": "datum", "group": "datums", "letter": "B", "box": "P(X0 - 8, C.y)",
@@ -991,9 +992,10 @@ class Draft:
 
     def free_spot(self, what, spots):
         """-> (the first of `spots` whose shapes keep CLEAR from every mark, the notes column, the table
-        column down to its tables' end, the title block and the sheet border, and whose leaders run inside
-        the outline no more than the spot's `inside` mm (0 when absent), None); when no spot does, (the
-        first spot, a comment saying so), and the report says so too. A leader shape and a mark that both
+        column down to its tables' end, the title block, the sheet 1b notes area under the view and the sheet
+        border, and whose leaders run inside the outline no more than the spot's `inside` mm (0 when
+        absent), None); when no spot does, (the first spot, a comment saying so), and the report says
+        so too. A leader shape and a mark that both
         end on the spot's `hole` (centre, r), such as a hole tag's leader, keep only SAME_HOLE: two
         leaders on one hole meet there."""
         B, Y1 = BORDER, self.board.edge_bbox[3]

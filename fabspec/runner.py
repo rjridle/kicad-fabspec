@@ -7,13 +7,17 @@ Usage:
   Cli(exe=None, timeout=900).run(args, cwd) -> stdout + stderr text
   kicad_config_dir(version=None)  KiCad's settings folder for `version` ("10.0"), else the newest
   replace_file(tmp, dst)          move `tmp` over `dst` (atomic where the OS allows)
+  denied_message(dst)             the FabError text for a PermissionError writing over `dst`
+  TEMPLATES                       the templates/ folder of the tree (the drawing sheets, the color theme)
 
 Outputs:
   None of its own: kicad-cli's output comes back as a string, never printed. FabError for a
-  missing kicad-cli, a non-zero exit (command, exit code, last 20 lines), no KiCad settings
-  folder, a read-only destination file, or one open in another program.
+  missing kicad-cli, one that can't be run or runs past the timeout, a non-zero exit (command,
+  exit code, last 20 lines), no KiCad settings folder, a read-only destination file, or one open
+  in another program.
 
-Library: imported by plot.py, export.py, package.py and assembly.py
+Library: imported by plot.py, export.py, package.py, assembly.py, preview.py, spec.py, gui.py,
+ui.py and the shims bin/fab-package and bin/fab-drawing-plot
 """
 import os
 import re

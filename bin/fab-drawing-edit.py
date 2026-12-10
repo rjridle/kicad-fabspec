@@ -24,7 +24,8 @@ Outputs:
   in place only to correct its typed stack-up labels. Prints
   "fab-drawing-edit: BOARD: removed N drawing items, wrote M..." on stdout, with each
   correction listed. On an error it prints "fab-drawing-edit: MESSAGE" on stderr,
-  leaves BOARD untouched and exits 1.
+  leaves BOARD untouched and exits 1; a wrong number of arguments prints the usage line on
+  stderr and exits 1 too.
 """
 import sys
 from pathlib import Path

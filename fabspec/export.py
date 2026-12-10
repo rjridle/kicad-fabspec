@@ -14,7 +14,8 @@ Defaults (the [export] table of fab_drawing.toml overrides them, see FORMAT.md):
   kicad-cli pcb export ipcd356 -o fabrication/gerbers/<name>.d356 BOARD
   kicad-cli pcb export pos --format csv --units mm --side both --use-drill-file-origin
             -o fabrication/PnP/<name>-all-pos.csv BOARD            (only with [export] pnp = true)
-`--drill-origin plot` is used exactly when the board has (useauxorigin yes).  The IPC-D-356
+`--drill-origin plot` is used when the board has (useauxorigin yes), unless [export] drill_origin
+says "plot" or "absolute".  The IPC-D-356
 netlist (the bare-board electrical test reference, IPC-9252) goes with the Gerbers, unless
 [export] netlist = false.  The position file (pick-and-place) is written only with
 [export] pnp = true, to fabrication/PnP/<name>-all-pos.csv with LF line endings.

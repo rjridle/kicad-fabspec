@@ -11,8 +11,8 @@ newest KiCad's colors folder each run. If BOARD's .kicad_pro points at a project
 a sheet that differs from the template, a warning says so.
 
 Needs kicad-cli (10) on PATH (on WSL, a wrapper that runs the Windows kicad-cli.exe), Python 3.11+ and
-pypdf. When pypdf can't be imported it re-runs itself under `uv run --with` the pypdf
-pin from requirements.txt. On WSL the Windows KiCad settings
+pypdf. When pypdf can't be imported it re-runs itself under `uv run --with` the pins
+from requirements.txt (pypdf, reportlab). On WSL the Windows KiCad settings
 folder comes from ~/.cache/dotfiles/winhome (written by install.sh).
 
 Usage:
@@ -21,8 +21,8 @@ Usage:
 
 Outputs:
   OUT.pdf (one page per sheet, PDF title from the title block), replaced only on
-  success; kicad-cli may create BOARD.kicad_prl. Prints "fab-drawing-plot: wrote OUT
-  (N sheets)" on stdout and "fab-drawing-plot: warning: ..." on stderr. On an error it
+  success; kicad-cli may create BOARD.kicad_prl. Prints nothing on stdout (plot.py
+  reports no "wrote" line) and "fab-drawing-plot: warning: ..." on stderr. On an error it
   prints "fab-drawing-plot: MESSAGE" on stderr and exits 1; bad usage exits 2.
 """
 import getopt

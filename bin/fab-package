@@ -25,9 +25,9 @@ Usage:
 Outputs:
   Under BOARD_DIR/fabrication/: <name>_FAB_DRAWING.pdf, gerbers/*, <name>.pdf (schematic),
   <zip name> (default <name>_fab_YYYY-MM-DD.zip), <name>_ASSEMBLY.pdf, as the action asks;
-  the board itself for the drawing step, which also corrects the typed stack-up labels of
-  fabrication/fab_drawing.toml that disagree with Board Setup (only those label strings;
-  FORMAT.md, "Typed stack-up labels"); for draft the toml at -o PATH (default
+  the board itself for the drawing step, which also removes the [spec] entries Board Setup has
+  made stale from fabrication/fab_drawing.toml and corrects its typed stack-up labels that
+  disagree with Board Setup (only those label strings; FORMAT.md, "Typed stack-up labels"); for draft the toml at -o PATH (default
   fabrication/fab_drawing.toml). Progress as "fab-package: MESSAGE" on stdout, warnings
   as "fab-package: warning: MESSAGE" on stderr. An error prints "fab-package: MESSAGE" on
   stderr and exits 1; bad usage exits 2.

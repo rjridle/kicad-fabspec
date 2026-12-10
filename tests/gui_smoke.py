@@ -6,9 +6,12 @@ By-hand smoke test of fabspec/gui.py with wx (KiCad's bundled Python on Windows)
 library), saves a PNG of every page, then drives the widgets by their handlers and checks the
 resulting `[spec]` table: a preset switch with one field locked, a Custom value, a note that
 cannot be ticked while its condition is false, a drawing element that a shown note relies on, a
-field the board states, the conflict list that disables OK, a modal Save, the Outputs page and
-the progress dialog.  With --real it opens the real library on PCB and TOML (scratch copies of a
-real board and its fab_drawing.toml, with or without a `[spec]`) and saves a PNG of every page.
+field the board states, Board Setup facts read again while the window is open, the conflict list
+that disables OK, a modal Save and the progress dialog, and the hover text.  With --real it opens
+the real library on PCB and TOML (scratch copies of a real board and its fab_drawing.toml, with
+or without a `[spec]`), saves a PNG of every page, checks the sheet preview and its enlarged
+window, then the FabSpec window: the Outputs page, Generate running, done and failed (a stub
+generate, which writes stub PDFs into the board folder's fabrication/), and draft mode.
 The theme is chosen on the command line; run once per theme.
 
 Usage:
@@ -20,8 +23,8 @@ Usage:
 its kicad_common.json); light and dark force the appearance.  The default is light.
 
 Outputs:
-  PNGs in OUT_DIR (initial-N-<page>.png and one per scenario in the fixture run, real-N-<page>.png
-  with --real), a working copy of the toml there, and "ok"/"FAIL" lines on stdout.  Exit status 0
+  PNGs in OUT_DIR (initial-N-<page>.png and one per scenario in the fixture run; real-N-<page>.png,
+  real-preview-*.png and window-*.png with --real), a working copy of the toml there, and "ok"/"FAIL" lines on stdout.  Exit status 0
   when every check passes, 1 when a check failed, 2 on a bad command line.  Look at the PNGs to
   check that each widget is present and nothing is clipped; the layout judgement is the user's.
 

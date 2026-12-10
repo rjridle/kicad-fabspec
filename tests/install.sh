@@ -8,8 +8,9 @@
 # while copying leaves the old install whole (no mix of old and new), --check exit
 # codes, a bad kicad_common.json, that what package-exclude.txt lists stays out (and a
 # missing list is an error), that this repo installs without its tests and tools and with
-# the same files as the release zip, and that the folder of the plugin's earlier identifier
-# is removed only when provably ours. Never touches a real KiCad or Documents folder.
+# the same files as the release zip, that a git checkout installs and zips only the files git
+# tracks (any other folder, or git missing, failing or hanging: every file, quietly), and that
+# the folder of the plugin's earlier identifier is removed only when provably ours. Never touches a real KiCad or Documents folder.
 # Run it by hand or through tests/check.sh.
 #
 # Usage:

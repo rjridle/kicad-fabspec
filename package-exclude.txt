@@ -22,7 +22,7 @@ __pycache__
 .githooks/
 .github/
 
-# the repo's own tools, tests and documents
+# the repo's own tools, tests and working documents (README.md, FORMAT.md and LIBRARY.md ship)
 bin/
 tools/
 tests/
