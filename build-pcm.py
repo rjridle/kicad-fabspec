@@ -3,14 +3,14 @@
 
 Packs this folder into dist/<identifier>-<version>.zip, which KiCad installs with
 Plugin and Content Manager -> "Install from File...". The identifier and version
-come from metadata.json, whose version must also be the one in
-fabspec/__init__.py and plugin.json's identifier must match.
+come from metadata.json; its version must also be the one in fabspec/__init__.py
+and its identifier plugin.json's.
 
 The zip holds:
   metadata.json        a copy of this folder's, with "install_size" added
   plugins/             this folder's files that git tracks (every file when this is not a
                        git checkout), minus what package-exclude.txt lists (tests, tools,
-                       caches, git files, repo documents, metadata.json (the root one
+                       caches, git files, working documents, metadata.json (the root one
                        above), build-pcm.py and the icon tools)
   resources/icon.png   icons/icon-64.png
 
@@ -25,7 +25,7 @@ Outputs:
   OUTDIR (default: dist/ next to this script) gets <identifier>-<version>.zip. The
   zip's path, size and SHA-256 are printed (the last two are what a repository
   entry in a PCM index needs as download_size and download_sha256). Exit status 1
-  on a version or identifier mismatch or a missing file.
+  on a version or identifier mismatch or a missing file; 2 on bad arguments.
 """
 import hashlib
 import importlib.util

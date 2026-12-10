@@ -23,8 +23,8 @@ Outputs:
   corrects in TOML the typed stack-up labels that disagree with Board Setup (only those label
   strings change; FORMAT.md, "Typed stack-up labels").  User-facing errors are raised as FabError.
 
-Library: imported by fabspec/package.py, draft.py and the command-line
-shims in bin/
+Library: imported by fabspec/package.py, draft.py, preview.py, older_stackup.py, facts.py, ui.py
+and the command-line shim bin/fab-drawing-edit.py
 """
 import copy
 import math
@@ -162,7 +162,7 @@ def arc_geom(s, m, e):
 class Board:
     def __init__(self, text):
         root = parse(text)
-        self.root = root  # the parse tree, for facts.extra (WP-B)
+        self.root = root  # the parse tree, which facts.extra reads
         setup = kid(root, "setup")
         o = kid(setup, "aux_axis_origin") if setup else None
         self.origin = P(*nums(o, 2)) if o else P(0, 0)
@@ -1379,7 +1379,9 @@ def _edit(data, text, pcb, toml_text=None, written=None):
         stack = ([stackup_message(fixes, name, written)] if fixes else []) + (
             ["warning: " + stackup_warning(stuck, name)] if stuck else [])
 
-    from . import older_stackup        # a stack-up that meets the drill table (an older drawing): FORMAT.md has the fix
+    # a stack-up that meets the drill table (an older drawing): the warning names the fix, FORMAT.md,
+    # "Moving the stack-up of an older drawing"; the window's Move stack-up button applies it
+    from . import older_stackup
     meets = older_stackup.check(d, off, two, data)
     if meets:
         stack = stack + ["warning: " + older_stackup.warning(meets)]

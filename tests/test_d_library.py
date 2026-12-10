@@ -3,8 +3,8 @@
 Checks the schema shape and unique ids, that every {v:} and {note:} placeholder resolves,
 that every `when` uses only known option ids and values, that every option, choice, note
 and preset carries a `cite`, that every option has `help`, every number and text option
-`suggest`, every note a `title`, and every `elements` id is a drawing element (contracts
-8.6).  Every `requires` names a real option and value; every preset and fixture resolves
+`suggest`, every note a `title`, and every `elements` id is a drawing element.  Every
+`requires` names a real option and value; every preset and fixture resolves
 with no conflicts; every single-option change and every suggestion, from each preset,
 still renders (with `requires` cascaded the way the GUI does).  The General PCB preset
 names no standard.  The acceptance fixtures in tests/fixtures/d/ must render their
@@ -33,7 +33,7 @@ LIB = TREE / "fabspec" / "library"
 FX = Path(__file__).resolve().parent / "fixtures" / "d"
 PRESETS = ("nasa-gsfc-class3a-space", "ipc-6012-class3", "ipc-6012-class2", "general-pcb")
 ELEMENTS_86 = ("outline_dims", "view_titles", "datums", "fcf", "drill_table", "hole_tags", "stackup",
-               "ddt", "notes", "list_of_material", "sheet2")      # contracts 8.6
+               "ddt", "notes", "list_of_material", "sheet2")      # the drawing elements
 CONFLICTS = hasattr(spec, "Conflict") and hasattr(spec, "change_value")
 # every element drawn: all on sheet 1, the design data table on sheet 2
 GROUPS = {**{e: {1} for e in ELEMENTS_86 if e not in ("ddt", "sheet2")}, "ddt": {2}}
@@ -219,7 +219,7 @@ class TestNotes(unittest.TestCase):
             self.assertIsInstance(els, list, n["id"])
             self.assertEqual(len(els), len(set(els)), n["id"])
             for e in els:
-                self.assertIn(e, ELEMENTS_86, f"note {n['id']!r}: element {e!r} is not in 8.6")
+                self.assertIn(e, ELEMENTS_86, f"note {n['id']!r}: element {e!r} is not a drawing element")
 
     def test_placeholders_resolve(self):
         for n in NOTES:

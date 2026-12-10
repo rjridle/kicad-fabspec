@@ -112,7 +112,8 @@ def main(outdir):
     # package-manager icon: white box on a rounded accent square
     bg = rounded_rect(0.02, 0.02, 0.98, 0.98, 0.16)
     shapes = [(bg, (0x1F, 0x77, 0xB4))]
-    shapes += [(s, (255, 255, 255)) for s, _ in glyph_package((0, 0, 0), (0, 0, 0))[:1]]
+    shapes += [(s, (255, 255, 255)) for s, _ in glyph_package((0, 0, 0), (0, 0, 0))[:1]]   # the body only;
+    # the hollow, lid and band follow in the accent square's colours
     shapes += [(rounded_rect(0.24, 0.43, 0.76, 0.79, 0.02), (0x1F, 0x77, 0xB4)),
                (rounded_rect(0.1, 0.18, 0.9, 0.36, 0.04), (255, 255, 255)),
                (rounded_rect(0.44, 0.18, 0.56, 0.79, 0.0), (255, 255, 255))]

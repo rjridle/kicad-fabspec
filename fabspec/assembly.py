@@ -1,8 +1,8 @@
 """assembly.py -- technician assembly drawing PDF for a KiCad board
 
-Library module of the fabspec plugin (imported by fabspec/package.py and the
-plugin's assembly action). Port of an earlier standalone script that needed
-LibreOffice and pdfunite; this one needs only kicad-cli, reportlab and pypdf.
+Library module of the fabspec plugin (imported by fabspec/package.py). Port of an earlier
+standalone script that needed LibreOffice and pdfunite; this one needs only kicad-cli,
+reportlab and pypdf.
 
 Reads <board>.kicad_pcb, fabrication/<name>_BOM.csv (exported from the
 schematic with kicad-cli when it is missing) and, if present,

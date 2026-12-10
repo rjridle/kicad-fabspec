@@ -204,9 +204,10 @@ board's drawing should too.
 
 - `profile_tol_half` is half of `profile_tol` (`.010 [0.25]` gives `.005 [0.13]`) unless a
   value is typed; a typed value that is not half gives a warning. TBD stays TBD.
-- A board whose copper finish is KiCad's **User defined** states no finish, so the `finish`
-  field takes its value from `[spec.values]` (for example `snpb`, electroplated and fused
-  tin-lead, which has no KiCad name).
+- A board whose copper finish is KiCad's **User defined** states no finish, so the run is
+  refused until a finish is chosen in Board Setup; a `[spec.values]` entry does not stand in
+  for it (FORMAT.md, `[spec]`). A finish in Board Setup that matches no choice's `value` or
+  `board` names shows as Custom, with that name as its text.
 
 ## After an edit
 

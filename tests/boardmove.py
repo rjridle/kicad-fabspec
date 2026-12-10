@@ -5,8 +5,8 @@ Test helper for the rule "every position in fab_drawing.toml is an offset from a
 feature, so the drawing follows a moved board".  Three parts:
 
 shift(text, dx, dy) moves the whole board by (dx, dy) mm.  It changes number tokens only and
-keeps every other byte.  What it moves, read from the board bytes of the four Trailblazer
-SPH/SQ/TOMB/LANGMUIR boards and the fixtures (KiCad 10 writes a footprint's pads, fp_* items
+keeps every other byte.  What it moves, read from the board bytes of four real
+boards and the fixtures (KiCad 10 writes a footprint's pads, fp_* items
 and properties relative to the footprint, and has no zones inside footprints):
 - the footprint's own (at X Y ROT), X and Y only; its children are not touched;
 - every top-level gr_* item (lines, arcs, circles, rects, polygons, text, text boxes),

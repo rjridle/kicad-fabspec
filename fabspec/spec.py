@@ -28,6 +28,8 @@ by Board Setup.
 A drawing element can be paired with notes (elements.toml `notes`): the two are on or off together.
 `element_change` / `note_change` (the window's logic) switch both; `resolve` only warns, in
 `Spec.warnings` and `Spec.out_of_step`, about a pair a file has out of step, and never rewrites it.
+Switching on an element that has only the draft's commented-out sample items (datums, frames, hole
+tags: `sample_blocks`) uncomments them in a `DrawText`, the window's copy of the drawing toml.
 
 Headless: standard library only, no wx.
 
@@ -35,7 +37,7 @@ Usage:
   from fabspec import spec
   lib = spec.load_library(BOARD_DIR)                    # built-in library plus fab_presets/ of the board
   facts = spec.board_facts(PCB)                         # what the board file states
-  table = spec.read_spec_table(TOML)                    # -> (data, [spec] table or None)
+  data, table = spec.read_spec_table(TOML)              # the toml's dict, its [spec] table or None
   s = spec.resolve(lib, table, facts, strict=True)      # -> Spec; raises FabError on a contradiction
   lines = spec.render_notes(s)                          # -> the LABEL|TEXT lines for [notes].text
   spec.write_spec(TOML, table)                          # saves [spec]: only what changed is edited, every other byte kept
@@ -50,8 +52,9 @@ Outputs:
   the toml it is given (comments and layout of the other lines stay), and follow_board, which
   removes only `Spec.stale` from it.  User-facing errors are raised as FabError; nothing is printed.
 
-Library: imported by fabspec/drawing.py (lazily, when the toml has a [spec] table), by
-fabspec/package.py and by fabspec/gui.py
+Library: imported by fabspec/gui.py, preview.py, draft.py and older_stackup.py; lazily by
+fabspec/drawing.py (when the toml has a [spec] table or its stack-up labels are checked),
+fabspec/package.py and ui.py (board facts)
 """
 import ast
 import dataclasses
@@ -356,8 +359,8 @@ def _fact_text(v):
 
 def _board_value(opt, facts, warnings):
     """-> (found, value, custom text) from the board fact named by the option's `from_board`.
-    A fact that is None, "", "None" or "Not specified" is not stated.  A choice option whose
-    fact matches no choice's `board` list gets "custom" with the fact's text upper-cased."""
+    A fact that is None, "", "None", "Not specified" or "User defined" is not stated.  A choice option
+    whose fact matches no choice's `board` list gets "custom" with the fact's text upper-cased."""
     key = opt.get("from_board")
     if not key:
         return False, None, None
@@ -472,7 +475,7 @@ class Conflict:
     keys: tuple           # the option or note ids involved
     message: str          # what contradicts what, in words
     fix: str              # what resolves it
-    kind: str = ""        # requires | required | note_when | alternatives | elements | note_ref
+    kind: str = ""        # 1 requires | 2 required | 3 note_when | 4 alternatives | 5 elements | 6 note_ref
 
 
 class Spec:
@@ -555,7 +558,7 @@ def _ruled_out(lib, opt, values, src):
 
 
 def resolve(lib, spec_table, facts, strict=True, groups=None, samples=None):
-    """-> Spec from library + the `[spec]` table + board facts (contracts sections 4 and 8).
+    """-> Spec from library + the `[spec]` table + board facts.
 
     `groups` is `item_groups(the drawing toml)`; without it a note's `elements` are not checked.
     `samples` is `DrawText.samples` (the groups the draft left as commented sample items): an
@@ -707,7 +710,7 @@ def resolve(lib, spec_table, facts, strict=True, groups=None, samples=None):
             if opt.get("from_board") == "thickness_in" and src[opt["id"]] == "board" \
                     and facts.get("thickness") is not None:
                 values[opt["id"]] = round(float(facts["thickness"]), 3)
-    half = _half_tol(values.get("profile_tol"))    # plugin TODO 5: the half value follows the total
+    half = _half_tol(values.get("profile_tol"))    # the half value follows the total
     if half and src.get("profile_tol_half") in ("default", "sets"):
         values["profile_tol_half"], src["profile_tol_half"] = half, "sets"
     elif half and str(values.get("profile_tol_half", "")).strip().upper() not in ("", "TBD", half):
@@ -1338,7 +1341,7 @@ def set_override(table, key, on):
 
 
 def set_preset(lib, table, facts, preset_id):
-    """-> a copy of `table` with the preset changed (contracts section 8.3).  Dropped: the
+    """-> a copy of `table` with the preset changed.  Dropped: the
     `values` and `custom` of every key the user has not locked, `overrides`, and the hand note
     toggles `notes.on` / `notes.off`.  Kept: `locked`, `notes.edits`, `notes.custom`, `elements`
     and `outputs`.  A lock on an option the board states is dropped (it follows the board)."""
@@ -1518,11 +1521,11 @@ def _note_chain(lib, nid):
 
 
 def _follow(lib, table, facts, groups, eid, on, samples=None):
-    """-> a copy of `table` with element `eid` on or off and the notes paired with it following:
+    """-> (a copy of `table` with element `eid` on or off and the notes paired with it following,
+    the elements switched with `eid`, `eid` first):
     switching off also switches off the child elements and their paired notes; switching on also
     switches on the parent elements, the child elements that were off only with it (and the notes
-    paired with all of those), and the parent notes of each paired note.
-    -> (the table, the elements switched with `eid` first)."""
+    paired with all of those), and the parent notes of each paired note."""
     t = set_element(table, eid, on)
     has = set(groups or ()) | set(samples or ())
     els = [eid]
@@ -1602,7 +1605,7 @@ def note_change(lib, table, facts, nid, want, groups, draw=None):
 
 
 # ---------------------------------------------------------------- the draft's sample items
-# fab_draft writes the items a board needs a person to place (datums B and C, the frames, the hole
+# The draft (draft.py) writes the items a board needs a person to place (datums B and C, the frames, the hole
 # tags) as commented-out items under a "TODO (sheet 1)" header.  Switching their element on in the
 # window uncomments them, so nothing is typed by hand.
 _TODO_HEADER = re.compile(r"^# -+ TODO \(sheet \d\)")
@@ -2305,8 +2308,8 @@ def _f(x):
 
 
 def _stated(v):
-    """The value, or None when KiCad uses it for "not specified" (None, "", "None", "Not specified")
-    or, for a colour, when it is a hex code (KiCad's "User defined" colour has no name to print)."""
+    """The value, or None when KiCad uses it for "not specified" (None, "", "None", "Not specified",
+    "User defined") or, for a colour, when it is a hex code (KiCad's "User defined" colour has no name to print)."""
     return None if v is None or (isinstance(v, str) and (_norm(v) in UNSET or re.fullmatch(
         r"#[0-9a-fA-F]{6,8}", v.strip()))) else v
 

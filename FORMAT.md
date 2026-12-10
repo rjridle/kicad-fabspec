@@ -122,9 +122,27 @@ Board facts and helpers available to expressions:
   zones(net)        zones of a net: [.name, .layer, .pts, .bbox, .c, .r]
                     (.pts samples arcs every 5 degrees; .r = half the
                     bounding-box width, the radius of a circular zone)
+  holes()           every drilled hole, pads first, then vias: [.pos, .drill,
+                    .slot (an oval's long size, else None), .plated, .via,
+                    .ref, .num, .pad, .kind, .layers, .axis]
+  count_holes(d, plated=None, via=None, slot=None)
+                    how many holes have drill d (mm); True or False counts
+                    only plated holes / vias or the others; slot=False only
+                    round holes, slot=<length> only slots that long
+  edge_lines        Edge.Cuts lines: [.a, .b], file order
 
-Board Setup facts (only with `[spec]`; a name the toml defines itself wins):
-  thickness         board thickness, mm
+Board Setup facts (a name the toml defines itself wins):
+  thickness         board thickness, mm (None when unset)
+  copper_layers     the number of copper layers
+  copper_finish     the copper finish as KiCad names it (e.g. "ENIG"), or None
+  stackup           every stack-up layer, top to bottom: [.name, .type,
+                    .thickness (mm), .material, .colour]
+  coppers           the copper layers of the stack-up, top to bottom
+  dielectrics       the other layers between them (core, prepreg), top to
+                    bottom, not mask, silkscreen or paste: same fields
+  oz_text(mm)       a copper thickness as ounces: 0.035 -> "1", 0.0175 -> "1/2",
+                    "TBD" when the thickness is unset
+and, only with `[spec]`:
   mask_colour       the solder mask colour as the library words it, e.g.
   legend_colour     "BLACK"; the silkscreen ink colour; "" when Board Setup
                     leaves it unset
@@ -132,12 +150,6 @@ Board Setup facts (only with `[spec]`; a name the toml defines itself wins):
                     "ELECTROLESS NICKEL IMMERSION GOLD (ENIG)", not KiCad's "ENIG"
   copper_oz         outer and inner copper weight as Board Setup gives them
   copper_oz_inner   (a number of ounces, or None when unset)
-  coppers           the copper layers of the stack-up, top to bottom:
-                    [.name, .type, .thickness (mm), .material, .colour]
-  dielectrics       the other layers between them (core, prepreg), top to
-                    bottom, not mask, silkscreen or paste: same fields
-  oz_text(mm)       a copper thickness as ounces: 0.035 -> "1", 0.0175 -> "1/2",
-                    "TBD" when the thickness is unset
 Each is read from Board Setup when the drawing is generated, so a label written
 with them ("{mask_colour} SOLDER MASK", "{oz_text(coppers[0].thickness)} OZ CU",
 "{inch(dielectrics[1].thickness)} [{dielectrics[1].thickness:.2f}] NOM",
@@ -306,8 +318,8 @@ is reported as one warning in the run's summary (an item whose group is switched
 ## `[export]`
 
 Optional. Without it the Gerbers, drills and schematic PDF are exported with the defaults
-below (`fabspec/export.py`); `--drill-origin plot` is used exactly when the board has
-`(useauxorigin yes)`.
+below (`fabspec/export.py`); `--drill-origin plot` is the default when the board has
+`(useauxorigin yes)`; `drill_origin` below overrides it.
 
 ```toml
 [export]
@@ -352,4 +364,4 @@ subfolder of `fabrication/`, such as `PnP/<name>-all-pos.csv`. Each is looked up
 `fabrication/gerbers/`, then `fabrication/`; `README.txt` goes last. A name inside the zip is flat
 (no folders). A line that names a file of the board with any other type stops the run with an
 error naming it, as a listed file that is not found does. Without a `README.txt` the Design Data Table's
-file cells are used and a message says so.
+file cells, plus the fab drawing PDF, are used and a message says so.

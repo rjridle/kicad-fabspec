@@ -11,7 +11,7 @@ Flow (docs: README.md "The FabSpec window"):
   2. Pre-flight, before anything is touched: fabrication/fab_drawing.toml, if there is one,
      parses; pypdf and reportlab import; KiCad reports a kicad-cli binary.
   3. gui.fabspec_window(parent, pcb, toml, facts=..., cli_exe=..., generate=..., create_draft=...,
-     read_facts=...) is the only dialog (read_facts re-reads the open board's facts when the window is
+     read_facts=..., board_open=...) is the only dialog (read_facts re-reads the open board's facts when the window is
      activated again and before Refresh preview and Generate, so Board Setup changes made while it is
      open are seen). It edits the spec, chooses the outputs and, on its Generate button,
      calls generate(outputs, report) in a worker thread: generate saves the board in KiCad
@@ -94,8 +94,8 @@ def open_path(path):
 
 
 def steps_for(chosen=None):
-    """package.run steps for the outputs chosen in the window (no "drawing" in them: the
-    drawing is always written first), in package.STEPS order."""
+    """package.run steps for the outputs chosen in the window: "drawing" always, first (the
+    drawing is always written), then the chosen others in package.STEPS order."""
     from fabspec import package
     return ["drawing"] + [s for s in package.STEPS if s in (chosen or []) and s != "drawing"]
 
@@ -265,7 +265,7 @@ def board_facts_ipc(board, pcb=None, log=None):
     finish, impedance and edge settings need KiCad 10.0.6) leaves its keys from the file too.
     `log.append` is told which.
 
-    Shapes of the new keys: impedance_controlled and edge_plating are bool; edge_connector is
+    Shapes of some keys: impedance_controlled and edge_plating are bool; edge_connector is
     None, "yes" or "bevelled" (the file's words); blind_buried_vias (blind, buried and
     blind/buried vias) and micro_vias are counts."""
     from fabspec import spec

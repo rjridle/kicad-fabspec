@@ -11,7 +11,7 @@ newest installed KiCad (kicad_plugin), so every machine has the same plugin.
 What it changes, and nothing else:
 - PLUGINS_DIR/<identifier>/ (the identifier is the one in the tree's plugin.json)
   gets a copy of the tree, minus what SOURCE_DIR/package-exclude.txt lists (tests, tools,
-  caches, git files, the repo documents and the packaging scripts; build-pcm.py reads the same
+  caches, git files, the repo's working documents and the packaging scripts; build-pcm.py reads the same
   file, so the zip and this copy hold the same files). When SOURCE_DIR is a git checkout only the
   files git tracks are copied (an untracked or git-ignored file, such as a local settings file or a
   virtual environment, is not); when it is not one, or git is missing or fails, every file in it

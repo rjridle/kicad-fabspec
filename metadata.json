@@ -2,7 +2,7 @@
   "$schema": "https://go.kicad.org/pcm/schemas/v2",
   "name": "FabSpec",
   "description": "Fabrication drawing, Gerbers, fab package zip and assembly drawing for a KiCad board",
-  "description_full": "Writes a B-size GSFC 500-PG-8700.2.5 printed-wiring-board fabrication drawing (dimensioned sheet and notes sheet) into the board from a fab_drawing.toml file, plots it to PDF, exports Gerbers, drill files and the schematic PDF, zips the fab package listed in the board's README.txt, and builds a four-page technician assembly drawing (notes and parts list, top and bottom views, 3D renders). Includes a spec editor with built-in standards presets (IPC-6012 Class 2/3, NASA GSFC Class 3/A space). Needs KiCad 10 with the API server enabled and internet access on the first run to install its Python dependencies.",
+  "description_full": "Writes a B-size GSFC 500-PG-8700.2.5 printed-wiring-board fabrication drawing (dimensioned sheet and notes sheet) into the board from a fab_drawing.toml file, plots it to PDF, exports Gerbers, drill files, the IPC-D-356 netlist and the schematic PDF, zips the fab package listed in the board's README.txt, and builds a four-page technician assembly drawing (notes and parts list, top and bottom views, 3D renders). Includes a spec editor with built-in presets (General PCB, IPC-6012 Class 2/3, NASA GSFC Class 3/A space). Needs KiCad 10 with the API server enabled and internet access on the first run to install its Python dependencies.",
   "identifier": "com.github.rjridle.kicad-fabspec",
   "type": "plugin",
   "author": {
