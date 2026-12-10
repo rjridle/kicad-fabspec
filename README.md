@@ -275,7 +275,7 @@ and writes a starter `fabrication/fab_drawing.toml`, ready for Generate.
 - the board: its outline, holes, vias, physical stack-up and title block;
 - the presets;
 - the `.kicad_pro`, for the report below; it is never edited;
-- the files already in `fabrication/gerbers/`, if any, for the Design Data Table.
+- the files already in `fabrication/gerbers/`, if any, for the Design Data Table (with none, the board's Plot settings: the table lists the Gerber layers they export; KiCad keeps a change in its Plot dialog only when you press Plot, and the draft reads the saved board).
 
 **Writes:** only the toml. If `fabrication/fab_drawing.toml` exists, it stops and changes
 nothing: move the file away to draft again. The board and the project are not touched.

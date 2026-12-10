@@ -434,6 +434,25 @@ def gap(s, t):
 
 
 # ---------------------------------------------------------------- the draft
+# KiCad 10's plot selection for a board with no (pcbplotparams (layerselection)): pcb_plot_params.cpp, plus all copper
+DEFAULT_PLOT = ("F.SilkS", "B.SilkS", "F.Mask", "B.Mask", "F.Paste", "B.Paste", "Edge.Cuts")
+
+
+def plot_layers(root):
+    """-> the set of layer names the board's Plot settings export as Gerbers, which `kicad-cli pcb export gerbers
+    --board-plot-params` writes.  (setup (pcbplotparams (layerselection 0x...))) is a bit mask of the layer ids in
+    the board's (layers) table: bit N is the layer with id N, and the groups are written most significant first,
+    so the last one holds bits 0-31.  A board with no layerselection gets KiCad 10's default selection."""
+    table = {e[1]: int(e[0]) for e in (drawing.kid(root, "layers") or [])[1:]
+             if isinstance(e, list) and len(e) > 1 and e[0].isdigit()}
+    sel = drawing.kid(drawing.kid(drawing.kid(root, "setup") or [], "pcbplotparams") or [], "layerselection")
+    try:
+        mask = int(sel[1].replace("_", ""), 16)
+    except (TypeError, ValueError, IndexError):
+        return {n for n in table if n.endswith(".Cu")} | set(DEFAULT_PLOT)
+    return {n for n, i in table.items() if mask >> i & 1}
+
+
 class Draft:
     def __init__(self, pcb, preset, today, report):
         self.pcb, self.preset, self.today, self.report = Path(pcb), preset, today, report
@@ -860,26 +879,34 @@ class Draft:
         std = []
         for i, c in enumerate(cu, 1):
             where = "PRIMARY" if c == "F.Cu" else "SECONDARY" if c == "B.Cu" else "INNER"
-            std.append((f"{nm}-{c.replace('.', '_')}.gbr", f"{where} COPPER (L{i})"))
-        std += [(f"{nm}-F_Mask.gbr", "PRIMARY SOLDER MASK"), (f"{nm}-B_Mask.gbr", "SECONDARY SOLDER MASK"),
-                (f"{nm}-F_Silkscreen.gbr", "PRIMARY LEGEND"), (f"{nm}-B_Silkscreen.gbr", "SECONDARY LEGEND"),
-                (f"{nm}-F_Paste.gbr", "PRIMARY PASTE (REFERENCE ONLY)"),
-                (f"{nm}-B_Paste.gbr", "SECONDARY PASTE (REFERENCE ONLY)"),
-                (f"{nm}-Edge_Cuts.gbr", "BOARD OUTLINE"), (f"{nm}-User_Comments.gbr", "FABRICATION NOTES"),
-                (f"{nm}-User_Drawings.gbr", "DRAWING (DIMS, DATUMS, TABLES)"),
-                (f"{nm}-PTH.drl", "PLATED HOLES (DRILL)"), (f"{nm}-NPTH.drl", "NON-PLATED HOLES (DRILL)"),
-                (f"{nm}-job.gbrjob", "GERBER JOB FILE"), (f"{nm}.d356", "IPC-D-356 NETLIST")]
+            std.append((f"{nm}-{c.replace('.', '_')}.gbr", f"{where} COPPER (L{i})", c))
+        std += [(f"{nm}-F_Mask.gbr", "PRIMARY SOLDER MASK", "F.Mask"),
+                (f"{nm}-B_Mask.gbr", "SECONDARY SOLDER MASK", "B.Mask"),
+                (f"{nm}-F_Silkscreen.gbr", "PRIMARY LEGEND", "F.SilkS"),
+                (f"{nm}-B_Silkscreen.gbr", "SECONDARY LEGEND", "B.SilkS"),
+                (f"{nm}-F_Paste.gbr", "PRIMARY PASTE (REFERENCE ONLY)", "F.Paste"),
+                (f"{nm}-B_Paste.gbr", "SECONDARY PASTE (REFERENCE ONLY)", "B.Paste"),
+                (f"{nm}-Edge_Cuts.gbr", "BOARD OUTLINE", "Edge.Cuts"),
+                (f"{nm}-User_Comments.gbr", "FABRICATION NOTES", "Cmts.User"),
+                (f"{nm}-User_Drawings.gbr", "DRAWING (DIMS, DATUMS, TABLES)", "Dwgs.User"),
+                (f"{nm}-PTH.drl", "PLATED HOLES (DRILL)", None), (f"{nm}-NPTH.drl", "NON-PLATED HOLES (DRILL)", None),
+                (f"{nm}-job.gbrjob", "GERBER JOB FILE", None), (f"{nm}.d356", "IPC-D-356 NETLIST", None)]
         gdir = self.pcb.parent / "fabrication" / "gerbers"
         have = sorted(p.name for p in gdir.iterdir() if p.is_file()) if gdir.is_dir() else []
         if have:               # only the fabrication set: no courtyard, fab, adhesive or drill-map layers
             std = [r for r in std if r[0] in have]
-        rows = [[f, d, self.rev] for f, d in std]
+        else:                  # Generate exports what the Plot settings select: so does the table
+            plotted = plot_layers(self.root)
+            std = [r for r in std if r[2] is None or r[2] in plotted]
+        rows = [[f, d, self.rev] for f, d, _ in std]
         if self.pcb.with_suffix(".kicad_sch").is_file():
             rows.append([f"{nm}.pdf", "SCHEMATIC", self.rev])
         rows.append(["MICD", "MECHANICAL INTERFACE CONTROL DRAWING", "TBD"])
         hdr = ["FILE / DOCUMENT", "DESCRIPTION", "REV"]
         ws = col_widths(hdr, rows)
-        src = "the files in fabrication/gerbers/" if have else "the files a default export writes"
+        src = ("the files in fabrication/gerbers/" if have else
+               "the Gerber layers the board's Plot settings export, and the drill, job and netlist files a "
+               "default export writes")
         return item(2, {"type": "table", "group": "ddt", "at": ["TX", TABLE_Y], "title": "DESIGN DATA TABLE",
                         "cols": [[h, w] for h, w in zip(hdr, ws)], "rows": rows},
                     [f"design data table: {src}; the zip takes its file cells when there is no README.txt"])
