@@ -3,17 +3,20 @@
 wx is imported here only (fabspec.spec holds all the logic and is headless).  `SpecDialog`
 is a paged dialog like KiCad's Board Setup (a `wx.Treebook`: Standard and preset, Materials and
 finish, Vias and holes, Other, Notes, Drawing elements) with OK, Cancel and Apply, on a drawing
-toml's `[spec]` table; saving writes only that table (`spec.write_spec`).  Every field is a
-drop-down of the valid choices (or the suggested values) with Custom last, a unit label, a
-"Keep when preset changes" box, and, when the preset requires the value, an Override box.  A
+toml's `[spec]` table; saving writes that table (`spec.write_spec`) and the draft's sample items
+that ticking a drawing element switched on (`spec.DrawText`).  Every field is a drop-down of the valid
+choices (or the suggested values; a check box or text box where there are none) with Custom last, a
+unit label, a "Keep on preset change" box, and, when the preset requires the value, an Override box.  A
 field that follows another (`follows` in options.toml: the finish specification follows the
 finish) is disabled too, showing the value it follows to, until its Override box is ticked.  A
 field the board states is disabled and shows the board's value and where it is set.  Choices that
-would contradict another setting are not offered, and Save is disabled while the spec still
-contradicts itself.  The Drawing elements page shows the sheet as the settings would draw it
+would contradict another setting are not offered, and OK, Apply and Generate are disabled while the
+spec still contradicts itself.  The Drawing elements page shows the sheet as the settings would draw it
 (`fabspec.preview`, plotted by kicad-cli in a worker thread about 1.5 s after the last change,
 the old picture kept meanwhile) beside the element tree; "Enlarge" or a double click opens it in
-a resizable window with zoom and pan.  `make_app` creates the wx.App in KiCad's own light or dark theme.
+a resizable window with zoom and pan.  While the drawing warns that an older stack-up meets the drill
+table, "Move stack-up" appears beside Refresh preview: one question, then `older_stackup.fix_file`
+makes the edit FORMAT.md describes.  `make_app` creates the wx.App in KiCad's own light or dark theme.
 `fabspec_window` is the one window for everything: the same pages and preview plus a last Outputs
 page (which outputs to make; the zip forces the fab drawing PDF, the Gerbers and the schematic on,
 grayed out), Generate on the bottom left and OK, Cancel and Apply on the right.  Generate saves the
@@ -25,8 +28,9 @@ drawing, schematic) and opens the chosen one in the system's viewer; nothing ope
 Without a drawing file and with `create_draft` given the window opens in draft mode: a
 banner, only the Standard and preset page works, "Create draft" calls `create_draft(preset)`
 and the window then loads the file it wrote.
-The title names the board (`FabSpec — <board file>`).  With `board_open` the window closes by itself
-when its project is closed in KiCad (decision and its tests: fabspec/closing.py).
+The title names the board (`FabSpec — <board file>`; `single.window_title` repeats it).  With
+`board_open` the window closes by itself when its project is closed in KiCad (decision and its tests:
+fabspec/closing.py).
 `progress` runs work in a thread behind a pulsing wx.ProgressDialog.
 
 Usage:
@@ -37,8 +41,9 @@ Usage:
 
 Outputs:
   fabspec_window: OK and Apply (and Generate, when the settings changed) rewrite only the [spec]
-  table of toml (creating the file if needed; the preview writes only to temporary scratch files,
-  never to the board); `generate(outputs, report) -> summary text` raises FabError on failure and
+  table of toml and the sample items switched on in the window (creating the file if needed); Move
+  stack-up edits only the stack-up's lines of toml; the preview writes only to temporary scratch
+  files, never to the board; `generate(outputs, report) -> summary text` raises FabError on failure and
   may call report(line) from its thread; `create_draft(preset_id)` writes the file (never
   overwrites).  Nothing is printed.  Raises FabError for a library or file that cannot be read.
 
@@ -961,8 +966,9 @@ class PreviewFeed:
 
 class SheetPane(wx.Panel):
     """The title, a sheet choice (when the drawing has two sheets), buttons, the sheet and a
-    status line under it.  The dialog's page holds one; the enlarged window holds another, with
-    zoom buttons (`big`)."""
+    status line under it.  The dialog's page holds one (buttons Refresh preview, Enlarge and, only
+    while the drawing warns, Move stack-up); the enlarged window holds another, with zoom buttons
+    (`big`)."""
 
     def __init__(self, parent, feed, sheet=1, big=False, on_enlarge=None):
         super().__init__(parent)
@@ -1383,7 +1389,7 @@ class SpecDialog(wx.Dialog):
 
     def _watch_tick(self):
         """One look at the board; when the window stays open after its project is gone (the save failed),
-        Generate and Refresh preview go off."""
+        Generate, Refresh preview and Move stack-up go off."""
         if self.watch.tick() == closing.KEPT and not self.closed:
             self.feed.gone = closing.blocked(self.watch)
             self.feed.notify()
@@ -1708,7 +1714,7 @@ class SpecDialog(wx.Dialog):
         return self.pcb, self.draw.text, spec.copy_table(self.table)
 
     def move_off(self):
-        """-> why Move stack-up cannot run now, or "" (tests replace nothing: it reads the dialog's state)."""
+        """-> why Move stack-up cannot run now (Generate is running, the board is gone, edits are unsaved), or ""."""
         if self.running:
             return "Generate is running."
         if self.feed.gone:
@@ -1719,7 +1725,8 @@ class SpecDialog(wx.Dialog):
 
     def on_move_stackup(self):
         """Move stack-up: after one question, apply FORMAT.md's recipe to the drawing file on disk
-        (older_stackup.fix_file: only those lines change), read the file again and draw the preview again."""
+        (older_stackup.fix_file: only those lines change), read the file again and draw the preview again.
+        When the file no longer meets the drill table there is no question and no change, only the redraw."""
         if self.move_off():
             return
         try:
@@ -1755,7 +1762,7 @@ class SpecDialog(wx.Dialog):
             self.big.Raise()
             return
         self.big = EnlargedSheet(self, self.feed, self.pane.sheet)
-        self._big_id = self.big.GetId()
+        self._big_id = self.big.GetId()                  # on_big_destroy's match, as `_wid` is on_destroy's
         self.big.Bind(wx.EVT_WINDOW_DESTROY, self.on_big_destroy)
         self.big.Show()
         self.feed.want(self.big.pane.sheet)
