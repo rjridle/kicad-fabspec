@@ -17,6 +17,7 @@ Usage:
   from fabspec import older_stackup
   rows = older_stackup.find(pcb, toml_text)        # -> [(sheet key, index, title clearance mm)], [] when fine
   older_stackup.warning(rows)                      # -> the sentence the log and the window show
+  older_stackup.question(toml_text, rows)          # -> what the window asks before the fix
   older_stackup.fix_file(toml_path, rows)          # -> True when the file changed; only the edited lines move
   older_stackup.fix_text(toml_text, rows)          # the same on a string
   (drawing.edit_text calls `check` itself and adds `warning(rows)` to the stack-up sentences it returns.)
@@ -25,7 +26,7 @@ Outputs:
   fix_file writes the toml (through a temporary file, line endings kept) only when the result differs.
   FabError when the toml is not laid out as the edit expects (it is then left as it is).
 
-Library: imported by drawing.py (late) and, for the window's action, gui.py
+Library: imported by drawing.py (late) and by gui.py (the window's Move stack-up button)
 """
 import copy
 import re
@@ -39,6 +40,7 @@ TITLE_UP = 7.0    # mm: Draw.stackup puts the title this far above the first lay
 EPS = 0.01        # mm: layout arithmetic noise
 
 SECTION = "Moving the stack-up of an older drawing"
+LEAD = "the stack-up meets the drill table"        # how the warning starts (the window looks for it)
 NAME = "DT_BOTTOM"
 NAME_VALUE = "table_bottom('drill_table')"
 
@@ -74,8 +76,19 @@ def warning(rows):
             return f"on sheet {sheet} its title is {-c:.1f} mm inside the drill table"
         return f"on sheet {sheet} its title is only {c:.1f} mm below the drill table (a new draft leaves {GAP - TITLE_UP:g} mm)"
 
-    return ("the stack-up meets the drill table: " + "; ".join(one(r) for r in rows) + f". FORMAT.md, \"{SECTION}\", "
+    return (LEAD + ": " + "; ".join(one(r) for r in rows) + f". FORMAT.md, \"{SECTION}\", "
             "moves it below the table")
+
+
+def question(toml_text, rows, name="fab_drawing.toml"):
+    """-> what the window asks before `fix_file` runs on `toml_text` for `rows`: which lines of the file `name` change."""
+    add = NAME not in tomllib.loads(toml_text).get("geometry", {})
+    n = len(rows) + add
+    what = ([f"{NAME} is added to [geometry]"] if add else []) + [
+        "the stack-up's y is rewritten" if len(rows) == 1 else f"the y of {len(rows)} stack-ups is rewritten"]
+    return (f"Move the stack-up below the drill table? {'One' if n == 1 else 'Two' if n == 2 else n} "
+            f"line{'s' if n != 1 else ''} of {name} change{'s' if n == 1 else ''}: " + ", and ".join(what)
+            + ". Nothing else is touched.")
 
 
 def find(pcb, toml_text):
