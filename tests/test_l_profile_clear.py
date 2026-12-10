@@ -367,7 +367,7 @@ def moved(pcb, dx, dy):
 
 
 class SharedHole(Clear):
-    def test_board_against_the_notes_column(self):   # the position frame's clear spot meets a hole tag
+    def test_board_against_the_notes_column(self):   # every sample clear, the board against the column
         d = Path(self.tmp) / "left"
         d.mkdir()
         for ext in ("kicad_pcb", "kicad_pro"):
@@ -375,11 +375,6 @@ class SharedHole(Clear):
         pcb = moved(d / "left.kicad_pcb", -30.0, 0.0)
         text = self.clear(pcb)
         self.assertNotIn("no spot is clear", text)
-        _, rec = drawn(pcb)
-        mine = [s for sh, it, cs in rec if sh == 1 and it["type"] == "leader" and it.get("group") == "fcf"
-                for c in cs for s in shapes(c)]
-        tags = [s for sh, it, cs in rec if sh == 1 and it.get("group") == "hole_tags" for c in cs for s in shapes(c)]
-        self.assertLess(nearest(mine, tags)[0], MARGIN, "the board meets the shared-hole case")
 
     def test_another_holes_leader_keeps_margin(self):
         X0, Y0, X1, Y1 = 150.0, 80.0, 200.0, 120.0

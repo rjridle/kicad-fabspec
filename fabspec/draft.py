@@ -72,7 +72,7 @@ BORDER = (9.525, 9.525, 422.275, 269.875)
 TITLE_BLOCK = (213.875, 192.875, 422.275, 269.875)      # sheet 1, bottom right
 REV_BLOCK = (312.075, 9.525, 422.275, 23.325)           # sheet 1, top right
 TITLE_BLOCK_2 = (361.075, 228.675, 422.275, 269.875)    # continuation sheet (sheet 2)
-NOTES_X = (12.0, 112.0)          # the notes column (sheet1 at, width)
+NOTES_X = (12.0, 112.0)          # the notes column's left and right edges (sheet 1)
 TABLE_X, TABLE_X_MAX, TABLE_Y = 247.0, 282.0, 36.0      # the table column: drill table, stack-up, DDT
 MARGIN = (10.0, 16.0, 35.0, 22.0)   # around the outline: left, top (dimension), right (callouts), bottom (view titles)
 GOOD = (182.88, 96.52)           # the board centre a move aims for (72 x 38 grid steps)
@@ -80,6 +80,8 @@ GRID = 2.54
 VDIM_CLEAR = 17.0                # a right-side callout's knee is at least this far right of X1 (vdim at X1 + 12)
 CLEAR = 1.0                      # the profile and position frame samples keep this from every other item (issue 73)
 SAME_HOLE = 0.5                  # but a leader keeps only this from another leader's end on the same hole
+TAG_R = 2.4                      # Draw.tag's circle
+TAG_HOLES = 8                    # a hole tag tries the spots of its row's 8 holes nearest the outer outline
 SHEET1_LAYERS = ("F.Cu", "F.SilkS", "Dwgs.User", "Cmts.User")   # plot.LAYERS1 but Edge.Cuts: footprint graphics shown
 PROFILE_TEXT = "BOARD PROFILE, ALL AROUND"
 SHEET1B_X = 116.0                # extra notes column under the view
@@ -343,6 +345,35 @@ def outline_segments(board):
             ccw = (am - a0) % tau < (a1 - a0) % tau
             sweep(c, r, a0, (a1 - a0) % tau if ccw else -((a0 - a1) % tau))
     return out
+
+
+def outer_loop(segs):
+    """-> the segments of the Edge.Cuts loop with the largest box: the board's outer outline."""
+    key, up = lambda p: (round(p[0], 3), round(p[1], 3)), {}
+
+    def root(k):
+        while up.setdefault(k, k) != k:
+            k = up[k]
+        return k
+    for a, b in segs:
+        up[root(key(a))] = root(key(b))
+    loops = {}
+    for g in segs:
+        loops.setdefault(root(key(g[0])), []).append(g)
+    span = lambda gs, i: max(p[i] for g in gs for p in g) - min(p[i] for g in gs for p in g)
+    return max(loops.values(), key=lambda gs: span(gs, 0) * span(gs, 1))
+
+
+def slot_tip(h, u):
+    """-> where the line from hole h's centre along unit vector u leaves the hole: its circle, or a slot's
+    outline (its long axis h.axis)."""
+    c, r = (h.pos.x, h.pos.y), h.drill / 2
+    lo, hi, e = r, (h.slot or h.drill) / 2, ((h.slot or h.drill) - h.drill) / 2
+    ends = [(c[0] + k * e * h.axis[0], c[1] + k * e * h.axis[1]) for k in (-1, 1)] if h.slot else [c, c]
+    for _ in range(40 if h.slot else 0):                  # bisect: inside the slot, out of it
+        m = (lo + hi) / 2
+        lo, hi = (m, hi) if _pt_seg((c[0] + u[0] * m, c[1] + u[1] * m), *ends) < r else (lo, m)
+    return (c[0] + u[0] * lo, c[1] + u[1] * lo)
 
 
 def inside(p, segs):
@@ -855,22 +886,12 @@ class Draft:
 
     def todo_items(self):
         """Commented-out items, ready to use: datums B and C, the frames, one hole tag per drill row. The
-        profile and position frame samples go to the first spot clear of everything else (free_spot)."""
+        profile and position frame samples, then the hole tags, go to the first spot clear of everything
+        placed before them (free_spot)."""
         b, refs = self.board, ref_counts(self.root)
         X0, Y0, X1, Y1 = b.edge_bbox
         out = ["# ------------------------------------------------------------------ TODO (sheet 1)\n",
                "# Ready-to-use items: uncomment, check the positions, and fill the TBD [spec.values].\n"]
-        tags = []
-        for i, (tag, k, hs) in enumerate(self.groups):
-            h = min(hs, key=lambda h: (h.pos.x - b.centre.x) ** 2 + (h.pos.y - b.centre.y) ** 2) if k[0] else hs[0]
-            e, r = hole_expr(h, b, refs), h.drill / 2 * 0.707
-            tags.append(item(1, {"type": "tag", "group": "hole_tags", "text": tag, "at": f"{e} + P(6, -6)"},
-                             [f"hole tag {tag} ({size_text(k[2], k[3])}), on one sample hole"], off=True))
-            tags.append(item(1, {"type": "leader", "group": "hole_tags", "tip": f"{e} + P({n4(r)}, -{n4(r)})",
-                                 "knee": f"{e} + P(4.3, -4.3)"}, off=True))
-            c = h.pos
-            self.mark(f"hole tag {tag}", [("box", c.x + 3.6, c.y - 8.4, c.x + 8.4, c.y - 3.6)]
-                      + leader_shapes((c.x + r, c.y - r), (c.x + 4.3, c.y - 4.3)))
         np_ = [h for _, k, hs in self.groups if not k[0] and not k[1] for h in hs]
         cand = np_ or [h for _, k, hs in self.groups if not k[0] for h in hs]
         self.segs = outline_segments(b)
@@ -911,6 +932,7 @@ class Draft:
                          "datums": ["A", "B", "C"], "dia": False}, off=True)]
         if hb is not None:          # the position unit: the frame with datum B attached, one leader to B's hole
             sp, why = self.free_spot("position frame sample", self.position_spots(hb))
+            self.mark("the position frame sample", sp["shapes"] + sp["leaders"])
             r = hb.drill / 2
             u = (sp["tip"][0] - hb.pos.x, sp["tip"][1] - hb.pos.y)
             out.append(item(1, {"type": "fcf", "group": "fcf", "at": self.rel(sp["at"]), "symbol": "position",
@@ -923,6 +945,16 @@ class Draft:
             if sp["end"]:
                 lead["end"] = self.rel(sp["end"])
             out.append(item(1, lead, off=True))
+        tags = []
+        for tag, k, hs in self.groups:          # the hole tags, last: off the board, one leader in (#77)
+            sp, why = self.free_spot(f"hole tag {tag}", self.tag_spots(hs))
+            self.mark(f"hole tag {tag}", sp["shapes"] + sp["leaders"])
+            (cx, cy), t = sp["hole"][0], sp["tip"]
+            tags.append(item(1, {"type": "tag", "group": "hole_tags", "text": tag, "at": self.rel(sp["at"])},
+                             [f"hole tag {tag} ({size_text(k[2], k[3])}), on one sample hole; {sp['family']}"]
+                             + ([why] if why else []), off=True))
+            tags.append(item(1, {"type": "leader", "group": "hole_tags", "knee": self.rel(sp["knee"]),
+                                 "tip": f"{hole_expr(sp['h'], b, refs)} + P({n4(t[0] - cx)}, {n4(t[1] - cy)})"}, off=True))
         return out + prof + tags
 
     def mark(self, what, shapes, dim=False):
@@ -938,7 +970,7 @@ class Draft:
         end on the spot's `hole` (centre, r), such as a hole tag's leader, keep only SAME_HOLE: two
         leaders on one hole meet there."""
         B, Y1 = BORDER, self.board.edge_bbox[3]
-        zones = [("box", B[0], B[1], NOTES_X[0] + NOTES_X[1], B[3]), ("box", self.tx, B[1], B[2], self.tables_end),
+        zones = [("box", B[0], B[1], NOTES_X[1], B[3]), ("box", self.tx, B[1], B[2], self.tables_end),
                  ("box", *TITLE_BLOCK), ("box", SHEET1B_X, math.ceil(Y1 + MARGIN[3] + 4), TITLE_BLOCK[0] - 3, B[3])]
         inside = lambda s: all(B[0] + CLEAR <= x <= B[2] - CLEAR and B[1] + CLEAR <= y <= B[3] - CLEAR
                                for x, y in ([s[1], s[2]] if s[0] == "seg" else [s[1:3], s[3:5]]))
@@ -1055,6 +1087,45 @@ class Draft:
             from_end("left of the board", (X0 - 6 - W, y), True)
             from_end("right of the board", (X1 + VDIM_CLEAR + 3, y), False)
         return sorted(out, key=lambda s: s["length"])
+
+    def tag_spots(self, hs):
+        """A hole tag's spots for drill row `hs`, in the order tried (#77). For each of the row's TAG_HOLES
+        holes nearest the outer outline, an entry point on that outline every grid step either way from
+        the foot of the hole's perpendicular on each stretch (a short stretch: its middle): the tag's
+        circle on the line from the hole's centre through the entry point, CLEAR outside the outline
+        there, its leader from the circle's edge to the hole's edge (slot_tip), aimed at the centre.
+        Kept: the line crosses the outer outline once and no cut-out, at most 45 degrees off the outline's
+        normal where it crosses (on a straight edge, #73's sqrt(2) x near - r), and the circle keeps
+        CLEAR from every outline and is not on the board. Shortest run on the board first, so the
+        nearest hole from its nearest edge leads; when none is kept, the shortest, which free_spot
+        refuses."""
+        outer, out = outer_loop(self.segs), []
+        rim = set(outer)
+        for h in sorted(hs, key=lambda h: min(_pt_seg((h.pos.x, h.pos.y), a, b) for a, b in outer))[:TAG_HOLES]:
+            c = (h.pos.x, h.pos.y)
+            for a, b in outer:
+                L = math.dist(a, b)
+                v = ((b[0] - a[0]) / L, (b[1] - a[1]) / L)
+                s0 = (c[0] - a[0]) * v[0] + (c[1] - a[1]) * v[1]
+                for s in [s0 + k * GRID for k in range(math.ceil(-s0 / GRID), math.floor((L - s0) / GRID) + 1)] or [L / 2]:
+                    q = (a[0] + v[0] * s, a[1] + v[1] * s)
+                    d = math.dist(c, q)
+                    if d < 1e-6:
+                        continue
+                    u = ((q[0] - c[0]) / d, (q[1] - c[1]) / d)
+                    cos = abs(u[0] * v[1] - u[1] * v[0])                    # the leader against the normal
+                    at = (q[0] + u[0] * (TAG_R + CLEAR) / max(cos, 0.5), q[1] + u[1] * (TAG_R + CLEAR) / max(cos, 0.5))
+                    hits = [g for g in self.segs if _seg_seg(c, at, *g) < 1e-9]
+                    tip, knee = slot_tip(h, u), (at[0] - u[0] * TAG_R, at[1] - u[1] * TAG_R)
+                    run = d - math.dist(c, tip)
+                    out.append({"family": f"off the outline, {run:.1f} mm of its leader on the board", "at": at,
+                                "tip": tip, "knee": knee, "h": h, "hole": (c, (h.slot or h.drill) / 2),
+                                "inside": run, "leaders": leader_shapes(tip, knee),
+                                "shapes": [("box", at[0] - TAG_R, at[1] - TAG_R, at[0] + TAG_R, at[1] + TAG_R)],
+                                "ok": cos >= math.sqrt(0.5) - 1e-9 and len(hits) <= 2 and set(hits) <= rim
+                                and not inside(at, outer) and min(_pt_seg(at, *g) for g in self.segs) >= TAG_R + CLEAR - 1e-6})
+        out.sort(key=lambda sp: sp["inside"])
+        return [sp for sp in out if sp["ok"]] or [dict(out[0], inside=-1.0)]
 
     def datum_c_spots(self):
         """Datum C's spots on a board without holes: on the bottom edge, its box 8 then 7 mm under it, at the

@@ -264,8 +264,9 @@ class Follows(Scratch):
                 with open(pcb, "w", encoding="utf-8", newline="") as fh:
                     fh.write(rename(read(FX / "rect" / "rect.kicad_pcb")))
                 text = uncomment_todo(draft.draft(pcb, PRESET, "2026-01-02"))
-                tags = [ln for ln in text.splitlines() if re.match(r'(at|box|tip|knee) = ', ln)]
-                self.assertTrue(any(ln.startswith("at = \"(" + anchor) for ln in tags), tags)
+                tips = [it["tip"] for it in tomllib.loads(text)["sheet1"]       # the hole tags' leaders (#77)
+                        if it.get("group") == "hole_tags" and it["type"] == "leader"]
+                self.assertTrue(any(t.startswith("(" + anchor) for t in tips), tips)
                 self.assertEqual([ln for ln in text.splitlines() if re.search(r'"P\(-?\d+\.\d+, -?\d+\.\d+\)', ln)], [])
                 self.check(pcb)
 
