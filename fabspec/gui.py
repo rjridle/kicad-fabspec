@@ -698,6 +698,7 @@ class SheetView(wx.Panel):
         self.Bind(wx.EVT_PAINT, self._paint)
         self.Bind(wx.EVT_SIZE, self._size)
         self.Bind(wx.EVT_TIMER, self._redraw, self.later)
+        self.Bind(wx.EVT_WINDOW_DESTROY, self._destroyed)
         self.Bind(wx.EVT_LEFT_DCLICK, lambda e: self.on_open and not self.interactive and self.on_open())
         if interactive:
             self.Bind(wx.EVT_MOUSEWHEEL, self._wheel)
@@ -705,6 +706,11 @@ class SheetView(wx.Panel):
             self.Bind(wx.EVT_LEFT_UP, self._up)
             self.Bind(wx.EVT_MOTION, self._move)
             self.Bind(wx.EVT_MOUSE_CAPTURE_LOST, self._up)
+
+    def _destroyed(self, evt):
+        evt.Skip()
+        if evt.GetEventObject() is self:
+            self.later.Stop()                      # a timer must not outlive its window
 
     def set_svg(self, data, message=""):
         """Show the SVG `data` (bytes); None shows `message` instead."""
@@ -1179,6 +1185,7 @@ class SpecDialog(wx.Dialog):
         self.book.GetTreeCtrl().SetMinSize((190, -1))      # the page names are not cut short
         self.book.Bind(wx.EVT_TREEBOOK_PAGE_CHANGED, self.on_page)
         self.book.Bind(wx.EVT_TREEBOOK_PAGE_CHANGING, self.on_changing)
+        self._wid = self.GetId()               # on_destroy's match: a top-level window's own event is not `is self`
         self.Bind(wx.EVT_WINDOW_DESTROY, self.on_destroy)
         self.Bind(wx.EVT_CLOSE, self.on_close)
         self.Bind(wx.EVT_ACTIVATE, self.on_activate)
@@ -1748,24 +1755,24 @@ class SpecDialog(wx.Dialog):
             self.big.Raise()
             return
         self.big = EnlargedSheet(self, self.feed, self.pane.sheet)
+        self._big_id = self.big.GetId()
         self.big.Bind(wx.EVT_WINDOW_DESTROY, self.on_big_destroy)
         self.big.Show()
         self.feed.want(self.big.pane.sheet)
 
     def on_big_destroy(self, evt):
         evt.Skip()
-        if evt.GetEventObject() is self.big:
+        if evt.GetId() == self._big_id:
             self.big = None
 
     def on_destroy(self, evt):
         evt.Skip()
-        if evt.GetEventObject() is self:
+        if evt.GetId() == self._wid:               # the window's methods raise here: it is being deleted
             self.closed = True
             if self.watch_timer:
                 self.watch_timer.Stop()
             if self.generate_fn:
                 self.pulse.Stop()                  # a timer must not outlive its window
-                self.Unbind(wx.EVT_TIMER)
             self.feed.close()
 
     def _sync_elements(self):

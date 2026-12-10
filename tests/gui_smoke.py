@@ -205,6 +205,7 @@ def run_window(wx, gui, out, pcb, src, shot):
     fail = {"now": False}
     calls = []
     folder = pcb.parent / "fabrication"
+    folder.mkdir(exist_ok=True)                   # fake_generate writes its stub PDFs there
     stubs = [folder / f"{pcb.stem}{x}.pdf" for x in ("_FAB_DRAWING", "_ASSEMBLY", "")]
     for f in stubs:                               # left by an earlier run of this smoke
         if f.is_file() and f.stat().st_size < 1000:
@@ -240,7 +241,7 @@ def run_window(wx, gui, out, pcb, src, shot):
     d.Raise()
     n = d.book.GetPageCount()
     check("the window has seven pages and Outputs is the last", n == 7 and d.book.GetPageText(n - 1) == "Outputs")
-    check("the window is called FabSpec", d.GetTitle() == "FabSpec")
+    check("the window is called FabSpec and names the board", d.GetTitle() == f"FabSpec — {pcb.name}")
     check("normal mode: no banner, Generate, OK and Apply follow the state",
           d.mode == "normal" and not d.banner.IsShown() and d.btn_gen.IsEnabled() and d.btn_ok.IsEnabled())
     check("Generate is left of OK (the Plot dialog's row)", d.btn_gen.GetScreenPosition().x < d.btn_ok.GetScreenPosition().x)
@@ -338,6 +339,7 @@ def run_window(wx, gui, out, pcb, src, shot):
     shot(d, "window-outputs-min.png")
     d.Destroy()
     pump(wx, 1.0)                        # the window is deleted when the loop is idle
+    check("closing the window ran its cleanup (the preview feed is closed)", d.closed and d.feed.closed)
 
     # draft mode
     dd = gui.SpecDialog(None, toml_d, pcb, generate=fake_generate, create_draft=fake_draft)
@@ -557,6 +559,7 @@ def modal_enlarge(wx, d):
         for _ in range(3):
             wx.Yield()
         seen["enabled"] = d.big.IsEnabled() and d.big.pane.view.IsEnabled()
+        seen["view"] = d.big.pane.view
         d.big.Close()
         wx.Yield()
         d.EndModal(wx.ID_CANCEL)
@@ -565,6 +568,8 @@ def modal_enlarge(wx, d):
     wx.CallLater(300, go)
     d.ShowModal()
     check("the enlarged window can be used while the dialog is modal", seen.get("enabled") is True)
+    check("closing the enlarged window stops its redraw timer and clears d.big",
+          "view" in seen and not seen["view"].later.IsRunning() and d.big is None)
 
 
 def clipped(d):
