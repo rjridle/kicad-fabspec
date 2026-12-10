@@ -99,6 +99,8 @@ Once, in KiCad's main window: **Preferences → Preferences... → Plugins**.
 Open a board in the **PCB editor**. The toolbar has one button, **FabSpec...**. It opens the
 FabSpec window (see [The FabSpec window](#the-fabspec-window)): everything is changed,
 updated and generated there. A board with no `fab_drawing.toml` yet opens it in draft mode.
+Only one FabSpec window opens per board: clicking the button again brings the open window
+to the front (on other systems than Windows, it says the window is already open).
 
 The first time the button runs, KiCad creates the plugin's environment and installs the
 dependencies. This takes a minute or two and needs internet. If it fails, see
