@@ -312,7 +312,7 @@ With `[spec]`, an item's text (a table's cells and a stack-up's labels too) can 
 number the note has in this drawing, so the citation follows when notes are switched on or off.
 `note['vias_open', 'vias_protected', 'vias_mask']` (several ids) prints the number of the first of those notes that is printed, for a
 citation that must follow a setting (the draft's via row uses it); it is refused only when none of them prints.
-A note that is not shown cannot be cited (the run stops and names the note; when the note's condition is false it names the setting to change), and a literal `NOTE 2` in any item that prints
+A note that is not shown cannot be cited: the run stops, names the item and the notes by their Notes-page titles, and says the one change that makes a cited note print (a note unticked, a drawing element switched off, a condition that is false: it names the setting), or the few changes it takes when no single one is enough; when a parent note is off it names the parent. Switch it on, or take the citation out of the item. And a literal `NOTE 2` in any item that prints
 is reported as one warning in the run's summary (an item whose group is switched off is not reported). Without `[spec]` there is no `note` name.
 
 ## `[export]`

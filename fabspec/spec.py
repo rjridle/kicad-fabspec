@@ -1165,6 +1165,63 @@ def describe_when(lib, nid, tab_titles=None):
     return out
 
 
+@dataclasses.dataclass(frozen=True)
+class Blocker:
+    """One thing that keeps a note from printing, in the window's words.  `kind`: "hand" (unticked on the Notes
+    page), "preset" or "choice" (switched off by one), "default" (off unless ticked), "when" (its condition is
+    false), "element" (its drawing element is off, or nothing draws it) or "inline" (run on into its parent's
+    line).  `key` is what changes it (a note or an element id); `problem` says what it is and `fix` what to do."""
+    kind: str
+    key: str
+    problem: str
+    fix: str
+
+
+def note_blockers(s, nid):
+    """-> [Blocker] that must all go before note `nid` of the resolved spec `s` prints, the parent notes' first;
+    [] when it prints, or is not a catalogue note.  It follows _resolve_notes: the note's own state (its
+    default and `when`, the choices' and the preset's notes_on/notes_off, then [spec.notes]), its drawing
+    elements, then its parent."""
+    lib, n = s.lib, s.lib._note.get(nid)
+    if n is None or nid in s.numbers:
+        return []
+    out = note_blockers(s, n["parent"]) if n["parent"] else []
+    title, nt = f'"{note_title(lib, nid)}"', s.table.get("notes", {})
+    if nid not in s.hand_on:
+        if nid in nt.get("off", []):
+            out.append(Blocker("hand", nid, f"{title} is switched off on the Notes page", "switch it on"))
+        last = None                                  # who set it last, as _resolve_notes applies them
+        for opt in lib.options:
+            if opt["type"] == "choice":
+                ch = lib.choice(opt, s.values[opt["id"]]) or {}
+                if nid in ch.get("notes_on", []) or nid in ch.get("notes_off", []):
+                    last = ("choice", nid in ch.get("notes_on", []),
+                            f"the choice {_name(opt, s.values[opt['id']])} of {opt['label']}")
+        p = s.preset or {}
+        if nid in p.get("notes_on", []) or nid in p.get("notes_off", []):
+            last = ("preset", nid in p.get("notes_on", []), f"the {p.get('name', s.preset_id)} preset")
+        tick = "tick it on the Notes page"
+        if last and not last[1]:
+            out.append(Blocker(last[0], nid, f"{title} is switched off by {last[2]}", tick))
+        elif not last and n.get("default", True) is False:
+            out.append(Blocker("default", nid, f"{title} is off by default", tick))
+        elif not last and nid in lib._when and not eval_when(lib._when[nid], s.values, n["when"], f"note {nid!r}"):
+            out.append(Blocker("when", nid, f"{title} is printed only when {describe_when(lib, nid)}",
+                               "change that setting"))
+        for e in ([e for e in n.get("elements", []) if e not in s.drawn] if s.drawn is not None else []):
+            if element_missing(s, e):
+                out.append(Blocker("element", e, f"{title} goes with '{element_label(lib, e)}', which nothing in "
+                                                 "fab_drawing.toml draws", "add its items there (FORMAT.md)"))
+            else:
+                out.append(Blocker("element", e, f"{title} goes with '{element_label(lib, e)}', which is switched "
+                                                 "off on the Drawing elements page", "switch it on there"))
+    if s.note_on.get(nid) and nid in s.inlined:
+        par = f'"{note_title(lib, s.inlined[nid])}"'
+        out.append(Blocker("inline", nid, f"{title} is run on into the line of the note {par}, so it has no number",
+                           f"cite {par} instead"))
+    return list(dict.fromkeys(out))
+
+
 def render_notes(spec):
     """The `LABEL|TEXT` lines (one per note, each ended by a newline) for `[notes].text`."""
     return "".join(f"{ln.label}|{ln.text}\n" for ln in spec.notes)
