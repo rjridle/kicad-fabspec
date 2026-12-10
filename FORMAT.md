@@ -96,7 +96,9 @@ fields are Python f-strings ("Ø{inch(2 * R)}", "{D:.2f}"; {{ for a brace):
            the last layer), legend_primary {labels} (the same above the
            first layer, for ink on the primary side), thickness {label, from,
            to} and datum {letter, at, label}: `from`, `to`, `at` are layer
-           indices whose top edge is meant (len(layers) = bottom edge)
+           indices whose top edge is meant (len(layers) = bottom edge).
+           The datum is not drawn (symbol, extension line, label) while the
+           `datums` drawing element is off; `fcf` off alone leaves it
   notes    the notes column of this sheet ([notes] above)
 
 Board facts and helpers available to expressions:

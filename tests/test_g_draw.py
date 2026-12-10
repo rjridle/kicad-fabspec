@@ -719,3 +719,35 @@ class ViewTitles(Base):
         lines = []
         drafted(lines=lines)
         self.assertFalse(any(ln.startswith("view titles:") for ln in lines), lines)
+
+
+class StackUpDatumFollowsDatums(Base):
+    """Issue #93: the stack-up's datum A is drawn only while the Datum feature symbols element is on."""
+
+    def printed(self, off=None):
+        data = tomllib.loads(drafted())
+        if off is None:
+            data.pop("spec", None)                                  # no [spec]: nothing is switched off
+            data["notes"]["text"] = "1.|A NOTE\n"                   # and the notes are typed
+            data["sheet1"] = [i for i in data["sheet1"] if i["type"] == "stackup"]    # the rest cites note[...]
+            data["sheet2"] = []
+            st = data["sheet1"][0]
+            st.update(at=[10, 10], layers=[{"h": 2, "fill": "solid", "labels": ["L1 PRIMARY"]}], legend=None)
+            for k in ("legend", "legend_primary", "thickness"):
+                st.pop(k, None)
+            data["geometry"].pop("DT_BOTTOM", None)
+            data["geometry"].pop("checks", None)
+        else:
+            data["spec"].setdefault("elements", {})["off"] = off
+        return set(texts(drawing.edit_text(data, board_text("rect"), FXB / "rect" / "rect.kicad_pcb")[0]))
+
+    def test_datums_off_draws_no_datum_a(self):
+        shown = self.printed(["datums"])
+        self.assertNotIn("PRIMARY SIDE", shown)
+        self.assertIn("L1 PRIMARY: 1 OZ CU", shown)                 # the layer labels still say which side
+
+    def test_datums_on_and_fcf_off_draws_datum_a(self):
+        self.assertIn("PRIMARY SIDE", self.printed(["fcf"]))
+
+    def test_no_spec_draws_datum_a(self):
+        self.assertIn("PRIMARY SIDE", self.printed())
