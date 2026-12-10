@@ -1453,6 +1453,8 @@ def _edit(data, text, pcb, toml_text=None, written=None):
         for it in items:
             if it.get("type") == "datum" and it.get("letter") in on_frame:
                 continue                 # a frame draws this datum's symbol (FORMAT.md: fcf `datum`)
+            if it.get("type") == "stackup" and "datums" in off and "datum" in it:
+                it = {k: v for k, v in it.items() if k != "datum"}    # the stack-up's datum A goes with its element
             try:
                 render_item(draw, data, notes, sh, it)
             except NoteRefusal as e:        # name the item that cites the note, not the expression
