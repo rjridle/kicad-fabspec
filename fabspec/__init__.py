@@ -16,7 +16,7 @@ Library: imported by ui.py, every module of this package and the command-line sh
 bin/fab-package, bin/fab-drawing-plot and bin/fab-drawing-edit.py
 """
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 
 class FabError(Exception):
