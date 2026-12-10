@@ -71,13 +71,15 @@ published) or the manual copy.
 `tools/install.py` copies the plugin from a clone into KiCad's plugins folder and sets KiCad's
 API interpreter and server, so a `git pull` and a re-run bring the plugin up to date:
 
-    python3 tools/install.py [--check] PLUGINS_DIR CONFIG_DIR PYTHONW BACKUP_DIR
+    python3 tools/install.py [--check] PLUGINS_DIR CONFIG_DIR PYTHONW BACKUP_DIR [SOURCE_DIR]
 
 `PLUGINS_DIR` is the plugins folder (`<Documents>/KiCad/10.0/plugins`), `CONFIG_DIR` KiCad's
 settings folder for that version (`.../AppData/Roaming/kicad/10.0`), `PYTHONW` the Windows
-path of KiCad's `pythonw.exe` and `BACKUP_DIR` where `kicad_common.json` is copied before it
-changes. `--check` changes nothing and exits 1 if anything would. It copies the same files
-as the zip holds (both read `package-exclude.txt`), writes only what changed, and removes the
+path of KiCad's `pythonw.exe`, `BACKUP_DIR` where `kicad_common.json` is copied before it
+changes, and `SOURCE_DIR` the plugin tree (default: the clone the script is in). `--check`
+changes nothing and exits 1 if anything would. It copies the same files as the zip holds (both
+read `package-exclude.txt`, and from a git checkout both take only the files git tracks), writes
+only what changed, and removes the
 files an earlier run installed that have left the repo. A session-start script can run it on
 every machine this way.
 
@@ -100,7 +102,8 @@ Open a board in the **PCB editor**. The toolbar has one button, **FabSpec...**. 
 FabSpec window (see [The FabSpec window](#the-fabspec-window)): everything is changed,
 updated and generated there. A board with no `fab_drawing.toml` yet opens it in draft mode.
 Only one FabSpec window opens per board: clicking the button again brings the open window
-to the front (on other systems than Windows, it says the window is already open).
+to the front (Windows may flash its taskbar button instead; on other systems than Windows, it
+says the window is already open). The window's title names the board file.
 
 The first time the button runs, KiCad creates the plugin's environment and installs the
 dependencies. This takes a minute or two and needs internet. If it fails, see
@@ -115,13 +118,13 @@ my-board/
   my-board.kicad_pro
   my-board.kicad_pcb
   my-board.kicad_sch                  needed for the BOM export and the schematic PDF
+  fab_presets/                        optional project presets (or in a parent folder)
   fabrication/
     fab_drawing.toml                  the drawing description (you write it, or Create draft does)
     README.txt                        lists the files the zip should hold (below)
     my-board_BOM.csv                  the bill of materials (exported on demand, below)
     assembly_overrides.csv            optional: build deviations (below)
     PnP/*-all-pos.csv                 optional: KiCad's position file; says which side each part is on
-    fab_presets/ (or fab_presets/ in a parent folder)   optional project presets
     gerbers/                          written by Generate
     my-board_FAB_DRAWING.pdf          written
     my-board.pdf                      written (schematic)
@@ -152,7 +155,7 @@ the board's name and ends in `.gbr`, `.drl`, `.gbrjob`, `.d356`, `.pdf` or `.csv
 blank line. A line of the board with any other type stops the run with a message naming it. Each is
 looked up in `gerbers/` and then `fabrication/`. `README.txt` itself is
 added last. With no `README.txt` it uses the files named in the drawing's Design Data
-Table and says so.
+Table, plus the fab drawing PDF, and says so.
 
 **The BOM:** the assembly drawing reads `fabrication/<board>_BOM.csv`. If that file is
 missing it is exported from the schematic with `kicad-cli` (columns: Reference, Qty,
@@ -200,7 +203,7 @@ described under [Spec and presets](#spec-and-presets). Outputs says what Generat
 Each line has hover text and a one-line description:
 
 - the fab drawing: written into the board, plus its PDF;
-- Gerber and drill files, with the IPC-D-356 netlist (`gerbers/<name>.d356`, turned off by `[export] netlist = false`), and, with `[export] pnp = true`, the pick-and-place file (`PnP/<name>-all-pos.csv`);
+- Gerber and drill files (by default the Gerber layers are the ones the board's Plot settings select), with the IPC-D-356 netlist (`gerbers/<name>.d356`, turned off by `[export] netlist = false`), and, with `[export] pnp = true`, the pick-and-place file (`PnP/<name>-all-pos.csv`);
 - the schematic PDF;
 - the zip, which forces its inputs on (shown grayed out);
 - the assembly drawing.
@@ -220,6 +223,13 @@ the preview. When an older drawing's stack-up meets the drill table, the line sa
 stack-up** button appears beside Refresh preview: it asks once, then applies FORMAT.md's hand edit
 ("Moving the stack-up of an older drawing") to the drawing file, and nothing else moves.
 
+**When the board's project closes.** The window checks every two seconds that its board is
+still open in KiCad. When you close the project (or open another in its place, close the PCB
+editor or quit KiCad), the window closes by itself within a few seconds. With nothing unsaved
+it writes nothing; with unsaved changes it asks once whether to save or discard them. A Generate
+that is running finishes first. If the save fails, the window stays open with Generate and Refresh preview off,
+because KiCad may now have another board open.
+
 **Board Setup.** Ten settings come from KiCad's Board Setup and nowhere else: the layer
 count, thickness, outer and inner copper weight, surface finish, solder mask and legend
 colour, base material, impedance control and the IPC board type (see
@@ -236,8 +246,9 @@ tooltips disappear after about 30 seconds.
 **Buttons.** **Generate** and **Open PDF** are on the left; **OK**, **Cancel** and
 **Apply** are on the right.
 
-- OK and Apply save `[spec]`. Cancel discards unsaved changes.
-- Generate saves `[spec]` if it changed, then asks once per window: "Generate saves the
+- OK and Apply save `[spec]` (and the sample items you switched on). Cancel discards unsaved
+  changes.
+- Generate saves them if they changed, then asks once per window: "Generate saves the
   board in KiCad, writes the drawing into it and reloads it. Continue?". It then runs the
   outputs you ticked in a worker thread and keeps the window open: a progress bar, the
   steps as they happen in the status box, every button disabled while it runs, and a
@@ -245,7 +256,7 @@ tooltips disappear after about 30 seconds.
   up in the status box.
 - Failures: the error appears in the error tint in the status box with an **Open log**
   button (`fabrication/fabspec.log`).
-- Generate is disabled while the spec has conflicts, as Save is, and while no output is
+- Generate is disabled while the spec has conflicts, as OK and Apply are, and while no output is
   ticked. Its hover text says why.
 - **Open PDF** lists the PDFs that exist for this board (the fab drawing, the assembly
   drawing, the schematic) and opens the one you choose in your PDF viewer. Nothing opens
@@ -310,8 +321,9 @@ apply it:
 1. Select everything, then **Edit → Move Exactly** by that amount.
 2. Set the drill/place file origin to the coordinates the message gives (the old origin
    plus the move).
-3. Tick **Use drill/place file origin** in the plot settings (`useauxorigin`), so the
-   Gerber and drill coordinates don't change.
+3. Tick **Use drill/place file origin** in **File → Plot** (`useauxorigin`), so the
+   Gerber and drill coordinates don't change, and press **Plot**: KiCad keeps the change
+   only then.
 4. Save, then draft again.
 
 A board too big for a B sheet at 1:1 is refused: draw it by hand.
@@ -378,8 +390,10 @@ The window's first pages pick the standards and fabrication parameters; the note
 follow from them. Its pages: Standard and preset, Materials and finish, Vias and holes,
 Other, Notes (tick notes on and off, edit a note's text, add your own; a numbered
 preview shows them as drawn) and Drawing elements (the element groups, as a tree). OK
-and Apply write only the toml's `[spec]` tables; the rest of the file is kept byte for
-byte. A board whose toml has literal notes and no `[spec]` keeps them until you save a
+and Apply write only the toml's `[spec]` tables (and uncomment the sample items you switched
+on); the rest of the file is kept byte for
+byte, and inside those tables only the changed values are edited where that is safe, so
+their comments stay. A board whose toml has literal notes and no `[spec]` keeps them until you save a
 spec (you see the old and new notes side by side first).
 
 - **The catalogue** is `fabspec/library/`: `options.toml` (each parameter, its choices
@@ -432,8 +446,8 @@ spec (you see the old and new notes side by side first).
 
 ## Troubleshooting
 
-- **First: read `fabrication/fabspec.log`.** Every run appends to it (errors open it
-  for you).
+- **First: read `fabrication/fabspec.log`.** Every run appends to it (an error before the
+  window opens opens it for you; after a failed Generate, press **Open log**).
 - **Nothing happens, or the button is missing.** Check Preferences → Plugins: API
   enabled and the interpreter path set (restart KiCad after changing either). The
   plugin only appears in the **PCB editor**, with a board open.
@@ -448,14 +462,24 @@ spec (you see the old and new notes side by side first).
 - **"No module named wx" or no dialogs.** The interpreter has no wxPython (a Linux
   system Python without the wxPython package). The plugin then falls back to plain
   message boxes on Windows and to the console elsewhere, and the FabSpec window can't open.
+- **"FabSpec reached a different KiCad instance than the one it was started from".** Two
+  KiCad 10 instances are open, and FabSpec can't run from the second: it reaches the API of the
+  KiCad opened first, which refuses it (seen on Windows). Use FabSpec from the KiCad opened
+  first, or close the other instances.
 - **The icons are dark on a dark toolbar (or light on light).** The plugin ships both
   themes and KiCad picks one by its own theme setting; if it picks wrong, flip
   Preferences → Appearance → Theme and restart.
 - **"... is open in another program: close it."** A PDF or the zip is open in a viewer
   (Windows locks it). Close it and run again; nothing was overwritten.
+- **"... is read-only: clear Properties > Read-only".** The file's read-only attribute is set.
+  Clear it (on Linux and macOS: `chmod u+w`), then save or run again.
 - **A `kicad-cli` error in the log.** The log holds the exact command and its last
   lines. Common: the board file fails to load in `kicad-cli`, or there is no `.kicad_sch`
   (needed for the BOM export and the schematic PDF). Run the same command in a terminal from the board folder to see it.
+- **"... lists files that are in neither fabrication/gerbers/ nor fabrication/" from the zip.**
+  The Design Data Table (or `README.txt`) names a Gerber the export didn't write: by default the
+  export writes the layers ticked in **File → Plot**. Tick the layer there and press **Plot** (KiCad
+  keeps a Plot-dialog change only then), save the board and Generate again; or remove the line.
 - **"the board is not placed for the drawing" from Create draft.** The outline is larger than the drawing
   area, or sits outside it; the message gives the move to make.
 - **The board changed under me.** Generate rewrites the drawing layers
@@ -474,8 +498,9 @@ environment folder (above) can be deleted too.
 - The tree is self-contained: `fabspec/` (the library), `ui.py` and `action_fabspec.py` (the
   KiCad entry point), `templates/` (the GSFC sheets, the plugin's own copies), `icons/`.
   The rest is the repo's own and is not part of the plugin: `bin/` (the command-line
-  commands), `tools/install.py` (the installer above), `tests/`, `build-pcm.py` and the repo
-  documents. **`package-exclude.txt` is the one list of what stays out** of the zip and of
+  commands), `tools/install.py` (the installer above), `tests/`, `build-pcm.py` and the repo's
+  working documents (`CLAUDE.md`, `CONTRIBUTING.md`, `RELEASING.md`; README, FORMAT and LIBRARY
+  ship). **`package-exclude.txt` is the one list of what stays out** of the zip and of
   `tools/install.py`'s copy.
 - **Tests:** `tests/check.sh` is the gate before a pull request: the unit tests (under
   Python 3.11 and the `pypdf`/`reportlab` pins when `uv` is installed), the installer's test
@@ -484,8 +509,8 @@ environment folder (above) can be deleted too.
   skip themselves when it is missing).
 - **Build the PCM zip:** `python3 build-pcm.py` → `dist/com.github.rjridle.kicad-fabspec-<version>.zip`.
   It prints the zip's size and SHA-256 (what a PCM repository entry needs as
-  `download_size` and `download_sha256`). To release, bump the version in
-  `metadata.json` and `fabspec/__init__.py` (the build checks they agree).
+  `download_size` and `download_sha256`). To release, follow `RELEASING.md` (the build checks
+  that the versions in `metadata.json` and `fabspec/__init__.py` agree).
 - **Icons:** `python3 icons/make-icons.py` redraws them (no dependencies). They are
   original artwork under the same MIT licence.
 - **Fonts:** the assembly drawing's PDFs embed DejaVu Sans (`fabspec/fonts/`, licence in
