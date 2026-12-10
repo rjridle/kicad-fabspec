@@ -152,7 +152,9 @@ older toml, or one edited by hand) is corrected to Board Setup instead: see
 A new draft hangs the stack-up 16 mm (the top margin) below the drill table, so a longer table
 pushes it down, and centres the view titles on `VT`. A toml drafted before that keeps the
 stack-up at a fixed page position, where a growing drill table can reach it. Re-drafting would
-overwrite the toml, so edit it by hand:
+overwrite the toml, so edit it by hand. FabSpec says so when it draws a drawing whose stack-up
+title is inside the drill table, or closer to it than a new draft leaves (9 mm): the log and the
+window's preview note name this section.
 
 1. In `[geometry]`, after the names the drill table's `at` uses (`TX`, if it has one), add
    `DT_BOTTOM = "table_bottom('drill_table')"`.

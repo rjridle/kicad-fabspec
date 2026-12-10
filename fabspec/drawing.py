@@ -1379,6 +1379,11 @@ def _edit(data, text, pcb, toml_text=None, written=None):
         stack = ([stackup_message(fixes, name, written)] if fixes else []) + (
             ["warning: " + stackup_warning(stuck, name)] if stuck else [])
 
+    from . import older_stackup        # a stack-up that meets the drill table (an older drawing): FORMAT.md has the fix
+    meets = older_stackup.check(d, off, two, data)
+    if meets:
+        stack = stack + ["warning: " + older_stackup.warning(meets)]
+
     # remove every top-level item on the drawing layers
     keep, last, removed = [], 0, 0
     for s, e in list(top_blocks(t)):
