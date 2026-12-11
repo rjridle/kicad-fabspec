@@ -162,7 +162,9 @@ missing it is exported from the schematic with `kicad-cli` (columns: Reference, 
 Value, Footprint, Datasheet, Manufacturer, Package, Description, URL, MPN, Digikey,
 Part Type, Tolerance, Voltage Rating, Mounting Type, Power Rating, DNP; a symbol field
 that doesn't exist is left blank). To control the BOM yourself, export your own with
-those headings and keep it there.
+those headings and keep it there. With neither the CSV nor the schematic, Generate skips the
+assembly drawing with a log line (as it does the schematic PDF); choosing Assembly drawing PDF
+as the only output stops with a message instead.
 
 **`assembly_overrides.csv`:** columns `Reference,Value,Description,Manufacturer,MPN,Note`.
 Each row *installs* a part the BOM marks Do Not Populate, with the fields given, and puts
