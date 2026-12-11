@@ -190,11 +190,11 @@ class TestOptions(unittest.TestCase):
                     self.assertNotIn(key, seen, f"option {o['id']!r}: board value {b!r} twice")
                     seen[key] = c["value"]
 
-    def test_hole_tolerances_default_to_003(self):
-        # +/-.003 in is the tightest finished-hole tolerance common fabs offer (often as a
-        # custom spec, with no plated/non-plated split); a tighter default draws a hold.
-        for oid in ("pth_tol", "npth_tol"):
-            self.assertEqual(OPT[oid].get("default"), ".003 [0.08]", oid)
+    def test_the_drill_table_column_is_the_one_place_for_a_hole_tolerance(self):
+        for oid in ("hole_tol_style", "pth_tol", "npth_tol"):
+            self.assertNotIn(oid, OPT)
+        self.assertNotIn("datum_holes_note", NOTE)
+        self.assertIsNone(NOTE["datum_holes_table"].get("when"))
 
 
 class TestNotes(unittest.TestCase):

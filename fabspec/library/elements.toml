@@ -34,7 +34,7 @@ help = "The position and profile tolerance frames, and the hole-size callouts th
 [[element]]
 id = "drill_table"
 label = "Drill table"
-notes = ["datum_holes_table", "datum_holes_note"]
+notes = ["datum_holes_table"]
 help = "The table of hole sizes: tag, finished size, tolerance, plating and quantity."
 
 [[element]]
