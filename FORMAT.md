@@ -79,8 +79,8 @@ fields are Python f-strings ("Ø{inch(2 * R)}", "{D:.2f}"; {{ for a brace):
            most 3), dia (default: true for "position", false for "profile"):
            a feature control frame. datum (optional,
            a letter) attaches that datum's feature symbol to the frame
-           (ASME Y14.5-2009 3.3.2(e)): triangle on the frame's edge under
-           the first cell, box 6 mm out; datum_side "below" (default) or
+           (ASME Y14.5 (datum feature symbol attached to a feature control frame)):
+           triangle on the frame's edge under the first cell, box 6 mm out; datum_side "below" (default) or
            "above". A datum item with the same letter on that sheet is
            then not drawn, so it can stand in while the frame is off
   datum    letter, box (center), tip, base ("h" | "v"): datum feature symbol
