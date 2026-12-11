@@ -391,7 +391,10 @@ on those layers. [FORMAT.md](FORMAT.md) is the full reference.
 The window's first pages pick the standards and fabrication parameters; the notes
 follow from them. Its pages: Standard and preset, Materials and finish, Vias and holes,
 Other, Notes (tick notes on and off, edit a note's text, add your own; a numbered
-preview shows them as drawn) and Drawing elements (the element groups, as a tree). OK
+preview shows them as drawn; a note that depends on another sits under it, and its hover text
+says what it goes with, what it is shown while, and what unticking it also switches off;
+a note the drawing cites is locked, and the lock names the drawing element that cites it)
+and Drawing elements (the element groups, as a tree). OK
 and Apply write only the toml's `[spec]` tables (and uncomment the sample items you switched
 on); the rest of the file is kept byte for
 byte, and inside those tables only the changed values are edited where that is safe, so
