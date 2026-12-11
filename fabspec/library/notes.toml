@@ -583,7 +583,7 @@ kind = "sub"
 order = 5
 group = "datums"
 elements = ["datums"]
-text = "POSITION: EVERY HOLE LIES WITHIN Ø{v:position_tol} OF TRUE POSITION RELATIVE TO DATUMS A, B, C. THE CONDUCTOR PATTERN LIES WITHIN A PROFILE TOLERANCE ZONE {v:position_tol} WIDE RELATIVE TO DATUMS A, B, C."
+text = "POSITION: EVERY HOLE LIES WITHIN Ø{v:position_tol} OF TRUE POSITION RELATIVE TO DATUMS A, B, C. THE CONDUCTOR PATTERN (TRUE PROFILE DEFINED BY THE GERBER FILES) LIES WITHIN A PROFILE TOLERANCE ZONE {v:position_tol} WIDE RELATIVE TO DATUMS A, B, C."
 cite = "ASME Y14.5 (position for features of size, profile for the conductor pattern); IPC-6012F 3.4.1 (hole pattern accuracy)"
 
 # -------------------------------------------------------------- 18. edges
