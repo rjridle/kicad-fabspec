@@ -8,7 +8,8 @@ Steps (STEPS), each optional:
   schematic  export the schematic PDF to fabrication/<name>.pdf
   zip        zip the files of README.txt's FILES section into fabrication/<zip name>;
              forces fab_pdf, gerbers and schematic on
-  assembly   build fabrication/<name>_ASSEMBLY.pdf (assembly.build)
+  assembly   build fabrication/<name>_ASSEMBLY.pdf (assembly.build); with no BOM CSV and no schematic it
+             refuses when chosen alone, and is skipped with a log line in a run of other outputs
 The drawing step writes the board first.  Everything else is staged in a temporary
 directory (.fabspec-XXXX.tmp) and installed only when every requested step succeeded.
 
@@ -207,7 +208,12 @@ def run(pcb, cli, steps, on_board_written=None, report=lambda s: None):
             dst = fab / zip_name(pcb, cfg, today)
             replace_file(staged, dst)
             report(f"wrote {dst}")
-        if "assembly" in want:
+        if "assembly" in want and want - {"drawing", "assembly"} and not (
+                (fab / f"{name}_BOM.csv").is_file() or pcb.with_suffix(".kicad_sch").is_file()):
+            # nothing to build it from: a run of other outputs skips it, as it does the schematic PDF;
+            # Assembly chosen alone still refuses (assembly.export_bom's message)
+            report(f"no fabrication/{name}_BOM.csv and no {name}.kicad_sch: assembly drawing skipped")
+        elif "assembly" in want:
             try:
                 from . import assembly
             except ImportError as e:
