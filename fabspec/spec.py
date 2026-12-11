@@ -1709,30 +1709,26 @@ def sample_groups(text):
     return {b["item"]["group"] for b in sample_blocks(text)}
 
 
-def _frame_tol(value):
-    """-> the inch figure a frame prints for a tolerance value like '.010 [0.25]', None for TBD."""
-    m = re.match(r"\s*(\d*\.\d+)", str(value))
-    return m[1] if m else None
-
-
 def use_samples(text, groups, values):
     """-> (text, items, tbd): `text` with the commented-out sample items of the element `groups`
-    switched on (only their comment marks change; a frame's `tol = "TBD"` becomes the spec's value
-    when it has one), the items' fields, and the option ids a sample leaves as TBD."""
+    switched on (only their comment marks change, except that a 0.4.0 frame sample's literal `tol = "TBD"`
+    becomes the name `{profile_tol}` or `{position_tol}`, as a new draft writes it: the drawing reads
+    the options when it is generated; a frame already switched on is never touched), the items' fields, and
+    the option ids a sample leaves as TBD."""
     blocks = [b for b in sample_blocks(text) if b["item"]["group"] in groups]
     lines, tbd = text.splitlines(keepends=True), []
     for b in blocks:
         for k in range(b["first"], b["last"]):
             lines[k] = lines[k][2:]
         it = b["item"]
-        oid = _TOL_OPTION.get(it.get("symbol")) if it["type"] == "fcf" and it.get("tol") == "TBD" else None
-        if oid:
-            tol = _frame_tol(values.get(oid, ""))
-            if tol:
-                k = next(k for k in range(b["first"], b["last"]) if lines[k].startswith("tol = "))
-                lines[k] = lines[k].replace('"TBD"', f'"{tol}"', 1)
-            elif oid not in tbd:
-                tbd.append(oid)
+        oid = _TOL_OPTION.get(it.get("symbol")) if it["type"] == "fcf" else None
+        if oid and it.get("tol") == "TBD":              # a 0.4.0 draft's sample: the name, as a new draft writes it
+            k = next(k for k in range(b["first"], b["last"]) if lines[k].startswith("tol = "))
+            lines[k] = lines[k].replace('"TBD"', '"{' + oid + '}"', 1)
+            it = b["item"] = dict(it, tol="{" + oid + "}")
+        if oid and it.get("tol") == "{" + oid + "}" and oid not in tbd and \
+                (not str(values.get(oid, "")).strip() or "TBD" in str(values.get(oid, "")).upper()):
+            tbd.append(oid)
     if any(b["item"]["type"] == "datum" or (b["item"]["type"] == "fcf" and b["item"].get("datum")) for b in blocks) and \
             "TBD" in str(values.get("datum_bc", "")):                # a frame may carry a datum symbol
         tbd.insert(0, "datum_bc")
@@ -2458,13 +2454,17 @@ def board_words(s, facts):
     """-> the names a drawing's labels use for the board facts the stack-up prints, from the resolved
     spec `s` and the board's `facts` (board_facts): `mask_colour`, `legend_colour` and `finish` in the
     library's words (the option's printed text, as the notes say them; "" while Board Setup leaves it
-    unset), and `copper_oz`, `copper_oz_inner` (ounces, or None)."""
+    unset), `profile_tol` and `position_tol` (the option's value as the notes print it, cut before its
+    " [": the inch part; "TBD" while it is TBD), and `copper_oz`, `copper_oz_inner` (ounces, or None)."""
     def say(oid):
         try:
             return "" if oid in s.unset else s.shown(oid)
         except KeyError:
             return ""
+    def tol(oid):
+        return say(oid).split(" [")[0].strip() or "TBD"
     return {"mask_colour": say("mask_colour"), "legend_colour": say("legend_colour"), "finish": say("finish"),
+            "profile_tol": tol("profile_tol"), "position_tol": tol("position_tol"),
             "copper_oz": facts.get("copper_oz"), "copper_oz_inner": facts.get("copper_oz_inner")}
 
 

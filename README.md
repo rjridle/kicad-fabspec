@@ -355,8 +355,11 @@ itself:
   first. Two leaders on the same hole keep 0.5 mm there. When no
   spot is clear, the draft says so and the item's comment does too: move it by hand. Switch the element on in the window (Drawing elements page,
   or tick its note) to uncomment them, or uncomment them by hand. Either way, check the
-  positions by eye and fill the TBD values in `[spec.values]`. The frames take the
-  position and profile tolerances from the spec when it has them. An element with no items and
+  positions by eye and fill the TBD values in `[spec.values]`. The frames print the
+  position and profile tolerances the notes print, so they follow a change of either (a frame's `tol` is
+  `{profile_tol}` or `{position_tol}`; a 0.4.0 file's sample, still switched off, gets the name when you switch
+  it on, but a frame already switched on keeps the figure it had: write those names in its `tol` to have it
+  follow the options). An element with no items and
   no sample (an old or hand-made toml) shows off and locked, with the reason.
 - The TBD title-block fields.
 - The drill table's REMARKS, which are guessed from the reference prefix.
@@ -467,7 +470,12 @@ spec (you see the old and new notes side by side first).
 - **"FabSpec reached a different KiCad instance than the one it was started from".** Two
   KiCad 10 instances are open, and FabSpec can't run from the second: it reaches the API of the
   KiCad opened first, which refuses it (seen on Windows). Use FabSpec from the KiCad opened
-  first, or close the other instances.
+  first; or close that KiCad, then turn the KiCad API off and on in this one (Preferences →
+  Preferences… → Plugins → Enable KiCad API: untick, OK, tick, OK). Closing the first KiCad alone
+  is not enough: the second keeps no API until it is toggled (error "Connection refused").
+- **"Could not reach the open board in KiCad ... Connection refused".** The board is not open
+  in the PCB editor, the KiCad API is off, or another KiCad was open when this one started and
+  holds the API. Turn the KiCad API off and on as above.
 - **The icons are dark on a dark toolbar (or light on light).** The plugin ships both
   themes and KiCad picks one by its own theme setting; if it picks wrong, flip
   Preferences → Appearance → Theme and restart.

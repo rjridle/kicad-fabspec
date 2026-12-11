@@ -164,6 +164,9 @@ def _message(text, title=TITLE, error=False):
     sys.stderr.write(f"{title}: {text}\n")
 
 
+API_TOGGLE = "Preferences -> Preferences... -> Plugins -> Enable KiCad API: untick, OK, tick, OK"
+
+
 def _connect():
     """KiCad(), the open board and the board file. FabError when there is none."""
     try:
@@ -178,10 +181,13 @@ def _connect():
     except Exception as e:
         if _token_mismatch(e):
             raise FabError("FabSpec reached a different KiCad instance than the one it was started from "
-                           "(KiCad refused its token). Use FabSpec from the KiCad that was opened first, "
-                           f"or close the other KiCad instances ({e}).")
+                           "(KiCad refused its token). Use FabSpec from the KiCad that was opened first; "
+                           "or close that KiCad, then turn the KiCad API off and on in this one "
+                           f"({API_TOGGLE}) ({e}).")
         raise FabError("Could not reach the open board in KiCad. Open the board in the PCB editor "
-                       f"and enable Preferences -> Plugins -> Enable KiCad API ({e}).")
+                       "and enable Preferences -> Plugins -> Enable KiCad API. If another KiCad was open "
+                       "when this one started, turn the KiCad API off and on here "
+                       f"({API_TOGGLE}) ({e}).")
 
 
 def _token_mismatch(error):

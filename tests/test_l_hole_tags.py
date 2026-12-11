@@ -361,8 +361,9 @@ class Warnings(Tags):
 
     def test_narrow(self):
         # on a 20.32 mm board the profile sample, the position frame, datum C and the chamfer callout take
-        # every side of the J2 slot (tag E); the position frame sample is warned on main too
-        self.assertEqual(self.sheet(self.narrow()).warned, {"position frame sample", "hole tag E"})
+        # every side of the position frame sample's spot; the slot (tag E) is no longer datum B (#105), so the
+        # frames sit on J1's round hole and tag E finds a spot
+        self.assertEqual(self.sheet(self.narrow()).warned, {"position frame sample"})
 
 
 class SlotTip(Tags):
@@ -398,8 +399,9 @@ class NotesColumn(Tags):
         pcb = moved(d / "left.kicad_pcb", -30.0, 0.0)
         s = self.sheet(pcb)
         X0 = s.board.edge_bbox[0]
-        f = next(t for t in s.tags if t["letter"] == "F")
-        self.assertLess(f["c"][0], X0, "tag F left of the board")
+        # datum B's sample now holds the corridor tag F used (#105, #90): tag E takes the spot left of the board
+        f = min(s.tags, key=lambda t: t["c"][0])
+        self.assertLess(f["c"][0], X0, f"tag {f['letter']} left of the board")
         self.assertGreaterEqual(f["c"][0] - TAG_R, draft.NOTES_X[1] + MARGIN, "clear of the notes column")
         self.assertLess(f["c"][0] - TAG_R, draft.NOTES_X[0] + draft.NOTES_X[1] + MARGIN,
                         "the board meets the case: the old zone, to 124 mm, refused this spot")
