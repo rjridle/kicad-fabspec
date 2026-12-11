@@ -467,7 +467,12 @@ spec (you see the old and new notes side by side first).
 - **"FabSpec reached a different KiCad instance than the one it was started from".** Two
   KiCad 10 instances are open, and FabSpec can't run from the second: it reaches the API of the
   KiCad opened first, which refuses it (seen on Windows). Use FabSpec from the KiCad opened
-  first, or close the other instances.
+  first; or close that KiCad, then turn the KiCad API off and on in this one (Preferences →
+  Preferences… → Plugins → Enable KiCad API: untick, OK, tick, OK). Closing the first KiCad alone
+  is not enough: the second keeps no API until it is toggled (error "Connection refused").
+- **"Could not reach the open board in KiCad ... Connection refused".** The board is not open
+  in the PCB editor, the KiCad API is off, or another KiCad was open when this one started and
+  holds the API. Turn the KiCad API off and on as above.
 - **The icons are dark on a dark toolbar (or light on light).** The plugin ships both
   themes and KiCad picks one by its own theme setting; if it picks wrong, flip
   Preferences → Appearance → Theme and restart.
