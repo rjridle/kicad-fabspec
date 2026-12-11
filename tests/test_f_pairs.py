@@ -48,7 +48,7 @@ class Pairs(unittest.TestCase):
         pairs = {e["id"]: e["notes"] for e in self.lib.elements if e["notes"]}
         self.assertEqual(pairs["datums"], ["datum_frame"])
         self.assertEqual(set(pairs["fcf"]), {"datum_basic", "datum_basic_pos"})
-        self.assertEqual(set(pairs["drill_table"]), {"datum_holes_table", "datum_holes_note"})
+        self.assertEqual(set(pairs["drill_table"]), {"datum_holes_table"})
         self.assertEqual(pairs["ddt"], ["data"])
         self.assertEqual(self.lib.pair_el["datum_frame"], "datums")
 

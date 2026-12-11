@@ -558,21 +558,8 @@ parent = "datums"
 kind = "sub"
 order = 4
 group = "datums"
-when = "hole_tol_style == 'table'"
 elements = ["drill_table"]
 text = "HOLE SIZES: FINISHED SIZES (AFTER PLATING AND THE NOTE {note:finish} FINISH) AND TOLERANCES PER THE DRILL TABLE (SHEET 1). VIAS ({v:via_tags}) ARE SPECIFIED BY DRILL SIZE ONLY, NOT CONTROLLED."
-cite = "IPC-6012F 3.4.1"
-
-[[note]]
-id = "datum_holes_note"
-title = "Hole sizes, tolerances in the note"
-parent = "datums"
-kind = "sub"
-order = 4
-group = "datums"
-when = "hole_tol_style == 'note'"
-elements = ["drill_table"]
-text = "HOLE SIZES: FINISHED SIZES (AFTER PLATING AND THE NOTE {note:finish} FINISH) PER THE DRILL TABLE (SHEET 1). FINISHED HOLE SIZE TOLERANCE: PLATED ±{v:pth_tol}; NON-PLATED ±{v:npth_tol}; VIAS ({v:via_tags}) NOT CONTROLLED, DRILL SIZE ONLY."
 cite = "IPC-6012F 3.4.1"
 
 [[note]]
