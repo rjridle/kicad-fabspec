@@ -1046,56 +1046,6 @@ suggest = [
 cite = "IPC-2221B (land size formula, fabrication allowance); MIL-STD-275E 4.3.2"
 
 [[option]]
-id = "hole_tol_style"
-label = "Finished hole tolerances given in"
-tab = "holes"
-type = "choice"
-default = "table"
-custom = false
-help = "Where the finished hole size tolerances are stated: in the drill table's tolerance column, or in the hole-sizes note as one plated and one non-plated value."
-cite = "IPC-6012F 3.4.1 (hole size per procurement documentation)"
-  [[option.choice]]
-  value = "table"
-  label = "The drill table"
-  text = ""
-  cite = "IPC-6012F 3.4.1"
-  [[option.choice]]
-  value = "note"
-  label = "The note (plated and non-plated values)"
-  text = ""
-  cite = "IPC-6012F 3.4.1"
-
-[[option]]
-id = "pth_tol"
-label = "Plated hole tolerance (+/-)"
-tab = "holes"
-type = "text"
-default = ".003 [0.08]"
-help = "The finished plated hole size tolerance, as printed after the plus/minus sign, inch [mm]. Used when the tolerances are given in the note."
-suggest = [
-  { value = ".003 [0.08]", label = "+/-0.003 in (0.08 mm), the default: the tightest most fabs offer" },
-  { value = ".002 [0.05]", label = "+/-0.002 in (0.05 mm), tighter than most fabs offer: expect a hold" },
-  { value = ".004 [0.10]", label = "+/-0.004 in (0.10 mm)" },
-  { value = "TBD", label = "To be decided" },
-]
-cite = "IPC-6012F 3.4.1"
-
-[[option]]
-id = "npth_tol"
-label = "Non-plated hole tolerance (+/-)"
-tab = "holes"
-type = "text"
-default = ".003 [0.08]"
-help = "The finished non-plated hole size tolerance, as printed after the plus/minus sign, inch [mm]. Used when the tolerances are given in the note."
-suggest = [
-  { value = ".003 [0.08]", label = "+/-0.003 in (0.08 mm), the default: the tightest most fabs offer" },
-  { value = ".002 [0.05]", label = "+/-0.002 in (0.05 mm), tighter than most fabs offer: expect a hold" },
-  { value = ".001 [0.03]", label = "+/-0.001 in (0.03 mm), tighter than most fabs offer: expect a hold" },
-  { value = "TBD", label = "To be decided" },
-]
-cite = "IPC-6012F 3.4.1"
-
-[[option]]
 id = "via_tags"
 label = "Drill-table tags of the vias"
 tab = "holes"

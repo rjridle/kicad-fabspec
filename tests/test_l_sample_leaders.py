@@ -249,9 +249,6 @@ class ProfileTip(Leaders):
             with self.subTest(name):
                 self.tip(FX / name / f"{name}.kicad_pcb")
 
-    def test_hole_free_plain_rectangle(self):
-        self.tip(no_footprints(synthetic(self.tmp, "plain", 30.48, 25.4, {})))
-
 
 if __name__ == "__main__":
     unittest.main()

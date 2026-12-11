@@ -29,12 +29,12 @@ help = "The datum A, B and C symbols that the position and profile tolerances re
 id = "fcf"
 label = "Feature control frames (GD&T)"
 parent = "datums"
-help = "The position and profile tolerance frames, and the hole-size callouts that go with them. Each frame refers to datums A, B and C."
+help = "The profile frame for the board outline, and the position frame on datum B's hole, which carries datum B's symbol. Their tolerances are the profile and position tolerances the notes print."
 
 [[element]]
 id = "drill_table"
 label = "Drill table"
-notes = ["datum_holes_table", "datum_holes_note"]
+notes = ["datum_holes_table"]
 help = "The table of hole sizes: tag, finished size, tolerance, plating and quantity."
 
 [[element]]
