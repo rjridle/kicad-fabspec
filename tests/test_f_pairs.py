@@ -154,6 +154,15 @@ class Pairs(unittest.TestCase):
             self.assertTrue(s.note_on[nid], nid)
             self.assertNotIn(eid, s.elements_off)
 
+    def test_the_profile_note_has_no_plus_minus_restatement_and_the_half_option_is_gone(self):
+        self.assertNotIn("profile_tol_half", [o["id"] for o in self.lib.options])
+        s = self.res({"values": {"profile_tol": ".010 [0.25]", "profile_tol_half": ".005 [0.13]"}})
+        self.assertTrue(any("'profile_tol_half' is not an option" in w for w in s.warnings), s.warnings)
+        text = next(n.text for n in s.notes if n.id == "datum_profile")
+        self.assertNotIn("I.E.", text)
+        self.assertTrue(text.endswith("RELATIVE TO DATUMS A, B, C (SHEET 1)."), text)
+        self.assertIn("PROFILE TOLERANCE .010 [0.25]", text)
+
     def test_a_pair_out_of_step_in_a_file_warns_naming_both_and_is_not_rewritten(self):
         table = spec.copy_table({"elements": {"off": ["datums"]}, "notes": {"on": ["datum_frame"]}})
         before = spec.copy_table(table)

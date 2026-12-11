@@ -300,8 +300,7 @@ nothing (only a preset's value that gives way is told on every run: it is not in
 
 A board finish of KiCad's "User defined" states nothing, so Board Setup leaves `finish` unset
 and the run is refused until a finish is chosen there; an entry in `[spec.values]` or
-`[spec.custom]` does not stand in for it. The half profile tolerance `profile_tol_half` is
-worked out from `profile_tol` unless it is in `[spec.values]`.
+`[spec.custom]` does not stand in for it.
 
 **Which notes are shown:** a note is on when its `when` is true and it isn't `default = false`.
 Then the chosen choices' `notes_on`/`notes_off` apply, then the preset's, then

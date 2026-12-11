@@ -1151,26 +1151,11 @@ label = "Board profile tolerance (total)"
 tab = "holes"
 type = "text"
 default = "TBD"
-help = "The total profile tolerance of the board outline, inch [mm], relative to datums A, B and C. The half value below is worked out from it."
+help = "The total profile tolerance of the board outline, inch [mm], relative to datums A, B and C."
 suggest = [
   { value = ".010 [0.25]", label = "0.010 in total (+/-0.005), the usual routed outline" },
   { value = ".020 [0.51]", label = "0.020 in total (+/-0.010)" },
   { value = ".005 [0.13]", label = "0.005 in total (+/-0.0025), tight" },
-  { value = "TBD", label = "To be decided" },
-]
-cite = "ASME Y14.5 (profile of a surface)"
-
-[[option]]
-id = "profile_tol_half"
-label = "Board profile tolerance (half, +/-)"
-tab = "holes"
-type = "text"
-default = "TBD"
-help = "Half the total profile tolerance, the plus/minus value, inch [mm]. Worked out from the total above unless typed here."
-suggest = [
-  { value = ".005 [0.13]", label = "+/-0.005 in (with 0.010 total)" },
-  { value = ".010 [0.25]", label = "+/-0.010 in (with 0.020 total)" },
-  { value = ".0025 [0.064]", label = "+/-0.0025 in (with 0.005 total)" },
   { value = "TBD", label = "To be decided" },
 ]
 cite = "ASME Y14.5 (profile of a surface)"
