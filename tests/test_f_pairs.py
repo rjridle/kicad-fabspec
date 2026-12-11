@@ -134,6 +134,12 @@ class Pairs(unittest.TestCase):
             self.assertTrue(s.note_on[nid], nid)
             self.assertNotIn(eid, s.elements_off)
 
+    def test_the_dropped_dim_units_setting_is_ignored_and_the_data_note_keeps_its_last_sentence(self):
+        s = self.res({"values": {"dim_units": "in_only"}})
+        self.assertTrue(any("'dim_units' is not an option" in w for w in s.warnings), s.warnings)
+        data = next(n.text for n in s.notes if n.id == "data")
+        self.assertTrue(data.endswith("METRIC DIMENSIONS [MM] ARE SHOWN FOR REFERENCE ONLY."), data)
+
     def test_a_pair_out_of_step_in_a_file_warns_naming_both_and_is_not_rewritten(self):
         table = spec.copy_table({"elements": {"off": ["datums"]}, "notes": {"on": ["datum_frame"]}})
         before = spec.copy_table(table)

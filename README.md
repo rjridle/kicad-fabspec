@@ -335,7 +335,9 @@ itself:
 
 - **Text variables:** it names the ones the B sheet uses that the project doesn't define,
   such as `SCALE`, `NEXT_ASSY` and `UNITS_INCH`. Define them, empty if unused, or the
-  sheet prints them as `${...}`.
+  sheet prints them as `${...}`. The drawing always gives millimetres in brackets after the
+  inch values, so it is a hybrid drawing in GSFC 500-PG-8700.2.5G's sense (units box, entry 17):
+  set `UNITS_HYBRID` to `X` and leave `UNITS_INCH` and `UNITS_METRIC` empty.
 - **Drawing sheet:** to see the B sheet while you edit, copy
   `templates/500-PG-8700.2.5-B-dimensioned.kicad_wks` into `fabrication/` and point the
   drawing sheet (`page_layout_descr_file`) at
