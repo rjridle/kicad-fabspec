@@ -154,6 +154,25 @@ class Pairs(unittest.TestCase):
             self.assertTrue(s.note_on[nid], nid)
             self.assertNotIn(eid, s.elements_off)
 
+    def test_sheet_2_can_be_switched_off_and_on_while_sheet_2_has_items(self):
+        s = self.res(spec.copy_table({}))                               # GROUPS: the Design Data Table is on sheets 1 and 2
+        self.assertIn("sheet2", s.drawn)
+        self.assertIsNone(spec.element_missing(s, "sheet2"))
+        self.assertEqual(spec.element_lock(s, "sheet2"), "")
+        t, _ = self.element(spec.copy_table({}), "sheet2", False)
+        s = self.res(t)
+        self.assertNotIn("sheet2", s.drawn)
+        self.assertEqual(spec.element_lock(s, "sheet2"), "")            # off: it can be switched on again
+        t, _ = self.element(t, "sheet2", True)
+        self.assertNotIn("sheet2", self.res(t).elements_off)
+
+    def test_sheet_2_with_no_items_keeps_the_not_drawn_lock(self):
+        groups = {g: {1} for g in GROUPS}
+        s = spec.resolve(self.lib, spec.copy_table({}), self.facts, strict=False, groups=groups)
+        self.assertNotIn("sheet2", s.drawn)
+        self.assertEqual(spec.element_missing(s, "sheet2"), "sheet2")
+        self.assertTrue(spec.element_lock(s, "sheet2").startswith("Not drawn:"))
+
     def test_a_pair_out_of_step_in_a_file_warns_naming_both_and_is_not_rewritten(self):
         table = spec.copy_table({"elements": {"off": ["datums"]}, "notes": {"on": ["datum_frame"]}})
         before = spec.copy_table(table)
