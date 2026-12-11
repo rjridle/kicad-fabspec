@@ -920,8 +920,8 @@ class Draft:
         X0, Y0, X1, Y1 = b.edge_bbox
         out = ["# ------------------------------------------------------------------ TODO (sheet 1)\n",
                "# Ready-to-use items: uncomment, check the positions, and fill the TBD [spec.values].\n"]
-        np_ = [h for _, k, hs in self.groups if not k[0] and not k[1] for h in hs]
-        cand = np_ or [h for _, k, hs in self.groups if not k[0] for h in hs]
+        np_ = [h for _, k, hs in self.groups if not k[0] and not k[1] for h in hs if h.slot is None]
+        cand = np_ or [h for _, k, hs in self.groups if not k[0] for h in hs if h.slot is None]      # round holes only
         self.segs = outline_segments(b)
         hb = None
         if cand:
@@ -936,8 +936,8 @@ class Draft:
             out.append(item(1, {"type": "datum", "group": "datums", "letter": "C", "box": f"P(X0 - 8, {ec}.y)",
                                 "tip": f"{ec} + P(-{n4(hc.drill / 2)}, 0)", "base": "v"},
                                 ["datum C (sample: the hole nearest the bottom left)"], off=True))
-            # the triangle's base on the hole's outline, outside it (#76); only C is marked: B's stand-in is
-            # drawn only while the position frame, placed after this, is off
+            # the triangle's base on the hole's outline, outside it (#76); only C is marked here: B's stand-in is
+            # drawn only while the position frame, placed after this, is off, so it is marked after that frame
             self.mark("datum C", datum_shapes((X0 - 8, hc.pos.y), (hc.pos.x - hc.drill / 2, hc.pos.y), "v"))
         else:
             out.append(item(1, {"type": "datum", "group": "datums", "letter": "B", "box": "P(X0 - 8, C.y)",
@@ -950,24 +950,29 @@ class Draft:
                             ["datum C on the bottom edge"] + ([why] if why else []), off=True))
             self.mark("datum C", sp["shapes"])
         self.mark("footprint graphics outside the outline", drawing.overhang(self.root, b.edge_bbox, SHEET1_LAYERS))
-        # The profile sample: a one-line callout with its frame 1 mm under it (issue 73).
-        sp, why = self.free_spot("profile sample", self.profile_spots())
-        self.mark("the profile sample", sp["shapes"] + sp["leaders"])
-        prof = [item(1, {"type": "callout", "group": "fcf", "tip": self.rel(sp["tip"]), "knee": self.rel(sp["knee"]),
-                         "side": sp["side"], "text": PROFILE_TEXT},
-                     [f"profile frame: tol = profile_tol; {sp['family']}"] + ([why] if why else []), off=True),
-                item(1, {"type": "fcf", "group": "fcf", "at": self.rel(sp["at"]), "symbol": "profile", "tol": "TBD",
-                         "datums": ["A", "B", "C"], "dia": False}, off=True)]
-        if hb is not None:          # the position unit: the frame with datum B attached, one leader to B's hole
+        prof = []
+        if hb is not None:          # datums B and C are holes: the frames refer to datum features, not to the profile they sit on
+            # The profile sample: a one-line callout with its frame 1 mm under it (issue 73).
+            sp, why = self.free_spot("profile sample", self.profile_spots())
+            self.mark("the profile sample", sp["shapes"] + sp["leaders"])
+            prof = [item(1, {"type": "callout", "group": "fcf", "tip": self.rel(sp["tip"]), "knee": self.rel(sp["knee"]),
+                             "side": sp["side"], "text": PROFILE_TEXT},
+                         [f"profile frame: tol follows profile_tol; {sp['family']}"] + ([why] if why else []), off=True),
+                    item(1, {"type": "fcf", "group": "fcf", "at": self.rel(sp["at"]), "symbol": "profile",
+                             "tol": "{profile_tol}", "datums": ["A", "B", "C"], "dia": False}, off=True)]
+            # the position unit: the frame with datum B attached, one leader to B's hole
             sp, why = self.free_spot("position frame sample", self.position_spots(hb))
             self.mark("the position frame sample", sp["shapes"] + sp["leaders"])
+            self.mark("datum B", datum_shapes((X0 - 8, hb.pos.y), (hb.pos.x - hb.drill / 2, hb.pos.y), "v"))   # #90: B's stand-in, drawn while the frame is off
             r = hb.drill / 2
             u = (sp["tip"][0] - hb.pos.x, sp["tip"][1] - hb.pos.y)
             out.append(item(1, {"type": "fcf", "group": "fcf", "at": self.rel(sp["at"]), "symbol": "position",
-                                "tol": "TBD", "datums": ["A"], "datum": "B", "datum_side": sp["side"]},
-                                ["position frame for the datum holes' size callout; tol = position_tol; datum A only: "
-                                 "a datum feature does not reference itself. It carries datum B's symbol (ASME "
-                                 f"Y14.5-2009 §3.3.2(e)); {sp['family']}, its leader to datum B's hole (Ø{2 * r:.2f})"]
+                                "tol": "{position_tol}", "datums": ["A"], "datum": "B", "datum_side": sp["side"]},
+                                ["position frame on datum B's hole (Ø" + f"{2 * r:.2f}" + "); tol follows position_tol; "
+                                 "datum A only: a datum feature does not reference itself. It carries datum B's symbol "
+                                 "(ASME Y14.5 (datum feature symbol attached to a feature control frame)). For datum "
+                                 "holes B and C: if datum_bc names another feature as B, delete this frame and its "
+                                 f"leader, and put datum B's own symbol on that feature; {sp['family']}"]
                                 + ([why] if why else []), off=True))
             lead = {"type": "leader", "group": "fcf", "tip": f"{eb} + P({n4(u[0])}, {n4(u[1])})", "knee": self.rel(sp["knee"])}
             if sp["end"]:
@@ -1041,7 +1046,7 @@ class Draft:
         under it. The tip is where the outline crosses the tip's row (column), so it lands on a round or
         round-cornered outline too."""
         X0, Y0, X1, Y1 = self.board.edge_bbox
-        c, W, H = self.corner, frame_width("TBD", 3, False), drawing.STYLE["FCF_H"]
+        c, W, H = self.corner, frame_width(".010", 3, False), drawing.STYLE["FCF_H"]
         out = []
 
         def add(family, tip, knee, side, at):
@@ -1078,7 +1083,7 @@ class Draft:
         may be sqrt(2) x the centre's distance to the outline (on a straight edge, a way in at most 45
         degrees off the shortest), so `inside` allows that less r."""
         X0, Y0, X1, Y1 = self.board.edge_bbox
-        W, H, r, (hx, hy) = frame_width("TBD", 1), drawing.STYLE["FCF_H"], h.drill / 2, h.pos
+        W, H, r, (hx, hy) = frame_width(".010", 1), drawing.STYLE["FCF_H"], h.drill / 2, h.pos
         near = min(_pt_seg((hx, hy), a, b) for a, b in self.segs)              # the centre's distance to the outline
         out = []
 

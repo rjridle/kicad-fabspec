@@ -247,6 +247,10 @@ class Clear(Base):
         is_lead = lambda it: it["type"] == "leader" and it.get("group") == "fcf"
         pick = lambda f: [c for it, cs in sheet1 if f(it) for c in cs]
         call, frame = pick(is_call), pick(is_frame)
+        pos = pick(is_pos)
+        if not pos:                    # no hole, no datums B and C to refer to: no profile sample either (#105)
+            self.assertFalse(call or frame, "a profile sample on a board with no hole")
+            return text
         self.assertTrue(call and frame, "the draft's profile callout and frame")
         ftxt = [s for c in call if c[0] == "text" for s in shapes(c)]
         flead = [s for c in call if c[0] != "text" for s in shapes(c)]
@@ -281,7 +285,6 @@ class Clear(Base):
         need("callout text vs its frame", ftxt, fbox)
         need("callout leader vs its frame", flead, fbox)
         sample("profile sample", ftxt + flead + fbox, lambda it: is_call(it) or is_frame(it), call + frame)
-        pos = pick(is_pos)
         if pos:                                    # a board with holes: the position frame sample
             pbox = [("box", *drawing_union(pos))]
             plead = pick(is_lead)
