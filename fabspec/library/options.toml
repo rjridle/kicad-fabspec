@@ -233,26 +233,6 @@ suggest = [
 cite = "GSFC-STD-8001 5.3.1"
 
 [[option]]
-id = "dim_units"
-label = "Dimension units"
-tab = "standards"
-type = "choice"
-default = "in_mm_ref"
-custom = false
-help = "Whether the drawing gives millimetre values in [ ] after the inch dimensions, for reference. With Inches only, nothing is added to the data note."
-cite = "ASME Y14.5 (units); GSFC 500-PG-8700.2.5"
-  [[option.choice]]
-  value = "in_mm_ref"
-  label = "Inches, with millimetres for reference"
-  text = " METRIC DIMENSIONS [MM] ARE SHOWN FOR REFERENCE ONLY."
-  cite = "ASME Y14.5 (dual dimensioning)"
-  [[option.choice]]
-  value = "in_only"
-  label = "Inches only"
-  text = ""
-  cite = "ASME Y14.5"
-
-[[option]]
 id = "data_precedence"
 label = "When the drawing and the data files disagree"
 tab = "standards"

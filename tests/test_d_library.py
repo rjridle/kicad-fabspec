@@ -196,6 +196,11 @@ class TestOptions(unittest.TestCase):
         self.assertNotIn("datum_holes_note", NOTE)
         self.assertIsNone(NOTE["datum_holes_table"].get("when"))
 
+    def test_the_dimension_units_choice_is_gone_and_the_data_note_always_says_mm_is_reference(self):
+        self.assertNotIn("dim_units", OPT)
+        self.assertNotIn("{v:dim_units}", NOTE["data"]["text"])
+        self.assertTrue(NOTE["data"]["text"].endswith("METRIC DIMENSIONS [MM] ARE SHOWN FOR REFERENCE ONLY."))
+
 
 class TestNotes(unittest.TestCase):
     def test_shape_and_unique_ids(self):
