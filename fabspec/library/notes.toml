@@ -513,7 +513,7 @@ kind = "sub"
 order = 1
 group = "datums"
 elements = ["datums"]
-text = "DATUM A IS THE PRIMARY-SIDE SURFACE. {v:datum_bc}"
+text = "DATUM A IS THE PRIMARY-SIDE SURFACE. {v:datum_bc} DATUM FEATURE B IS TOLERANCED RELATIVE TO DATUM A ONLY, AND DATUM FEATURE C RELATIVE TO DATUMS A, B ONLY."
 cite = "ASME Y14.5 (datum reference frame)"
 
 [[note]]
