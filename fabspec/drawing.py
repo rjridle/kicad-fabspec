@@ -457,9 +457,10 @@ class Draw:
 
     def fcf(self, sh, at, symbol, tol, datums=(), dia=None, datum=None, datum_side="below"):
         """Feature control frame, top left at `at`. `datum`: the letter of a datum feature symbol attached
-        to the frame (ASME Y14.5-2009 §3.3.2(e)): its triangle on the frame's bottom (or, with `datum_side`
-        "above", top) edge under the first cell, its box FCF_DATUM mm from that edge. `dia` (default: true for a
-        position frame, false for a profile frame) puts Ø before the tolerance."""
+        to the frame (ASME Y14.5 (datum feature symbol attached to a feature control frame)):
+        its triangle on the frame's bottom (or, with `datum_side` "above", top) edge under the first cell, its
+        box FCF_DATUM mm from that edge. `dia` (default: true for a position frame, false for a profile frame)
+        puts Ø before the tolerance."""
         u, v = at
         if dia is None:
             dia = symbol == "position"

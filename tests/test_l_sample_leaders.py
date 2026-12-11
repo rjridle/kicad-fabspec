@@ -1,8 +1,8 @@
 """test_l_sample_leaders.py -- the samples' leaders stay off the board, datum B rides on the position frame (issue #73)
 
 With every sample on, sheet 1 as drawn must have:
-  * on a board with holes, datum B's feature symbol attached to the position frame (ASME Y14.5-2009
-    3.3.2(e)): no separate datum B symbol, the frame's call list holding one triangle whose base lies on
+  * on a board with holes, datum B's feature symbol attached to the position frame (ASME Y14.5 (datum feature symbol attached to a feature control frame)):
+    no separate datum B symbol, the frame's call list holding one triangle whose base lies on
     the frame's top or bottom edge, a box out from it and a leg from the apex to the box; and one leader
     for the unit, from the frame to datum B's hole's edge;
   * with the frames off and the datums on, datum B's own symbol drawn (on its hole: test_l_datum_samples);
