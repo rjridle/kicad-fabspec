@@ -75,8 +75,9 @@ fields are Python f-strings ("Ø{inch(2 * R)}", "{D:.2f}"; {{ for a brace):
   callout  tip, knee, side ("left"|"right"), text (string or list): a leader
            with a 3 mm shoulder and the text lines stacked at its end
   tag      text, at: a lettered circle (hole tags)
-  fcf      at (top left), symbol ("position" | "profile"), tol, datums,
-           dia (default true): a feature control frame. datum (optional,
+  fcf      at (top left), symbol ("position" | "profile"), tol, datums (at
+           most 3), dia (default: true for "position", false for "profile"):
+           a feature control frame. datum (optional,
            a letter) attaches that datum's feature symbol to the frame
            (ASME Y14.5-2009 3.3.2(e)): triangle on the frame's edge under
            the first cell, box 6 mm out; datum_side "below" (default) or
@@ -152,10 +153,14 @@ and, only with `[spec]`:
                     "ELECTROLESS NICKEL IMMERSION GOLD (ENIG)", not KiCad's "ENIG"
   copper_oz         outer and inner copper weight as Board Setup gives them
   copper_oz_inner   (a number of ounces, or None when unset)
-Each is read from Board Setup when the drawing is generated, so a label written
-with them ("{mask_colour} SOLDER MASK", "{oz_text(coppers[0].thickness)} OZ CU",
+  profile_tol       the profile and position tolerance options as the notes
+  position_tol      print them, cut before " [" (the inch part: ".010" for
+                    ".010 [0.25]"; "0.25 MM" as typed; "TBD" while TBD)
+The first group is read from Board Setup, `profile_tol` and `position_tol` from the options, each when
+the drawing is generated, so a label written with them ("{mask_colour} SOLDER MASK", "{oz_text(coppers[0].thickness)} OZ CU",
 "{inch(dielectrics[1].thickness)} [{dielectrics[1].thickness:.2f}] NOM",
-"FINISH: {finish},") follows a Board Setup change. A new draft writes every
+"FINISH: {finish},") follows a Board Setup change; an fcf's `tol = "{position_tol}"` follows the option the
+same way. A new draft writes every
 stack-up label that states a board fact this way. A label typed in words (an
 older toml, or one edited by hand) is corrected to Board Setup instead: see
 "Typed stack-up labels" below.

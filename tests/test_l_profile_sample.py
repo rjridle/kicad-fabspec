@@ -132,10 +132,13 @@ def meets(box_, call, margin):
     return any(overlap(box_, (x, y, x, y), margin) for x, y in pts)
 
 
-def drawn(pcb, groups=None, text=None):
+def drawn(pcb, groups=None, text=None, tbd=False):
     """Draft `pcb` (or take its draft `text`), switch on the samples of `groups` (default: every sample),
-    run the drawing. -> (the toml text, [(sheet, item, [Draw calls])])."""
+    run the drawing, the tolerances still TBD set to ".010 [0.25]" first (unless `tbd`). -> (the toml text, [(sheet, item, [Draw
+    calls])])."""
     text = draft.draft(Path(pcb), PRESET, TODAY, [].append) if text is None else text
+    for oid in () if tbd else ("profile_tol", "position_tol"):   # the draft sizes both frames for 4 characters (#105)
+        text = text.replace(f'\n{oid} = "TBD"', f'\n{oid} = ".010 [0.25]"', 1)
     text, _, _ = spec.use_samples(text, spec.sample_groups(text) if groups is None else groups, {})
     rec, real = [], drawing.render_item
 

@@ -455,11 +455,14 @@ class Draw:
     def fcf_width(self, tol, ndatums, dia=True):
         return 7.0 + max(self.width(("Ø" if dia else "") + tol) + 3.0, 10.0) + 5.5 * ndatums
 
-    def fcf(self, sh, at, symbol, tol, datums=(), dia=True, datum=None, datum_side="below"):
+    def fcf(self, sh, at, symbol, tol, datums=(), dia=None, datum=None, datum_side="below"):
         """Feature control frame, top left at `at`. `datum`: the letter of a datum feature symbol attached
         to the frame (ASME Y14.5-2009 §3.3.2(e)): its triangle on the frame's bottom (or, with `datum_side`
-        "above", top) edge under the first cell, its box FCF_DATUM mm from that edge."""
+        "above", top) edge under the first cell, its box FCF_DATUM mm from that edge. `dia` (default: true for a
+        position frame, false for a profile frame) puts Ø before the tolerance."""
         u, v = at
+        if dia is None:
+            dia = symbol == "position"
         H = self.S["FCF_H"]
         if datum:
             y = v + H if datum_side == "below" else v
@@ -853,6 +856,34 @@ def size_of(draw, v):
     return float(v), max(0.15, round(float(v) * 0.15, 2))
 
 
+class ItemRefusal(FabError):
+    """A drawing item with a field that cannot be drawn.  `body` says which field and why, so the caller that
+    knows the item can name it as the subject (as for NoteRefusal)."""
+
+    def __init__(self, body):
+        super().__init__(body)
+        self.body = body
+
+
+def check_fcf(it):
+    """Refuse an `fcf` item whose fields cannot be drawn: ItemRefusal naming the field."""
+    for k in ("at", "symbol", "tol"):
+        if k not in it:
+            raise ItemRefusal(f'has no `{k}` (FORMAT.md, "fcf")')
+    ds, d = it.get("datums", []), it.get("datum")
+    if not isinstance(ds, list) or len(ds) > 3 or not all(isinstance(x, str) for x in ds):
+        raise ItemRefusal(f"has `datums` = {ds!r}: a list of at most 3 letters, such as [\"A\", \"B\"]")
+    if d is not None and not isinstance(d, str):
+        raise ItemRefusal(f"has `datum` = {d!r}: a letter, such as \"B\"")
+    if it.get("datum_side", "below") not in ("below", "above"):
+        raise ItemRefusal(f"has `datum_side` = {it['datum_side']!r}: \"below\" or \"above\"")
+    if "dia" in it and not isinstance(it["dia"], bool):
+        raise ItemRefusal(f"has `dia` = {it['dia']!r}: true or false (no quotes)")
+    if d is not None and d in ds:
+        raise ItemRefusal(f"has `datum` = {d!r}, which is also one of its `datums`: a datum feature does not "
+                          "reference itself")
+
+
 def render_item(draw, data, notes, sh, it):
     t = it["type"]
     E, N, Pt, F = data.ev, data.num, data.pt, data.fmt
@@ -871,7 +902,8 @@ def render_item(draw, data, notes, sh, it):
     elif t == "tag":
         draw.tag(sh, F(it["text"]), Pt(it["at"]))
     elif t == "fcf":
-        draw.fcf(sh, Pt(it["at"]), it["symbol"], F(it["tol"]), [F(d) for d in it.get("datums", [])], it.get("dia", True),
+        check_fcf(it)
+        draw.fcf(sh, Pt(it["at"]), it["symbol"], F(it["tol"]), [F(d) for d in it.get("datums", [])], it.get("dia"),
                  it.get("datum"), it.get("datum_side", "below"))
     elif t == "datum":
         draw.datum(sh, it["letter"], Pt(it["box"]), Pt(it["tip"]), it.get("base", "h"))
@@ -1459,6 +1491,8 @@ def _edit(data, text, pcb, toml_text=None, written=None):
                 render_item(draw, data, notes, sh, it)
             except NoteRefusal as e:        # name the item that cites the note, not the expression
                 raise FabError(f"{item_name(it, ctx.lib, e.text)} {e.body}") from None
+            except ItemRefusal as e:
+                raise FabError(f"{item_name(it, ctx.lib) if ctx else 'A ' + it['type'] + ' item'} {e.body}") from None
     if notes.col2 and not any(it.get("type") == "notes" for it in d.get("sheet2", [])):
         raise FabError(f"notes continue on sheet 2 ({len(notes.col2)} lines) but there is no [[sheet2]] "
                        'item with type = "notes", so they would vanish: add one, or add [notes.sheet1b] columns')

@@ -355,8 +355,11 @@ itself:
   first. Two leaders on the same hole keep 0.5 mm there. When no
   spot is clear, the draft says so and the item's comment does too: move it by hand. Switch the element on in the window (Drawing elements page,
   or tick its note) to uncomment them, or uncomment them by hand. Either way, check the
-  positions by eye and fill the TBD values in `[spec.values]`. The frames take the
-  position and profile tolerances from the spec when it has them. An element with no items and
+  positions by eye and fill the TBD values in `[spec.values]`. The frames print the
+  position and profile tolerances the notes print, so they follow a change of either (a frame's `tol` is
+  `{profile_tol}` or `{position_tol}`; a 0.4.0 file's sample, still switched off, gets the name when you switch
+  it on, but a frame already switched on keeps the figure it had: write those names in its `tol` to have it
+  follow the options). An element with no items and
   no sample (an old or hand-made toml) shows off and locked, with the reason.
 - The TBD title-block fields.
 - The drill table's REMARKS, which are guessed from the reference prefix.
