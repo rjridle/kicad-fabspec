@@ -59,8 +59,9 @@ class TestConnectMessage(unittest.TestCase):
     def assert_different_instance(self, message):
         self.assertIn("different KiCad instance than the one it was started from", message)
         self.assertIn("opened first", message)
-        self.assertIn("close the other KiCad instances", message)
-        self.assertNotIn("Enable KiCad API", message)       # the wrong fix the issue complains about
+        self.assertIn("close that KiCad, then turn the KiCad API off and on in this one", message)
+        self.assertIn("untick, OK, tick, OK", message)
+        self.assertNotIn("close the other KiCad instances", message)    # the fix that didn't work (#98)
         self.assertNotIn("Open the board in the PCB editor", message)
 
     def test_a_token_mismatch_status_code_says_a_different_instance_was_reached(self):
@@ -84,7 +85,10 @@ class TestConnectMessage(unittest.TestCase):
             message = self.connect_failing_with(error)
             self.assertTrue(message.startswith("Could not reach the open board in KiCad. Open the board "
                                                "in the PCB editor and enable Preferences -> Plugins -> "
-                                               "Enable KiCad API ("), message)
+                                               "Enable KiCad API. "), message)
+            self.assertIn("If another KiCad was open when this one started, turn the KiCad API off and on here",
+                          message)
+            self.assertIn("untick, OK, tick, OK", message)
             self.assertNotIn("different KiCad instance", message)
 
 
