@@ -731,6 +731,8 @@ def resolve(lib, spec_table, facts, strict=True, groups=None, samples=None):
     s.elements_off = {str(x) for x in el.get("off", [])}
     s.drawn = elements_drawn(lib, s.elements_off, groups) if groups is not None else None
     s.has_items = set(groups or ()) | set(samples or ())
+    if _items_on_sheet2(groups):                      # Sheet 2 is drawn by having items on it, not by a group of its own
+        s.has_items.add("sheet2")
     s.samples = set(samples or ())
     _resolve_notes(s, t, strict)
     _pair_warnings(s)
@@ -1257,13 +1259,17 @@ def item_groups(data):
     return out
 
 
+def _items_on_sheet2(groups):
+    return any(2 in sh for sh in (groups or {}).values())
+
+
 def elements_drawn(lib, off, groups):
     """-> ids of the elements that are drawn: on, parent on, and with at least one item on a sheet
     that is drawn.  `groups` is `item_groups(data)`."""
     off = set(off)
     for e in list(off):
         off |= _descendants(lib, e)
-    has2 = any(2 in sh for sh in groups.values())
+    has2 = _items_on_sheet2(groups)
     sheets = {1} | ({2} if has2 and "sheet2" not in off else set())
     out = set()
     for e in set(lib._el) | {g for g in groups if g}:
