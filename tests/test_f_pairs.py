@@ -163,6 +163,12 @@ class Pairs(unittest.TestCase):
         self.assertTrue(text.endswith("RELATIVE TO DATUMS A, B, C (SHEET 1)."), text)
         self.assertIn("PROFILE TOLERANCE .010 [0.25]", text)
 
+    def test_the_dropped_dim_units_setting_is_ignored_and_the_data_note_keeps_its_last_sentence(self):
+        s = self.res({"values": {"dim_units": "in_only"}})
+        self.assertTrue(any("'dim_units' is not an option" in w for w in s.warnings), s.warnings)
+        data = next(n.text for n in s.notes if n.id == "data")
+        self.assertTrue(data.endswith("METRIC DIMENSIONS [MM] ARE SHOWN FOR REFERENCE ONLY."), data)
+
     def test_the_datum_note_says_b_and_c_are_toleranced_relative_to_the_datums_before_them(self):
         end = "DATUM FEATURE B IS TOLERANCED RELATIVE TO DATUM A ONLY, AND DATUM FEATURE C RELATIVE TO DATUMS A, B ONLY."
         custom = {"values": {"datum_bc": "DATUM B IS THE TBD SLOT."}}
