@@ -882,7 +882,7 @@ def _pair_warnings(s):
             continue
         on = _element_on(s, e["id"])
         shown = [n for n in notes if s.note_on.get(n)]
-        if on == (len(shown) == len(notes)):
+        if (len(shown) == len(notes)) if on else not shown:      # on: every paired note shows; off: none does
             continue
         s.out_of_step.append((e["id"], notes))
         names = ", ".join(f"'{note_title(lib, n)}'" for n in notes)
