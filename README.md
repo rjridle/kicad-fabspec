@@ -162,7 +162,9 @@ missing it is exported from the schematic with `kicad-cli` (columns: Reference, 
 Value, Footprint, Datasheet, Manufacturer, Package, Description, URL, MPN, Digikey,
 Part Type, Tolerance, Voltage Rating, Mounting Type, Power Rating, DNP; a symbol field
 that doesn't exist is left blank). To control the BOM yourself, export your own with
-those headings and keep it there.
+those headings and keep it there. With neither the CSV nor the schematic, Generate skips the
+assembly drawing with a log line (as it does the schematic PDF); choosing Assembly drawing PDF
+as the only output stops with a message instead.
 
 **`assembly_overrides.csv`:** columns `Reference,Value,Description,Manufacturer,MPN,Note`.
 Each row *installs* a part the BOM marks Do Not Populate, with the fields given, and puts
@@ -440,7 +442,7 @@ spec (you see the old and new notes side by side first).
   field follows the finish again. A preset can still state one (General PCB names none).
 - **A drawing element and its note go together.** `elements.toml` can pair an element with
   the notes that belong to it (`notes = [...]`): Datum feature symbols with "Datums A, B
-  and C", Feature control frames with the basic-dimension note, the Drill table with the
+  and C" and the basic-dimension note, the Drill table with the
   hole-size note, the Design data table with the design-data note. Switching either one
   on or off switches the other; a toml that has a pair out of step is not rewritten, the
   window warns naming both, and the next change of either one saves them in step.

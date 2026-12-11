@@ -22,14 +22,13 @@ help = "The caption under each board view, such as PRIMARY SIDE (LAYER 1) and SC
 [[element]]
 id = "datums"
 label = "Datum feature symbols"
-notes = ["datum_frame"]
+notes = ["datum_frame", "datum_basic"]
 help = "The datum A, B and C symbols that the position and profile tolerances refer to."
 
 [[element]]
 id = "fcf"
 label = "Feature control frames (GD&T)"
 parent = "datums"
-notes = ["datum_basic", "datum_basic_pos"]
 help = "The profile frame for the board outline, and the position frame on datum B's hole, which carries datum B's symbol. Their tolerances are the profile and position tolerances the notes print."
 
 [[element]]
