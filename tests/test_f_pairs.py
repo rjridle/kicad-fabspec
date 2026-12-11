@@ -154,6 +154,16 @@ class Pairs(unittest.TestCase):
             self.assertTrue(s.note_on[nid], nid)
             self.assertNotIn(eid, s.elements_off)
 
+    def test_the_datum_note_says_b_and_c_are_toleranced_relative_to_the_datums_before_them(self):
+        end = "DATUM FEATURE B IS TOLERANCED RELATIVE TO DATUM A ONLY, AND DATUM FEATURE C RELATIVE TO DATUMS A, B ONLY."
+        custom = {"values": {"datum_bc": "DATUM B IS THE TBD SLOT."}}
+        for table in ({}, custom):
+            s = self.res(spec.copy_table(table))
+            text = next(n.text for n in s.notes if n.id == "datum_frame")
+            self.assertTrue(text.endswith(end), text)
+            self.assertEqual(text.count(end), 1)
+        self.assertIn("DATUM B IS THE TBD SLOT. " + end, text)
+
     def test_a_pair_out_of_step_in_a_file_warns_naming_both_and_is_not_rewritten(self):
         table = spec.copy_table({"elements": {"off": ["datums"]}, "notes": {"on": ["datum_frame"]}})
         before = spec.copy_table(table)
