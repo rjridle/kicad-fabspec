@@ -116,6 +116,14 @@ class Pairs(unittest.TestCase):
         self.assertNotIn("datum_basic_pos", t["notes"]["on"] + t["notes"]["off"])
         self.assertEqual(self.res(t).out_of_step, [])
 
+    def test_the_position_note_names_the_gerber_files_with_the_design_data_table_on_and_off(self):
+        t, _ = self.element(spec.copy_table({}), "ddt", False)
+        for table, ddt in ((spec.copy_table({}), "on"), (t, "off")):
+            s = self.res(table)
+            self.assertEqual(("ddt" in s.elements_off), ddt == "off")
+            self.assertTrue(s.note_on["datum_position"], ddt)
+            self.assertIn("TRUE PROFILE DEFINED BY THE GERBER FILES", next(n.text for n in s.notes if n.id == "datum_position"), ddt)
+
     def test_the_drill_table_and_its_note_and_the_design_data_table_and_its_note(self):
         for eid, nid in (("drill_table", "datum_holes_table"), ("ddt", "data")):
             t, _ = self.element(spec.copy_table({}), eid, False)
