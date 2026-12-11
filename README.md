@@ -357,8 +357,9 @@ itself:
   or tick its note) to uncomment them, or uncomment them by hand. Either way, check the
   positions by eye and fill the TBD values in `[spec.values]`. The frames print the
   position and profile tolerances the notes print, so they follow a change of either (a frame's `tol` is
-  `{profile_tol}` or `{position_tol}`; an older drawing file keeps the figure it had, so write those names in
-  its `tol` to have it follow the options). An element with no items and
+  `{profile_tol}` or `{position_tol}`; a 0.4.0 file's sample, still switched off, gets the name when you switch
+  it on, but a frame already switched on keeps the figure it had: write those names in its `tol` to have it
+  follow the options). An element with no items and
   no sample (an old or hand-made toml) shows off and locked, with the reason.
 - The TBD title-block fields.
 - The drill table's REMARKS, which are guessed from the reference prefix.

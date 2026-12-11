@@ -1705,9 +1705,10 @@ def sample_groups(text):
 
 def use_samples(text, groups, values):
     """-> (text, items, tbd): `text` with the commented-out sample items of the element `groups`
-    switched on (only their comment marks change: a frame's `tol` is the name `{profile_tol}` or
-    `{position_tol}`, which the drawing reads from the options when it is generated), the items' fields,
-    and the option ids a sample leaves as TBD."""
+    switched on (only their comment marks change, except that a 0.4.0 frame sample's literal `tol = "TBD"`
+    becomes the name `{profile_tol}` or `{position_tol}`, as a new draft writes it: the drawing reads
+    the options when it is generated; a frame already switched on is never touched), the items' fields, and
+    the option ids a sample leaves as TBD."""
     blocks = [b for b in sample_blocks(text) if b["item"]["group"] in groups]
     lines, tbd = text.splitlines(keepends=True), []
     for b in blocks:
@@ -1715,6 +1716,10 @@ def use_samples(text, groups, values):
             lines[k] = lines[k][2:]
         it = b["item"]
         oid = _TOL_OPTION.get(it.get("symbol")) if it["type"] == "fcf" else None
+        if oid and it.get("tol") == "TBD":              # a 0.4.0 draft's sample: the name, as a new draft writes it
+            k = next(k for k in range(b["first"], b["last"]) if lines[k].startswith("tol = "))
+            lines[k] = lines[k].replace('"TBD"', '"{' + oid + '}"', 1)
+            it = b["item"] = dict(it, tol="{" + oid + "}")
         if oid and it.get("tol") == "{" + oid + "}" and oid not in tbd and \
                 (not str(values.get(oid, "")).strip() or "TBD" in str(values.get(oid, "")).upper()):
             tbd.append(oid)

@@ -215,6 +215,33 @@ class TheSamplesUseWhatTheSpecHas(Base):
         text = self.set_values(text, position_tol=".020 [0.51]")
         self.assertEqual(self.printed(text), {"position": "Ø.020", "profile": ".010"})
 
+    def v040_text(self):
+        """The draft's text with its frame samples written the 0.4.0 way: a commented literal `tol = "TBD"`."""
+        text = re.sub(r'^# tol = "\{(profile|position)_tol\}"$', '# tol = "TBD"', self.text, flags=re.M)
+        self.assertEqual(text.count('# tol = "TBD"'), 2)
+        return text
+
+    def test_a_0_4_0_sample_switched_on_gets_the_name(self):
+        text = self.set_values(self.v040_text(), profile_tol=".010 [0.25]", position_tol=".005 [0.13]")
+        draw, t, msgs = self.tick_element("fcf", text=text, table=self.values(profile_tol=".010 [0.25]",
+                                                                         position_tol=".005 [0.13]"))
+        self.assertIn('\ntol = "{profile_tol}"', draw.text)
+        self.assertIn('\ntol = "{position_tol}"', draw.text)
+        self.assertNotIn('tol = "TBD"', draw.text)
+        self.assertEqual(self.printed(draw.text), {"position": "Ø.005", "profile": ".010"})
+        self.assertNotIn("tolerance", msgs[-1].split("Still to fill in:")[-1])
+
+    def test_a_0_4_0_sample_switched_on_with_TBD_tolerances_is_listed(self):
+        draw, t, msgs = self.tick_element("fcf", text=self.v040_text())
+        tail = msgs[-1].split("Still to fill in:")[-1]
+        self.assertIn("Board profile tolerance", tail)
+        self.assertIn("Position tolerance", tail)
+
+    def test_a_frame_already_on_with_a_literal_is_left_alone(self):
+        text = self.v040_text().replace('# tol = "TBD"', 'tol = ".020"', 1)      # a literal, not commented
+        text2, _, _ = spec.use_samples(text, spec.sample_groups(text), {})
+        self.assertIn('\ntol = ".020"', text2)
+
     def test_a_tolerance_typed_in_mm_is_printed_as_typed(self):
         draw, t, msgs = self.tick_element("fcf")
         text = self.set_values(draw.text, profile_tol="0.25 MM", position_tol="±.005")
