@@ -1146,26 +1146,6 @@ suggest = [
 cite = "ASME Y14.5 (datum reference frame)"
 
 [[option]]
-id = "basic_tol_notes"
-label = "Basic dimensions toleranced by"
-tab = "holes"
-type = "choice"
-default = "all"
-custom = false
-help = "Which notes give the tolerances of the basic (untoleranced) dimensions: the profile, hole and position notes, or the position note only."
-cite = "ASME Y14.5 (basic dimensions)"
-  [[option.choice]]
-  value = "all"
-  label = "The profile, hole and position notes"
-  text = ""
-  cite = "ASME Y14.5"
-  [[option.choice]]
-  value = "position"
-  label = "The position note only"
-  text = ""
-  cite = "ASME Y14.5"
-
-[[option]]
 id = "profile_tol"
 label = "Board profile tolerance (total)"
 tab = "holes"

@@ -35,6 +35,10 @@ class Pairs(unittest.TestCase):
         self.lib = spec.load_library(Path(self._tmp.name))
         self.facts = boardfill.filled(spec.board_facts(FX / "board.kicad_pcb"))
 
+    @staticmethod
+    def text(s, nid):
+        return next(n.text for n in s.notes if n.id == nid)
+
     def res(self, table):
         return spec.resolve(self.lib, table, self.facts, strict=False, groups=GROUPS)
 
@@ -46,8 +50,8 @@ class Pairs(unittest.TestCase):
 
     def test_the_pairs_are_data_in_the_library(self):
         pairs = {e["id"]: e["notes"] for e in self.lib.elements if e["notes"]}
-        self.assertEqual(pairs["datums"], ["datum_frame"])
-        self.assertEqual(set(pairs["fcf"]), {"datum_basic", "datum_basic_pos"})
+        self.assertEqual(pairs["datums"], ["datum_frame", "datum_basic"])
+        self.assertNotIn("fcf", pairs)                                  # the frames pair no note
         self.assertEqual(set(pairs["drill_table"]), {"datum_holes_table", "datum_holes_note"})
         self.assertEqual(pairs["ddt"], ["data"])
         self.assertEqual(self.lib.pair_el["datum_frame"], "datums")
@@ -82,7 +86,7 @@ class Pairs(unittest.TestCase):
 
     def test_the_child_element_and_its_note_go_with_the_parent(self):
         t, _ = self.element(spec.copy_table({}), "datums", False)
-        self.assertFalse(self.res(t).note_on["datum_basic"])            # the frames' note, with fcf below datums
+        self.assertFalse(self.res(t).note_on["datum_basic"])            # the basic-dimensions note goes with datums
         t, _ = self.element(t, "datums", True)
         s = self.res(t)
         self.assertTrue(s.note_on["datum_basic"])
@@ -103,18 +107,34 @@ class Pairs(unittest.TestCase):
 
     def test_ticking_a_note_whose_element_and_parent_element_are_off_switches_both_on(self):
         t, _ = self.element(spec.copy_table({}), "datums", False)
-        t, _ = self.note(t, "datum_basic", True)                        # fcf, below datums
+        t, _ = self.note(t, "datum_basic", True)                        # a datums note
         s = self.res(t)
         self.assertEqual(s.elements_off, set())
         self.assertTrue(s.note_on["datum_basic"])
         self.assertTrue(s.note_on["datum_frame"])
         self.assertEqual(s.out_of_step, [])
 
-    def test_an_alternative_note_that_does_not_apply_is_not_part_of_the_pair(self):
-        # basic_tol_notes = all: datum_basic applies, datum_basic_pos does not
+    def test_the_basic_dimensions_note_does_not_depend_on_the_frames(self):
         t, _ = self.element(spec.copy_table({}), "fcf", False)
-        self.assertNotIn("datum_basic_pos", t["notes"]["on"] + t["notes"]["off"])
-        self.assertEqual(self.res(t).out_of_step, [])
+        s = self.res(t)
+        self.assertTrue(s.note_on["datum_basic"])
+        self.assertNotIn("FEATURE CONTROL FRAMES", self.text(s, "datum_basic"))
+        self.assertEqual(s.out_of_step, [])
+        self.assertEqual(s.conflicts, [])
+        t, _ = self.element(t, "fcf", True)
+        s = self.res(t)
+        self.assertTrue(s.note_on["datum_basic"])
+        self.assertNotIn("FEATURE CONTROL FRAMES", self.text(s, "datum_basic"))
+        t, _ = self.element(t, "datums", False)                         # datums off takes fcf and the note off
+        s = self.res(t)
+        self.assertFalse(s.note_on["datum_basic"])
+
+    def test_the_dropped_basic_tol_notes_setting_is_ignored_with_a_warning(self):
+        self.assertNotIn("basic_tol_notes", [o["id"] for o in self.lib.options])
+        self.assertNotIn("datum_basic_pos", [n["id"] for n in self.lib.notes])
+        s = self.res({"values": {"basic_tol_notes": "position"}})
+        self.assertTrue(any("'basic_tol_notes' is not an option" in w for w in s.warnings), s.warnings)
+        self.assertTrue(s.note_on["datum_basic"])
 
     def test_the_position_note_names_the_gerber_files_with_the_design_data_table_on_and_off(self):
         t, _ = self.element(spec.copy_table({}), "ddt", False)
@@ -147,6 +167,10 @@ class Pairs(unittest.TestCase):
 
     def test_the_element_on_and_the_note_off_in_a_file_warns_too(self):
         s = self.res(spec.copy_table({"notes": {"off": ["datum_frame"]}}))
+        self.assertEqual([e for e, _ in s.out_of_step], ["datums"])
+
+    def test_the_element_off_with_only_one_of_its_two_notes_on_warns(self):
+        s = self.res(spec.copy_table({"elements": {"off": ["datums"]}, "notes": {"on": ["datum_basic"]}}))
         self.assertEqual([e for e, _ in s.out_of_step], ["datums"])
 
     def test_a_change_of_either_saves_the_pair_in_step(self):

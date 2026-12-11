@@ -440,7 +440,7 @@ spec (you see the old and new notes side by side first).
   field follows the finish again. A preset can still state one (General PCB names none).
 - **A drawing element and its note go together.** `elements.toml` can pair an element with
   the notes that belong to it (`notes = [...]`): Datum feature symbols with "Datums A, B
-  and C", Feature control frames with the basic-dimension note, the Drill table with the
+  and C" and the basic-dimension note, the Drill table with the
   hole-size note, the Design data table with the design-data note. Switching either one
   on or off switches the other; a toml that has a pair out of step is not rewritten, the
   window warns naming both, and the next change of either one saves them in step.
