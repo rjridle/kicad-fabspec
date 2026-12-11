@@ -460,9 +460,10 @@ spec (you see the old and new notes side by side first).
   plugin only appears in the **PCB editor**, with a board open.
 - **"pypdf/reportlab not found", or a pip error on the first run.** The plugin's
   environment couldn't install its dependencies: check the internet connection (and any
-  proxy), then click FabSpec again. KiCad keeps the environment under its user data /
-  cache folder in `python-environments/<identifier>` (the exact place depends on your
-  system and has not been verified here). Deleting that folder makes KiCad rebuild it.
+  proxy), then click FabSpec again. KiCad keeps the environment in
+  `python-environments/<identifier>`. On Windows with KiCad 10.0.8 that is
+  `%LOCALAPPDATA%\KiCad\10.0\python-environments\com.github.rjridle.kicad-fabspec`; Linux and
+  macOS have not been checked. Deleting that folder makes KiCad rebuild it.
   The installs run with `--only-binary :all:`, so a Python version that has no prebuilt
   wheels for the pins in `requirements.txt` fails: use the Python 3.11 that ships with
   KiCad.
@@ -539,7 +540,7 @@ environment folder (above) can be deleted too.
   handle is still usable after it (the plugin fetches a fresh one), whether
   kipy's `board.save()` and `board.revert()` work from the window's worker thread (read from
   its source: one pynng socket, no locks, no thread affinity), and where KiCad puts the
-  plugin's environment.
+  plugin's environment on Linux and macOS (Windows: see Troubleshooting).
 
 ## Licence and contact
 
