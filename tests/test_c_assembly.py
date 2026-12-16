@@ -67,10 +67,44 @@ class Settings(unittest.TestCase):
         with self.assertRaises(FabError):
             assembly.settings({"dwg_no": 12})
 
+    def test_frames_is_auto_by_default_and_must_be_a_list_of_references(self):
+        self.assertIsNone(assembly.settings({})["frames"])
+        self.assertEqual(assembly.settings({"frames": ["J4"]})["frames"], ["J4"])
+        for bad in ("J4", [4]):
+            with self.assertRaises(FabError, msg=bad):
+                assembly.settings({"frames": bad})
+
     def test_bad_values_are_fab_errors(self):
         for cfg in ({"nope": 1}, {"paper": "A9"}, {"scale": "big"}, {"polarized": "("}):
             with self.assertRaises(FabError, msg=cfg):
                 assembly.settings(cfg)
+
+
+def footprint(ref, x, y, dnp, half=0.5):
+    """A footprint as a .kicad_pcb holds it: origin, attributes and a square courtyard."""
+    return (f'\t(footprint "Lib:{ref}"\n\t\t(layer "F.Cu")\n\t\t(at {x} {y})\n'
+            f'\t\t(property "Reference" "{ref}"\n\t\t\t(at 0 0 0)\n\t\t)\n'
+            f'\t\t(attr smd{" dnp" if dnp else ""})\n'
+            f'\t\t(fp_rect\n\t\t\t(start -{half} -{half})\n\t\t\t(end {half} {half})\n'
+            f'\t\t\t(layer "F.CrtYd")\n\t\t)\n\t)\n')
+
+
+class Frames(unittest.TestCase):
+    # Two DNP parts, a shield frame (J4) and a connector (J1), each enclosing a fitted resistor.
+    BOARD = ("(kicad_pcb\n" + footprint("J4", 100, 100, True, 10) + footprint("R1", 101, 101, False)
+             + footprint("J1", 130, 100, True, 10) + footprint("R2", 131, 100, False) + ")\n")
+
+    def plotted(self, named):
+        """(frame refs, refs still DNP in the plot copy) for frames = named."""
+        text, frames = assembly.plot_copy(self.BOARD, {}, "A3", 0.7, named)
+        still = sorted(ref for s, e, ref, *_ in assembly.footprints(text) if "dnp" in text[s:e])
+        return frames, still
+
+    def test_without_the_key_every_dnp_part_enclosing_a_part_is_a_frame(self):
+        self.assertEqual(self.plotted(None), (["J1", "J4"], []))
+
+    def test_the_key_names_the_frames_and_the_other_dnp_parts_keep_their_x(self):
+        self.assertEqual(self.plotted(["J4"]), (["J4"], ["J1"]))
 
 
 class Notes(unittest.TestCase):
