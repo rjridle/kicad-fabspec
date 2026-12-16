@@ -34,6 +34,9 @@ cfg is the board toml's [assembly] table (or {}); every key is optional:
   workmanship  ""     closing line of the notes; none when empty
   dwg_no       ""     the assembly drawing's own drawing number, printed in the DWG NO
                       box of the top and bottom views; empty keeps the board's number
+  frames       auto   references of the DNP parts drawn as frames (outlined, no X, so the
+                      parts inside stay readable); auto: every DNP part whose outline
+                      encloses another part on its side
   polarized    regex  footprints that get the orientation note
   to_can       regex  footprints that get the metal-can note
 
@@ -72,6 +75,7 @@ DEFAULTS = {
     "high_z_note": "",
     "workmanship": "",
     "dwg_no": "",
+    "frames": None,  # None: every DNP part whose outline encloses another part
     "polarized": r"SOIC|SOT|TO-|Diode|LED|CP_|Tantalum|MMCX",
     "to_can": r"TO-(18|46|5|39)\b",
 }
@@ -104,6 +108,9 @@ def settings(cfg):
     s["dwg_no"] = s["dwg_no"].strip()
     if not isinstance(s["high_z_parts"], (list, tuple)):
         raise FabError("[assembly] high_z_parts must be a list of strings")
+    if s["frames"] is not None and (not isinstance(s["frames"], (list, tuple))
+                                    or not all(isinstance(r, str) for r in s["frames"])):
+        raise FabError("[assembly] frames must be a list of references")
     for k in ("polarized", "to_can"):
         try:
             s[k + "_re"] = re.compile(s[k], re.I)
@@ -161,14 +168,15 @@ def footprints(pcb_text):
         yield s, e, ref, layer, (x0, y0), (min(xs), min(ys), max(xs), max(ys))
 
 
-def plot_copy(pcb_text, installed, paper, min_ref_mm):
+def plot_copy(pcb_text, installed, paper, min_ref_mm, named_frames=None):
     """Board text for plotting: `paper` paper, no aux origin, and board-level graphics
     on unplotted layers removed (kicad-cli centers the plot on the bounding box
     of *all* items, so off-board notes would push the board off the sheet), and
     Fab-layer reference text enlarged to min_ref_mm so small parts stay legible.
-    The DNP flag is cleared on `installed` refs (overrides) and on DNP frames that
-    enclose other parts (shield cans), so their X doesn't cross fitted parts.
-    Returns (text, enclosing frame refs)."""
+    The DNP flag is cleared on `installed` refs (overrides) and on DNP frames, so their
+    X doesn't cross fitted parts: the DNP parts in `named_frames`, or when it is None,
+    every DNP part that encloses another part (shield cans).
+    Returns (text, frame refs)."""
     def grow_ref(m):
         s = m.group(0)
         size = re.search(r"\(size ([\d.]+) ([\d.]+)\)", s)
@@ -180,9 +188,13 @@ def plot_copy(pcb_text, installed, paper, min_ref_mm):
     fps = list(footprints(pcb_text))
     frames = set()
     for s, e, ref, side, _, (x1, y1, x2, y2) in fps:
-        if re.search(r"\(attr [^)]*\bdnp\b", pcb_text[s:e]) and any(
-                x1 < x < x2 and y1 < y < y2 for *_, r, sd, (x, y), _ in fps
-                if r != ref and sd == side):
+        if not re.search(r"\(attr [^)]*\bdnp\b", pcb_text[s:e]):
+            continue
+        if named_frames is not None:
+            if ref in named_frames:
+                frames.add(ref)
+        elif any(x1 < x < x2 and y1 < y < y2 for *_, r, sd, (x, y), _ in fps
+                 if r != ref and sd == side):
             frames.add(ref)
     edits = []
     for s, e in top_level_items(pcb_text):
@@ -445,7 +457,7 @@ def build(cli, pcb, cfg, report):
     if ovr_csv.exists():
         with open(ovr_csv, newline="", encoding="utf-8-sig") as f:
             overrides = {r["Reference"]: r for r in csv.DictReader(f)}
-    plot_text, frames = plot_copy(pcb_text, overrides, s["paper"], s["min_ref_mm"])
+    plot_text, frames = plot_copy(pcb_text, overrides, s["paper"], s["min_ref_mm"], s["frames"])
     # COMMENT5 is the title block's DRAWING FILE: this drawing, not the fabrication drawing.
     plot_text = re.sub(r'\(comment 5 "[^"]*"\)', f'(comment 5 "{out.name}")', plot_text, count=1)
     if s["dwg_no"]:  # COMMENT2 is the DWG NO box: the assembly drawing's own number
