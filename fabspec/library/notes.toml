@@ -535,7 +535,7 @@ kind = "sub"
 order = 3
 group = "datums"
 elements = ["datums"]
-text = "BOARD PROFILE: PROFILE TOLERANCE {v:profile_tol} RELATIVE TO DATUMS A, B, C (SHEET 1), I.E. ±{v:profile_tol_half}."
+text = "BOARD PROFILE: PROFILE TOLERANCE {v:profile_tol} RELATIVE TO DATUMS A, B, C (SHEET 1)."
 cite = "ASME Y14.5 (profile of a surface); IPC-6012F 3.4"
 
 [[note]]

@@ -548,7 +548,7 @@ class Draft:
         if len(vias) > 1 and "via_tags" in ids:
             values["via_tags"] = "TAGS " + ", ".join(vias)
         for k, v in (("datum_bc", "DATUMS B AND C: TBD."), ("profile_tol", "TBD"),
-                     ("position_tol", "TBD")):          # profile_tol_half follows profile_tol (spec.py)
+                     ("position_tol", "TBD")):
             if k in ids and k not in pv:        # the preset's own value wins
                 values.setdefault(k, v)
         return {"preset": self.preset, "values": values}
