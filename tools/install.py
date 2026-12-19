@@ -5,7 +5,7 @@ PLUGINS_DIR is KiCad's plugins folder as seen from WSL (<Documents>/KiCad/10.0/p
 CONFIG_DIR one KiCad version's config folder (.../AppData/Roaming/kicad/10.0),
 INTERPRETER the Windows path of KiCad's pythonw.exe (wslpath -w), BACKUP_DIR where
 the original kicad_common.json goes before a change, SOURCE_DIR the plugin tree
-(default: the repo root, the folder above this script). dotfiles' install.sh runs it for the
+(default: the repo root, the folder above this script). The machine's install script runs it for the
 newest installed KiCad (kicad_plugin), so every machine has the same plugin.
 
 What it changes, and nothing else:
@@ -44,7 +44,7 @@ Outputs:
   Exit status 2: bad arguments, a missing tree or package-exclude.txt, or an unreadable kicad_common.json.
   A bad-arguments call prints the Usage: lines on stderr.
 
-Helper of: dotfiles' install.sh (kicad_plugin()), and build-pcm.py (tree_files()); tested by tests/install.sh
+Helper of: the machine's install script, and build-pcm.py (tree_files()); tested by tests/install.sh
 """
 import fnmatch
 import json
@@ -156,9 +156,9 @@ def apply_copy(src, dest, wanted, write, gone):
     targets = [os.path.join(dest, rel) for rel in write]
     for rel, target in zip(write, targets):
         os.makedirs(os.path.dirname(target), exist_ok=True)
-        shutil.copyfile(os.path.join(src, rel), target + ".dotfiles-tmp")
+        shutil.copyfile(os.path.join(src, rel), target + ".fabspec-tmp")
     for target in targets:
-        os.replace(target + ".dotfiles-tmp", target)
+        os.replace(target + ".fabspec-tmp", target)
     for rel in gone:
         os.remove(os.path.join(dest, rel))
         folder = os.path.dirname(os.path.join(dest, rel))
@@ -172,7 +172,7 @@ def apply_copy(src, dest, wanted, write, gone):
             except OSError:
                 break
             folder = os.path.dirname(folder)
-    tmp = os.path.join(dest, MANIFEST + ".dotfiles-tmp")
+    tmp = os.path.join(dest, MANIFEST + ".fabspec-tmp")
     with open(tmp, "w", encoding="utf-8", newline="\n") as f:
         json.dump(wanted, f, indent=1)
         f.write("\n")
@@ -253,53 +253,53 @@ def main(argv):
         with open(os.path.join(src, "plugin.json"), encoding="utf-8") as f:
             identifier = json.load(f)["identifier"]
     except (OSError, ValueError, KeyError) as e:
-        print(f"[dotfiles] KiCad plugin: can't read {src}/plugin.json: {e}", file=sys.stderr)
+        print(f"[fabspec] KiCad plugin: can't read {src}/plugin.json: {e}", file=sys.stderr)
         return 2
     try:
         read_excludes(src)
     except OSError as e:
-        print(f"[dotfiles] KiCad plugin: can't read {src}/{EXCLUDE_FILE}: {e}", file=sys.stderr)
+        print(f"[fabspec] KiCad plugin: can't read {src}/{EXCLUDE_FILE}: {e}", file=sys.stderr)
         return 2
     dest = os.path.join(plugins_dir, identifier)
     common = os.path.join(config_dir, "kicad_common.json")
     try:
         new_common, notes = sync_api(common, interpreter) if os.path.exists(common) else (None, [])
     except ValueError as e:
-        print(f"[dotfiles] KiCad {version}: {common}: {e}", file=sys.stderr)
+        print(f"[fabspec] KiCad {version}: {common}: {e}", file=sys.stderr)
         return 2
     wanted, write, gone = plan_copy(src, dest)
     copy_needed = bool(write or gone) or not manifest_current(dest, wanted)
     old_ours, old_foreign = plan_retired(plugins_dir)
     for folder in old_foreign:
-        print(f"[dotfiles] KiCad {version}: {folder} is an older install of this plugin that this "
+        print(f"[fabspec] KiCad {version}: {folder} is an older install of this plugin that this "
               "script did not make; delete it by hand (KiCad would show the plugin twice)", file=sys.stderr)
     if check:
         for folder, files in old_ours:
-            print(f"[dotfiles] KiCad {version} old plugin {os.path.basename(folder)} would be removed: "
+            print(f"[fabspec] KiCad {version} old plugin {os.path.basename(folder)} would be removed: "
                   f"{len(files)} file(s)")
         if copy_needed:
-            print(f"[dotfiles] KiCad {version} plugin {identifier} would change: "
+            print(f"[fabspec] KiCad {version} plugin {identifier} would change: "
                   f"{len(write)} file(s) to write, {len(gone)} to delete")
         if new_common is not None:
-            print(f"[dotfiles] KiCad {version} kicad_common.json would change: {'; '.join(notes)}")
+            print(f"[fabspec] KiCad {version} kicad_common.json would change: {'; '.join(notes)}")
         return 1 if copy_needed or old_ours or new_common is not None else 0
     for folder, files in old_ours:
         remove_retired(folder, files)
-        print(f"[dotfiles] KiCad {version} old plugin {os.path.basename(folder)}: {len(files)} file(s) "
+        print(f"[fabspec] KiCad {version} old plugin {os.path.basename(folder)}: {len(files)} file(s) "
               "deleted (restart KiCad to see it)")
     if copy_needed:
         os.makedirs(dest, exist_ok=True)
         apply_copy(src, dest, wanted, write, gone)
-        print(f"[dotfiles] KiCad {version} plugin {identifier}: {len(write)} file(s) written, "
+        print(f"[fabspec] KiCad {version} plugin {identifier}: {len(write)} file(s) written, "
               f"{len(gone)} deleted (restart KiCad to see it)")
     if new_common is not None:
         os.makedirs(backup_dir, exist_ok=True)
         shutil.copy2(common, os.path.join(backup_dir, f"kicad-{version}-kicad_common.json"))
-        tmp = common + ".dotfiles-tmp"
+        tmp = common + ".fabspec-tmp"
         with open(tmp, "w", encoding="utf-8", newline="") as f:
             f.write(new_common)
         os.replace(tmp, common)
-        print(f"[dotfiles] KiCad {version} kicad_common.json: {'; '.join(notes)} (restart KiCad to see it)")
+        print(f"[fabspec] KiCad {version} kicad_common.json: {'; '.join(notes)} (restart KiCad to see it)")
     return 0
 
 

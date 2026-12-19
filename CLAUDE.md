@@ -8,17 +8,18 @@ issue, branch and merge flow is in `CONTRIBUTING.md`; how to cut a release is in
 
 - **The live clone stays on `main`.** Never edit, commit or switch branches in it. Work in a worktree
   under `../kicad-fabspec-wt/<branch>` made from `origin/main`.
-- **`tools/install.py` runs unattended on every machine at the start of every session** (dotfiles'
-  `install.sh` calls it from the live clone's `main`). It must never hang, prompt, wait for input or
+- **`tools/install.py` runs unattended on every machine at the start of every session** (the machine's
+  install script calls it from the live clone's `main`). It must never hang, prompt, wait for input or
   fail loudly on a machine without KiCad. Any change to it needs `tests/install.sh` to pass.
-- **Never `--no-verify`.** Set `git config core.hooksPath .githooks` in every clone. If a hook blocks
-  a file, stop and tell the user; don't work around it.
+- **Never `--no-verify`.** The git hooks are the global ones: set no `core.hooksPath` in a clone, since
+  it replaces them. If a hook blocks a file, stop and tell the user; don't work around it.
 - **No restricted documents, or anything derived from one**, in a file, commit, issue or pull
-  request. `PATTERNS` in `.githooks/export-control-scan.py` lists the markings.
+  request. The global hooks scan every commit and push for the markings.
 - **No project or board names in files that ship in the plugin** (the zip, and the installed copy).
   The FORBIDDEN-strings test enforces this.
 - **Flow:** an issue, then `fix/<n>-slug`, `feat/<n>-slug`, `docs/<n>-slug` or `chore/<n>-slug`, then
-  a pull request with `Closes #n`, then a squash merge. The gate is `tests/check.sh` and
+  a pull request titled `<type>(<area>): <what changed>` (the type is the branch prefix) with `Closes #n`,
+  then a squash merge. The gate is `tests/check.sh` and
   `python3 build-pcm.py`. Workers open the pull request; the master session merges it, except when
   it carries `needs-hands-on`: those wait for the user. Details: `CONTRIBUTING.md`.
 - **CI runs only on a pushed release tag** (`.github/workflows/release.yml`). Never add a trigger for

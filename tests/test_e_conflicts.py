@@ -483,7 +483,7 @@ class TestRealBoards(unittest.TestCase):
         self.tmp = Path(self._tmp.name)
 
     def scratch(self, glob, fill=True):
-        """A scratch copy of a Trailblazer board; `fill` patches the COPY's stackup to state what Board Setup
+        """A scratch copy of a board from FABSPEC_TEST_BOARDS; `fill` patches the COPY's stackup to state what Board Setup
         leaves unset (finish, mask and legend colour); the refusal test asks for the copy as it is."""
         hits = sorted(h for h in Path(BOARDS).glob(glob) if (h / "fabrication" / "fab_drawing.toml").exists())
         if not hits:

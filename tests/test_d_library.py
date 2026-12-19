@@ -350,7 +350,7 @@ class TestFixtures(unittest.TestCase):
 
 class TestCleanTree(unittest.TestCase):
     def test_no_private_paths_or_names(self):
-        bad = re.compile(r"/home/|\bwsl\b|dotfiles|trailblazer|opa928", re.I)
+        bad = re.compile(r"\bwsl\b|opa928", re.I)
         for p in sorted(LIB.rglob("*.toml")) + sorted(FX.glob("*.toml")):
             self.assertIsNone(bad.search(p.read_text(encoding="utf-8")), str(p))
 

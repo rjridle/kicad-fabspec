@@ -456,7 +456,7 @@ suggest = [
   { value = 8, label = "+/-8 %" },
   { value = 5, label = "+/-5 % (tight; ask the fabricator)" },
 ]
-cite = "IPC-6012F 3.4 (per procurement documentation); +/-10 %: a common fabricator standard (knowledge base: polyimide-laminate-callouts.md)"
+cite = "IPC-6012F 3.4 (per procurement documentation); +/-10 %: a common fabricator standard"
 
 [[option]]
 id = "thickness_tol_abs"

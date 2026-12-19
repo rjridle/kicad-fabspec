@@ -15,8 +15,8 @@ succeeded. The Gerber set is written whole every run.
 
 Needs kicad-cli (10) on PATH, Python 3.11+, pypdf and reportlab. When they can't be
 imported it re-runs itself under `uv run --with` the pins from
-requirements.txt. On WSL the Windows KiCad settings folder comes
-from ~/.cache/dotfiles/winhome (written by install.sh).
+requirements.txt. On WSL the Windows KiCad settings folder is found through cmd.exe;
+FABSPEC_WINHOME (the Windows home as a WSL path) overrides it.
 
 Usage:
   fab-package [all|drawing|assembly|draft] BOARD_DIR|BOARD.kicad_pcb [--outputs LIST] [--preset NAME] [-o PATH]
@@ -103,9 +103,6 @@ def main():
         return 2
     reexec_under_uv()
     sys.path.insert(0, str(TREE))
-    winhome = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "dotfiles" / "winhome"
-    if "FABSPEC_WINHOME" not in os.environ and winhome.is_file():
-        os.environ["FABSPEC_WINHOME"] = winhome.read_text(encoding="utf-8").strip()
     from fabspec import FabError, package
     from fabspec.runner import Cli
 

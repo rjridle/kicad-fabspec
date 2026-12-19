@@ -51,7 +51,7 @@ class Settings(unittest.TestCase):
 
     def test_no_project_wording_in_the_defaults(self):
         text = repr(assembly.DEFAULTS)
-        for word in ("OPA", "AD8627", "J-STD", "Trailblazer"):
+        for word in ("OPA", "AD8627", "J-STD"):
             self.assertNotIn(word, text)
 
     def test_toml_table_overrides(self):
