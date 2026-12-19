@@ -6,6 +6,7 @@ Usage:
   from fabspec.runner import Cli, kicad_config_dir, replace_file
   Cli(exe=None, timeout=900).run(args, cwd) -> stdout + stderr text
   kicad_config_dir(version=None)  KiCad's settings folder for `version` ("10.0"), else the newest
+                                  (FABSPEC_KICAD_CONFIG, when set, is the folder that holds the version folders)
   replace_file(tmp, dst)          move `tmp` over `dst` (atomic where the OS allows)
   denied_message(dst)             the FabError text for a PermissionError writing over `dst`
   TEMPLATES                       the templates/ folder of the tree (the drawing sheets, the color theme)
@@ -88,6 +89,9 @@ def _wsl_appdata():
 
 
 def _settings_root():
+    other = os.environ.get("FABSPEC_KICAD_CONFIG", "").strip()
+    if other:                    # a settings folder other than the default: the one that holds 10.0/, 9.0/ ...
+        return Path(other).expanduser()
     if os.name == "nt":
         return Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming") / "kicad"
     if sys.platform == "darwin":

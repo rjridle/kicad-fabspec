@@ -83,6 +83,12 @@ only what changed, and removes the
 files an earlier run installed that have left the repo. A session-start script can run it on
 every machine this way.
 
+**A KiCad settings folder other than the default** (a KiCad started with its own
+`KICAD_CONFIG_HOME`, for example a Linux AppImage): set `FABSPEC_KICAD_CONFIG` to that folder, the
+one that holds the version folders (`10.0/`). The `fab-*` commands and the plugin then read and write
+KiCad's settings there. Unset (or empty), the default is used as before. `tools/install.py` takes
+its folder as an argument and does not read the variable.
+
 The command-line commands `fab-package`, `fab-drawing-plot` and `fab-drawing-edit.py` are in
 `bin/` of the clone, not in the plugin or the zip; link them into a folder on your `PATH`.
 
