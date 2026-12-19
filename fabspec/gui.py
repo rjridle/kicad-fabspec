@@ -161,6 +161,91 @@ def _error_tint():
     return wx.Colour(120, 40, 40) if is_dark() else wx.Colour(255, 205, 205)
 
 
+# ---------------------------------------------------------------- note dependencies (Notes page)
+_CITE = re.compile(r"note\[([^\]]*)\]")
+_CITE_ID = re.compile(r"""['"]([^'"]+)['"]""")
+
+
+def note_kids(lib, nid):
+    """-> ids of the notes under `nid` (its children, theirs, ...), whatever their group."""
+    out, todo = [], [nid]
+    while todo:
+        cur = todo.pop()
+        for k in lib.notes:
+            if k["parent"] == cur and k["id"] not in out:
+                out.append(k["id"])
+                todo.append(k["id"])
+    return out
+
+
+def drawing_cites(s, data):
+    """-> [(cited ids, element label, first cell of the table row or "")] for each `note[...]` citation in
+    the items the drawing prints (an item of an element that is switched off prints nothing)."""
+    from .drawing import _item_texts
+    off, out = spec.elements_off(s), []
+    for sh in ("sheet1", "sheet2"):
+        for it in (data or {}).get(sh, []):
+            g = it.get("group")
+            if g in off:
+                continue
+            label = spec.element_label(s.lib, g) if g else "Items without an element"
+            for t in _item_texts(it):
+                for m in _CITE.finditer(t) if isinstance(t, str) else ():
+                    row = next((r for r in it.get("rows", []) if t in r), None)
+                    out.append((tuple(_CITE_ID.findall(m[1])), label, str(row[0]) if row else ""))
+    return out
+
+
+def cite_lock(s, nid, cites):
+    """-> why shown note `nid` cannot be unticked because the drawing cites it, "" if it can: after it and its
+    child notes go, no note of a citation that names it is left printing."""
+    gone = {nid, *note_kids(s.lib, nid)}
+    for ids, label, where in cites:
+        if nid in ids and not any(i not in gone and s.note_on.get(i) for i in ids):
+            return f"Locked: the {label} cites it" + (f" ({_where(where)})" if where else "")
+    return ""
+
+
+def _where(cell):
+    """A table row, named by its first cell without the `{...}` expressions."""
+    return "row \"" + re.sub(r"\{[^{}]*\}", "", cell).strip(" ,") + "\""
+
+
+def note_hover(s, nid, tab_titles, switches_off):
+    """-> the lines of a note's hover text on what it depends on and what depends on it: "Goes with" (its
+    parent note, its drawing elements), "Shown while" (its `when`), "Refers to" (`{note:}` in its text),
+    "Alternative to", and, for a shown note that can be unticked, "Unticking this also switches off"."""
+    lib, n, out = s.lib, s.lib._note[nid], []
+    with_ = ([f"note '{spec.note_title(lib, n['parent'])}'"] if n["parent"] else []) + \
+        [spec.element_label(lib, e) for e in n.get("elements", [])]
+    if with_:
+        out.append("Goes with: " + ", ".join(with_) + ".")
+    if nid in lib._when:
+        out.append("Shown while: " + spec.describe_when(lib, nid, tab_titles) + ".")
+    refs = [ref for ref, users in s.note_refs.items() if nid in users and ref != nid]
+    if refs:
+        out.append("Refers to: " + ", ".join(f"'{spec.note_title(lib, u)}'" for u in refs) + ".")
+    alts = [o["id"] for o in lib.notes if o["id"] != nid and o["parent"] == n["parent"] and o["order"] == n["order"]]
+    if alts:
+        out.append("Alternative to: " + ", ".join(f"'{spec.note_title(lib, a)}'" for a in alts) + ".")
+    if switches_off:
+        out.append("Unticking this also switches off: " + ", ".join(spec.note_title(lib, k) for k in switches_off) + ".")
+    return out
+
+
+def goes_off_with(s, nid):
+    """-> ids of the shown notes that unticking `nid` also switches off: the notes under it, and, when it is
+    paired with a drawing element, the notes paired with that element and the elements under it."""
+    lib, gone = s.lib, [nid, *note_kids(s.lib, nid)]
+    eid = lib.pair_el.get(nid)
+    if eid:
+        els = {eid} | spec._descendants(lib, eid)
+        for o in lib.notes:
+            if lib.pair_el.get(o["id"]) in els and o["id"] not in gone:
+                gone += [o["id"], *note_kids(lib, o["id"])]
+    return [g for g in dict.fromkeys(gone[1:]) if s.note_on.get(g)]
+
+
 def _set_wrapped(label, text, width):
     """Set a label's text broken into lines of at most `width` pixels. StaticText.Wrap
     does nothing for a label set while its page was disabled, so the lines are broken here."""
@@ -1490,7 +1575,8 @@ class SpecDialog(wx.Dialog):
         return page
 
     def _note_order(self):
-        """-> [(group heading or None, note id, level)] in drawing order."""
+        """-> [(group heading or None, note id, level)] in drawing order.  A note with a parent shows under
+        it, whatever its group; a group's heading shows only when it has a note of its own."""
         out, seen = [], set()
         groups = []
         for n in self.lib.notes:
@@ -1503,16 +1589,18 @@ class SpecDialog(wx.Dialog):
             seen.add(n["id"])
             out.append((None, n["id"], level))
             for k in self.lib.notes:
-                if k["parent"] == n["id"] and k["group"] == n["group"]:
+                if k["parent"] == n["id"]:
                     place(k, level + 1)
 
         for g in groups:
+            mark = len(out)
             out.append((_pretty(g), None, 0))
             for n in self.lib.notes:
-                par = self.lib.note(n["parent"]) if n["parent"] else None
-                if n["group"] == g and not (par and par["group"] == g):
+                if n["group"] == g and not n["parent"]:
                     place(n, 0)
-        for n in self.lib.notes:                 # a note whose parent is in another group is a top note here
+            if len(out) == mark + 1:
+                out.pop()
+        for n in self.lib.notes:                 # a note whose parent is not a note of the library
             if n["id"] not in seen:
                 place(n, 0)
         customs = self.table["notes"]["custom"]
@@ -1576,13 +1664,14 @@ class SpecDialog(wx.Dialog):
             self._build_notes()
         s = self.spec
         lines = {ln.id: ln for ln in s.notes}
+        cites = drawing_cites(s, self.draw.data)
         for nid, r in self.note_rows.items():
             ln = lines.get(nid)
             inlined = nid in s.inlined
             on = ln is not None or inlined
             custom = nid not in self.lib._note
             reason = ("Added notes are always shown; to remove it, select it and choose Delete added note"
-                      if custom else spec.note_lock(s, nid, TAB_TITLES))
+                      if custom else spec.note_lock(s, nid, TAB_TITLES) or (cite_lock(s, nid, cites) if on else ""))
             r["cb"].SetLabel(_l(self._note_title(nid)))
             r["cb"].SetValue(on)
             r["cb"].Enable(not reason)
@@ -1593,6 +1682,11 @@ class SpecDialog(wx.Dialog):
             n = self.lib._note.get(nid, {})
             tip = kicad_text(text) + (f"\n\nSource: {n['cite']}" if n.get("cite") else "")
             tip += f"\n\nName in the toml file: {nid}" if not custom else ""
+            if reason.startswith("Locked:"):
+                tip += "\n\n" + reason
+            if not custom:
+                links = note_hover(s, nid, TAB_TITLES, goes_off_with(s, nid) if on and not reason else [])
+                tip += ("\n\n" + "\n".join(links)) if links else ""
             _tip(tip, r["cb"], r["num"], r["reason"])
         self.preview.ChangeValue("\n".join(f"{'    ' * ln.level}{ln.label} {kicad_text(ln.text)}" for ln in s.notes))
         self._sync_buttons()
