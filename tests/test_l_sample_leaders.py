@@ -36,7 +36,7 @@ from pathlib import Path
 
 from fabspec import drawing
 from tests.test_l_profile_clear import MARGIN, fmt, nearest, no_footprints, shapes
-from tests.test_l_profile_sample import FX, Base, box, drawn, synthetic
+from tests.test_l_profile_sample import FX, GOOD, PRESET, TODAY, Base, box, drawn, make_fixtures, synthetic
 
 TOL = 0.05                 # mm: "on", and the slack on a run inside
 STEP = 0.02                # mm between the points that measure a run inside the outline
@@ -212,6 +212,42 @@ class Leaders(Base):
                 fails.append(f"datum C vs {it['type']} {name}: gap {g:.2f} < {MARGIN} between {fmt(s)} and {fmt(t)}")
         if fails:
             self.fail("\n".join(fails))
+
+
+class NoDatumCOnARoundBoard(Leaders):
+    """#111: a round board with no hole drafts datum B on its edge and no datum C (C would sit on B's feature,
+    the outer circle, and set no rotation): the draft says why under datum B and does not ask for a move."""
+
+    def round_board(self):
+        pcb = no_footprints(synthetic(self.tmp, "disc", 50.8, 38.1, {}))
+        text = pcb.read_bytes().decode("utf-8")
+        out, last = [], 0
+        for s, e in drawing.top_blocks(text):
+            if text[s:e].lstrip().startswith("(gr_line") and '(layer "Edge.Cuts")' in text[s:e]:
+                out.append(text[last:s])
+                last = e
+        out.append(text[last:])
+        text = "".join(out)
+        i = text.index("\t(embedded_fonts")
+        pcb.write_text(text[:i] + make_fixtures().circle(GOOD, 19.05, "disc") + text[i:], encoding="utf-8", newline="")
+        return pcb
+
+    def test_datum_b_and_no_datum_c(self):
+        from fabspec import draft
+        said = []
+        text = draft.draft(self.round_board(), PRESET, TODAY, said.append)
+        self.assertEqual(text.count('type = "datum"'), 1, "datum B only")
+        self.assertIn('letter = "B"', text)
+        self.assertNotIn('letter = "C"', text)
+        self.assertIn("no feature for datum C: a round board needs a clocking feature (a hole or a slot): "
+                      "add one and name it in datum_bc", text)
+        self.assertFalse([m for m in said if "datum C" in m], said)
+
+    def test_a_rectangle_still_gets_datum_c(self):
+        from fabspec import draft
+        text = draft.draft(no_footprints(synthetic(self.tmp, "plain2", 30.48, 25.4, {})), PRESET, TODAY, [].append)
+        self.assertIn('letter = "C"', text)
+        self.assertNotIn("no feature for datum C", text)
 
 
 class AttachedDatum(Leaders):

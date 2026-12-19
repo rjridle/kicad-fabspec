@@ -940,15 +940,20 @@ class Draft:
             # drawn only while the position frame, placed after this, is off, so it is marked after that frame
             self.mark("datum C", datum_shapes((X0 - 8, hc.pos.y), (hc.pos.x - hc.drill / 2, hc.pos.y), "v"))
         else:
+            spots = self.datum_c_spots()
             out.append(item(1, {"type": "datum", "group": "datums", "letter": "B", "box": "P(X0 - 8, C.y)",
-                                "tip": "P(X0, C.y)", "base": "v"}, ["datum B on the left edge"], off=True))
+                                "tip": "P(X0, C.y)", "base": "v"},
+                            ["datum B on the left edge"] + ([] if spots else
+                             ["no feature for datum C: a round board needs a clocking feature (a hole or a slot): "
+                              "add one and name it in datum_bc"]), off=True))
             self.mark("datum B", datum_shapes((X0 - 8, b.centre.y), (X0, b.centre.y), "v"))
-            sp, why = self.free_spot("datum C sample", self.datum_c_spots())
-            cx = lambda x: "C.x" if abs(x - b.centre.x) < 5e-5 else f"C.x {'+' if x > b.centre.x else '-'} {n4(abs(x - b.centre.x))}"
-            out.append(item(1, {"type": "datum", "group": "datums", "letter": "C", "box": f"P({cx(sp['x'])}, Y1 + {sp['dy']:g})",
-                                "tip": f"P({cx(sp['x'])}, Y1)", "base": "h"},
-                            ["datum C on the bottom edge"] + ([why] if why else []), off=True))
-            self.mark("datum C", sp["shapes"])
+            if spots:
+                sp, why = self.free_spot("datum C sample", spots)
+                cx = lambda x: "C.x" if abs(x - b.centre.x) < 5e-5 else f"C.x {'+' if x > b.centre.x else '-'} {n4(abs(x - b.centre.x))}"
+                out.append(item(1, {"type": "datum", "group": "datums", "letter": "C", "box": f"P({cx(sp['x'])}, Y1 + {sp['dy']:g})",
+                                    "tip": f"P({cx(sp['x'])}, Y1)", "base": "h"},
+                                ["datum C on the bottom edge"] + ([why] if why else []), off=True))
+                self.mark("datum C", sp["shapes"])
         self.mark("footprint graphics outside the outline", drawing.overhang(self.root, b.edge_bbox, SHEET1_LAYERS))
         prof = []
         if hb is not None:          # datums B and C are holes: the frames refer to datum features, not to the profile they sit on
@@ -1164,14 +1169,14 @@ class Draft:
     def datum_c_spots(self):
         """Datum C's spots on a board without holes: on the bottom edge, its box 8 then 7 mm under it, at the
         centre and then half a grid step at a time either side, where the bottom edge is straight under the
-        triangle's base."""
+        triangle's base. None where there is no straight stretch (a round board): C would sit on B's feature."""
         X0, Y0, X1, Y1 = self.board.edge_bbox
         C, out = self.board.centre, []
         flat = lambda x: all(abs(max(outline_hits(self.segs, x=x + d), default=-1e9) - Y1) < 0.01 for d in (-1.4, 0, 1.4))
         for k in range(int((X1 - X0) / GRID) + 1):
             for x in ((C.x,) if k == 0 else (C.x - k * GRID / 2, C.x + k * GRID / 2)):
                 for dy in (8, 7):
-                    if flat(x) or not out:
+                    if flat(x):
                         out.append({"family": "on the bottom edge", "x": x, "dy": dy, "leaders": [],
                                     "shapes": datum_shapes((x, Y1 + dy), (x, Y1), "h")})
         return out
