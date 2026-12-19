@@ -28,7 +28,7 @@ CI runs only when the release tag is pushed (step 6). Release only when the user
 
    The notes list the closed issues (`gh issue list --milestone vX.Y.Z --state closed`). The
    release's SHA-256 for the zip must equal what `build-pcm.py` printed.
-7. Installed copies update when each machine's dotfiles `install.sh` next runs `tools/install.py`
+7. Installed copies update when each machine's install script next runs `tools/install.py`
    from the live clone's `main`; the zip is for installs that don't have the clone.
 
 ## Checks on the zip
@@ -36,9 +36,9 @@ CI runs only when the release tag is pushed (step 6). Release only when the user
 - It holds none of `bin/`, `tools/`, `.githooks/`, `.github/`, `CLAUDE.md`, `CONTRIBUTING.md`,
   `RELEASING.md` or `tests/` (`unzip -l`). `package-exclude.txt` is the one list of what stays out,
   shared by `build-pcm.py` and `tools/install.py`.
-- It contains none of `/home/`, `/mnt/`, `wsl`, or any project or board name (the FORBIDDEN-strings
-  test covers the tree; grep the unzipped copy too).
-- `python3 .githooks/export-control-scan.py --files dist/<zip>` is clean.
+- It contains no machine path (a home folder or a drive mount), no `wsl`, and no project or board name
+  (the FORBIDDEN-strings test covers the tree; grep the unzipped copy too).
+- `export-control-scan --files dist/<zip>` is clean (the command is on PATH on the owner's machines).
 - A scratch install from `tools/install.py` lists the same files as the zip.
 
 ## After a change that affects drawings
@@ -55,5 +55,6 @@ of it lives here.
 - **CI runs only on a pushed release tag** (`.github/workflows/release.yml`). Never add a trigger for
   branches, pull requests, `main` or a schedule, and never run the workflow by hand: the user's choice,
   to keep the number of runs down.
-- The plugin is MIT licensed (`LICENSE`); contact details appear only in `metadata.json`,
-  `LICENSE` and `README.md`. Name nobody else in a document or drawing.
+- The plugin is MIT licensed (`LICENSE`). The contact is the issue tracker
+  (`https://github.com/rjridle/kicad-fabspec/issues`) in `metadata.json` and `README.md`; the name is in
+  `LICENSE`. No e-mail address appears in any file. Name nobody else in a document or drawing.

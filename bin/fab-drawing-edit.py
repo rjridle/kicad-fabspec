@@ -4,8 +4,7 @@
 Command-line shim over fabspec.drawing. DATA.toml holds
 everything specific to the board; its format is documented in
 FORMAT.md. Then plot the result with fab-drawing-plot (same
-directory). The recipe, with the checks to make on the result, is the knowledge-base
-file ee-reference/eda-tools/kicad-file-formats/kicad-fab-drawing-recipe.md.
+directory).
 
 What it changes in BOARD, and nothing else (every other byte is kept, line endings
 too): every top-level gr_*/dimension item on the three drawing layers is removed and

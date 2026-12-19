@@ -13,7 +13,7 @@ a sheet that differs from the template, a warning says so.
 Needs kicad-cli (10) on PATH (on WSL, a wrapper that runs the Windows kicad-cli.exe), Python 3.11+ and
 pypdf. When pypdf can't be imported it re-runs itself under `uv run --with` the pins
 from requirements.txt (pypdf, reportlab). On WSL the Windows KiCad settings
-folder comes from ~/.cache/dotfiles/winhome (written by install.sh).
+folder is found through cmd.exe; FABSPEC_WINHOME (the Windows home as a WSL path) overrides it.
 
 Usage:
   fab-drawing-plot [-1 LAYERS] [-2 LAYERS] BOARD.kicad_pcb OUT.pdf
@@ -76,9 +76,6 @@ def main():
     layers = dict(opts)
     reexec_under_uv()
     sys.path.insert(0, str(TREE))
-    winhome = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "dotfiles" / "winhome"
-    if "FABSPEC_WINHOME" not in os.environ and winhome.is_file():
-        os.environ["FABSPEC_WINHOME"] = winhome.read_text(encoding="utf-8").strip()
     from fabspec import FabError
     from fabspec.plot import plot_fab_drawing
     from fabspec.runner import Cli

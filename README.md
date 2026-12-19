@@ -18,7 +18,7 @@ assembly drawing, from one **FabSpec** button in the PCB editor's toolbar. From 
   drawing's notes for you, the choice of outputs, and a Generate button.
 
 Everything it runs is `kicad-cli` from your KiCad install. Licence: MIT.
-Author and contact: Ryan Ridley, ryan.j.ridley@nasa.gov.
+Author and contact: Ryan Ridley, https://github.com/rjridle/kicad-fabspec/issues.
 
 Status: version 0.4.0, **testing**. Tested on **Windows** with KiCad 10.0.8 only.
 **Linux and macOS are untested**: the plugin is written to work there, but nobody has
@@ -54,7 +54,7 @@ Copy the whole plugin folder (the one holding `plugin.json`) to a folder named
 
 | System | Plugins folder |
 |---|---|
-| Windows | `<Documents>\KiCad\10.0\plugins\` (usually `C:\Users\<you>\Documents\KiCad\10.0\plugins\`) |
+| Windows | `<Documents>\KiCad\10.0\plugins\` (usually `%USERPROFILE%\Documents\KiCad\10.0\plugins\`) |
 | macOS (untested) | `~/Documents/KiCad/10.0/plugins/` |
 | Linux (untested) | `~/.local/share/kicad/10.0/plugins/` (some installs: `~/.var/app/org.kicad.KiCad/data/kicad/10.0/plugins/`) |
 
@@ -552,4 +552,4 @@ environment folder (above) can be deleted too.
 ## Licence and contact
 
 MIT, see [LICENSE](LICENSE). The font files in `fabspec/fonts/` are under their own
-licence (`LICENSE-DejaVu.txt`). Ryan Ridley, ryan.j.ridley@nasa.gov.
+licence (`LICENSE-DejaVu.txt`). Ryan Ridley, https://github.com/rjridle/kicad-fabspec/issues.

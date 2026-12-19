@@ -1,4 +1,3 @@
-# MASTER COPY: dotfiles/.gitattributes. Every repo starts with these exact bytes (copy the file; change it here first);
 # a repo's own rules, if any, go below the end marker (docs/adr/0017).
 # Rule: every text file is stored LF and checked out LF, so a flip between editors never shows as a whole-file rewrite.
 * text=auto eol=lf

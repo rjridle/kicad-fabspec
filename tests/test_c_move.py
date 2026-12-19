@@ -1,7 +1,7 @@
 """test_c_move.py -- a drafted drawing follows a board that is moved
 
 For each board test_b_draft drafts (rect, round, arcs) and, when FABSPEC_TEST_BOARDS is set,
-each Trailblazer board (copied to a scratch folder with its fab_drawing.toml removed): draft
+each board in FABSPEC_TEST_BOARDS (copied to a scratch folder with its fab_drawing.toml removed): draft
 it, uncomment the TODO items (so their formulas are tested too), draw it (board A), move the
 board with tests/boardmove.py and draw the same toml again (board B).  Every drawing item must
 move by the board's delta, or stay: the items that stay are the sheet furniture (the notes,
@@ -12,7 +12,7 @@ notes column.
 
 Usage:
   python3 -m unittest tests.test_c_move       (from the plugin tree root, PYTHONPATH=.)
-  FABSPEC_TEST_BOARDS=DIR tests/run.sh       (DIR holds the Trailblazer board folders)
+  FABSPEC_TEST_BOARDS=DIR tests/run.sh       (DIR holds the board folders)
 
 Outputs:
   unittest's report; scratch copies only in temporary directories, removed afterwards.
@@ -72,7 +72,7 @@ def draw(data, raw, pcb):
 class Scratch(unittest.TestCase):
     def setUp(self):
         # the fixture boards are read in place or rewritten after the copy, so their unset Board Setup
-        # settings are filled by the mock; the Trailblazer copies are patched in their stackup (folder())
+        # settings are filled by the mock; the copies of those boards are patched in their stackup (folder())
         self.enterContext(boardfill.patch())
 
     def folder(self, src, name, pcb_name=None):
@@ -89,7 +89,7 @@ class Scratch(unittest.TestCase):
         return boardfill.fill_file(dst / (pcb_name or name + ".kicad_pcb"))   # the copy states what Board Setup leaves unset
 
 
-def trailblazer():
+def env_boards():
     if not BOARDS or not Path(BOARDS).is_dir():
         return []
     return sorted(p for p in Path(BOARDS).iterdir() if (p / (p.name + ".kicad_pcb")).is_file())
@@ -99,7 +99,7 @@ class Shift(Scratch):
     def boards(self):
         return [FX / n / f"{n}.kicad_pcb" for n in FIXTURES + ("offsheet",)] + \
                sorted((Path(__file__).resolve().parent / "fixtures" / "a").glob("*.kicad_pcb")) + \
-               [p / (p.name + ".kicad_pcb") for p in trailblazer()]
+               [p / (p.name + ".kicad_pcb") for p in env_boards()]
 
     def test_shifting_back_gives_the_same_bytes(self):
         for pcb in self.boards():
@@ -247,8 +247,8 @@ class Follows(Scratch):
             with self.subTest(n):
                 self.check(self.folder(FX / n, n))
 
-    def test_trailblazer_boards(self):
-        boards = trailblazer()
+    def test_env_boards(self):
+        boards = env_boards()
         if not boards:
             self.skipTest("set FABSPEC_TEST_BOARDS to a folder of boards")
         for p in boards:

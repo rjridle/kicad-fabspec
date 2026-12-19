@@ -1,3 +1,4 @@
+<!-- Title: <type>(<area>): <what changed>, the type being the branch prefix (fix, feat, docs, chore). -->
 Closes #
 
 ## What changed

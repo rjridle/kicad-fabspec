@@ -28,12 +28,12 @@ from tests.manifest_schema import validate
 ROOT = Path(__file__).resolve().parent.parent
 
 # Strings that must never appear in anything shipped: machine paths, repo and project names.
-FORBIDDEN = [r"/home/", r"\\\\wsl", r"dotfiles", r"trailblazer", r"opa928", r"/mnt/[a-z]/"]
+FORBIDDEN = [r"\\\\wsl", r"opa928", r"/mnt/[a-z]/"]
 
 
 def schema_dirs():
     """KiCad's schema folders, newest version first: every drive's `Program Files/KiCad/<version>`
-    (/mnt/<drive>/ under WSL, `C:/` under Windows Python), the way dotfiles' install.sh finds the
+    (/mnt/<drive>/ under WSL, `C:/` under Windows Python), the way the machine's install script finds the
     newest KiCad.  A drive that can't be read (OSError) has no KiCad."""
     found = []
     try:

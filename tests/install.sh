@@ -104,7 +104,7 @@ check "killed while copying the second of two changed files: both are still the 
   '[ "$rc" -eq 9 ] && cmp -s "$D/action_a.py" "$T/a.old" && cmp -s "$D/fabspec/core.py" "$T/core.old" && cmp -s "$D/.installed-files" "$T/list.old"'
 run "$P" "$C" "$INTERP" "$B" "$S"
 check "the next run installs both and leaves no temporary file" \
-  '[ "$rc" -eq 0 ] && cmp -s "$D/action_a.py" "$S/action_a.py" && cmp -s "$D/fabspec/core.py" "$S/fabspec/core.py" && [ -z "$(find "$D" -name "*.dotfiles-tmp")" ]'
+  '[ "$rc" -eq 0 ] && cmp -s "$D/action_a.py" "$S/action_a.py" && cmp -s "$D/fabspec/core.py" "$S/fabspec/core.py" && [ -z "$(find "$D" -name "*.fabspec-tmp")" ]'
 
 echo "print('b')" > "$S/action_a.py"; echo "y" > "$S/icons/new.png"
 run "$P" "$C" "$INTERP" "$B" "$S"
